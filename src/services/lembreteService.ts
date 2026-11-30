@@ -1,6 +1,7 @@
 import { Freela, Compromisso, Bloqueio } from '../types';
 import { addDays, compromissoCobre, findBloqueio, formatShortBR, freelaCobre, isMultiDay } from './bloqueioService';
 import { entregaPendente, prazoEntrega } from './entregaService';
+import { brl } from './formatoService';
 
 // Lembretes do app e a visão "Minha semana". Tudo é calculado no aparelho, a partir do que já foi
 // lançado. Sem servidor não existe aviso com o app fechado: o lembrete aparece quando o app é
@@ -28,7 +29,6 @@ export interface Lembrete {
     freelaId?: string;
 }
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
 const DIA_DAS = 20;
 const DIAS_ANTES_DAS = 5;

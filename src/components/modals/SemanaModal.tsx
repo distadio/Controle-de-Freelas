@@ -4,6 +4,7 @@ import { Bloqueio, Compromisso, Freela } from '../../types';
 import { addDays, formatShortBR, iconeBloqueio, isMultiDay, rotuloBloqueio } from '../../services/bloqueioService';
 import { hojeLocal } from '../../services/statusService';
 import { diasDaSemana } from '../../services/lembreteService';
+import { brl } from '../../services/formatoService';
 
 interface SemanaModalProps {
     isOpen: boolean;
@@ -15,7 +16,6 @@ interface SemanaModalProps {
     onNovoFreela: (data: string) => void;
 }
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 const SemanaModal: React.FC<SemanaModalProps> = ({ isOpen, onClose, freelas, bloqueios, compromissos, onAbrirFreela, onNovoFreela }) => {

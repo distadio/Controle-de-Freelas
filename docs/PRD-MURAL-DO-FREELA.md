@@ -1,6 +1,6 @@
 # Controle de Freelas → plataforma: parecer e PRD
 
-Versão 4 · 30/11/2026. Implementado até aqui: "Meu perfil" (seção 3.2), a **fase 1 do Mural**
+Versão 5 · 30/11/2026. Implementado até aqui: "Meu perfil" (seção 3.2), a **fase 1 do Mural**
 (seção 9.1) e as **fases 2 e 3** — contas, parceiros publicando com aprovação, lista de
 interessados, moderação e Rede de contatos — rodando na hospedagem atual, sem custo novo
 (seção 9.3). O estado de cada item está na seção 9.2.
@@ -411,7 +411,7 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Filtro por região | Feito: o perfil ganhou o estado (UF); o botão "Minha região" no Mural mostra só posts do estado ou da cidade, do país todo ou online |
 | Post do Instagram incorporado | Feito: "Ver o post do Instagram aqui" abre o post dentro do app, só quando a pessoa toca (posts públicos) |
 | Compromisso do Mural no Google Agenda | Feito: "Sincronizar com Google" leva também os compromissos; remover o compromisso tira o evento |
-| Aviso a quem adicionou quando a data do post muda | Não feito: os posts ainda não podem ser editados depois de publicados |
+| Aviso a quem adicionou quando a data do post muda | Feito: o compromisso acompanha o post editado (data, horário, local) e o app avisa na abertura do Mural |
 
 **Fase 2 — Contas e parceiros** (seção 9.3)
 
@@ -432,9 +432,9 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Excluir a conta pelo próprio app (exigência das lojas e da LGPD) | Feito |
 | Limites de uso (posts por dia, tentativas de login, denúncias) | Feito |
 | Política de privacidade e termos com a seção da conta | Feito; **revisar o texto** antes das lojas |
-| Editar um post já publicado | Não feito: hoje é remover e publicar de novo |
+| Editar um post já publicado | Feito (Meus posts › Editar): parceiro comum volta para revisão; interessados são mantidos |
 | Imagem no post do parceiro | Não feito: evita custo de armazenamento e moderação de imagem; o Admin ainda pode usar imagem pelo arquivo |
-| Contadores de visualização | Não feito: exigiria registrar cada abertura |
+| Contadores de visualização | Feito: total de aberturas por post em Meus posts, sem registrar quem abriu |
 | Notificações push | Não feito: depende do app nas lojas |
 | Painel web separado para o parceiro | Não feito: o parceiro usa o próprio app, que continua no navegador (D6 decidida) |
 
@@ -448,7 +448,7 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | WhatsApp e e-mail só aparecem depois que o pedido é aceito | Feito |
 | Pedidos cruzados viram contato na hora; recusa não é avisada a quem pediu | Feito |
 | Avisos no sino e nos botões do Mural (pedidos, interessados novos, itens para o Admin) | Feito |
-| Ficha do contratante ligada ao perfil de Parceiro | Não feito |
+| Ficha do contratante ligada ao perfil de Parceiro | Feito em parte: a ficha existe (menu "+" › Contratantes) e tem o atalho "Procurar na Rede" pelo nome. O vínculo fixo com a conta do Parceiro fica para a fase 4 (contratação) |
 
 **Fase 0 — Base do app**
 
@@ -460,7 +460,11 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Modo escuro: selos e avisos coloridos; contraste do dia pendente | Feito |
 | Área segura inferior do iPhone no rodapé e nas janelas | Feito |
 | Teclado decimal nos campos de valor | Feito |
-| Testes automáticos dos serviços, rodando antes de cada deploy | Feito (76 testes do app e 93 verificações do servidor) |
+| Testes automáticos dos serviços, rodando antes de cada deploy | Feito (98 testes do app e 99 verificações do servidor) |
+| Sincronização com o Drive juntando os dois lados, com registro de exclusões | Feito em 30/11/2026 (`sincService`) |
+| Segunda cópia dos dados no aparelho (IndexedDB), que recupera se o armazenamento encher ou for limpo | Feito em 30/11/2026 (`cofreService`) |
+| Despesas por freela, repetição mensal, Minha semana, ficha do contratante | Feito em 30/11/2026 |
+| Lembretes de freela, vencimento, entrega e DAS ao abrir o app, com notificação do aparelho opcional | Feito em 30/11/2026. Aviso com o app fechado depende do app nas lojas (ou do Google Agenda, que já avisa) |
 | Tela de abertura com patrocinadores (oferecimento global e de nicho, apoio), relatório de exibições e toques, página "Anuncie" | Feito em 30/11/2026 (seção 8.5) |
 | Invoice em 3 etapas, dados de cobrança separados, dados do contratante (CNPJ, responsável), PDF redesenhado | Feito em 30/11/2026 |
 | Explicação de cada função ao parar o mouse ou segurar o dedo | Feito em 30/11/2026 (`data-dica` em toda tela) |
@@ -492,19 +496,19 @@ Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](
 | Item | Situação | Fase |
 |---|---|---|
 | Datas no fuso certo, status atrasado, aviso de armazenamento, sincronização segura, abertura offline, aviso de MEI, rótulos | **Feito** (commit `44d7ad0`) | — |
-| Regra "quem tem mais freelas vence" na sincronização | Pendente; resolve-se com registro de exclusões | 0 |
-| Armazenamento mais robusto que o atual | Pendente | 0 |
+| Regra "quem tem mais freelas vence" na sincronização | **Feito** (30/11/2026): os dois lados são juntados, com registro de exclusões | 0 |
+| Armazenamento mais robusto que o atual | **Feito** (30/11/2026): segunda cópia no IndexedDB; o armazenamento nativo vem com o app nas lojas | 0 |
 | Login nativo e sessão que não expira em 1 hora | Pendente; nativo na fase 0, contas na fase 2 | 0 e 2 |
 | PDF, planilha e compartilhar por plugins nativos | Pendente | 0 |
 | Modais em tela cheia, botão voltar do Android, área segura do iPhone | **Feito** (30/11/2026) | 0 |
 | "Desfazer" ao excluir, busca em todos os meses, teclado decimal no valor | **Feito** (30/11/2026) | 0 |
 | Formulário em duas etapas e valor com máscara de R$ | Pendente: muda a tela mais usada do app; fazer com você vendo | 0 |
-| Notificações de freela, vencimento, entrega e DAS | Pendente; locais na fase 0, push na fase 2 | 0 e 2 |
-| Ficha do contratante | Pendente; vira a ponte com o perfil de Parceiro | 3 |
-| Despesas por freela, recorrência mensal, visão de semana | Pendente | 0 |
+| Notificações de freela, vencimento, entrega e DAS | **Feito em parte** (30/11/2026): lembretes ao abrir o app. Com o app fechado: depende das lojas (push) | 0 e 2 |
+| Ficha do contratante | **Feito** (30/11/2026); o vínculo com a conta do Parceiro fica para a fase 4 | 3 |
+| Despesas por freela, recorrência mensal, visão de semana | **Feito** (30/11/2026) | 0 |
 | Identidade visual única, calendário com pontos, cards com título inteiro, barra no lugar do rodapé | **Suspenso**: mexe na tela principal. O modo escuro foi corrigido em 30/11/2026 | — |
 | Testes automáticos dos serviços | **Feito** (30/11/2026); rodam antes de cada deploy | 0 |
-| Limpeza de código repetido (categorias, moeda, datas) | Pendente | 0 |
+| Limpeza de código repetido (categorias, moeda, datas) | **Feito** (30/11/2026) | 0 |
 
 ---
 

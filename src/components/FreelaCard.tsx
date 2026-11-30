@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import { Freela } from '../types';
 import { isMultiDay, daysBetween } from '../services/bloqueioService';
 import { prazoEntrega, CORES_URGENCIA } from '../services/entregaService';
+import { brl as formatCurrency } from '../services/formatoService';
+import { infoCategoria } from '../services/rotuloService';
 
 interface FreelaCardProps {
     freela: Freela;
@@ -16,12 +18,6 @@ const statusStyles: { [key: string]: { border: string; badgeBg: string; badgeTex
     atrasada: { border: 'border-l-red-500', badgeBg: 'bg-red-100', badgeText: 'text-red-800', text: 'Atrasado' },
 };
 
-const CategoriaInfo: Record<string, { icon: string; label: string }> = {
-    'som': { icon: '🔊', label: 'Som' }, 'iluminacao': { icon: '💡', label: 'Iluminação' }, 'video': { icon: '📹', label: 'Vídeo' }, 
-    'producao': { icon: '🎬', label: 'Produção' }, 'performance': { icon: '🎭', label: 'Performance' }, 'bombeiro_civil': { icon: '⛑️', label: 'Bombeiro Civil' },
-    'seguranca_patrimonial': { icon: '🛡️', label: 'Segurança' }, 'fotografia': { icon: '📸', label: 'Fotografia' }, 'videomaker': { icon: '🎥', label: 'VideoMaker' },
-    'edicao_audiovisual': { icon: '✂️', label: 'Ed. Audiovisual' }, 'mixagem_masterizacao': { icon: '🎚️', label: 'Mix/Master' }, 'garcom': { icon: '🤵', label: 'Garçom' }, 'outro': { icon: '⚙️', label: 'Outro' }
-};
 
 
 const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mostrarAno = false }) => {
@@ -35,20 +31,13 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
     const month = mostrarAno ? `${mesTexto} ${String(date.getFullYear()).slice(2)}` : mesTexto;
     const styles = statusStyles[freela.status] || statusStyles.pendente;
 
-    const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
     const conflictingFreela = useMemo(() => {
         if (!freela.conflictWith || !allFreelas) return null;
         return allFreelas.find(f => f.id === freela.conflictWith);
     }, [freela.conflictWith, allFreelas]);
 
-    const getCategoriaDisplay = () => {
-        if (freela.categoria === 'outro' && freela.categoria_customizada) {
-            return { icon: CategoriaInfo['outro'].icon, label: freela.categoria_customizada };
-        }
-        return CategoriaInfo[freela.categoria] || CategoriaInfo['outro'];
-    };
-    const categoria = getCategoriaDisplay();
+    const categoria = infoCategoria(freela);
 
     return (
         <div 

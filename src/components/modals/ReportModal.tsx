@@ -8,7 +8,9 @@ import type { InvoiceOps } from '../../services/invoiceService';
 import { normalizeName, nameKey } from '../../services/textService';
 import { periodoFreelaTexto } from '../../services/bloqueioService';
 import { repasseSub, liquidoFreela, totalDespesas } from '../../services/subService';
-import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
+import { rotuloCategoria, rotuloTipoServico, infoCategoria } from '../../services/rotuloService';
+import { brl as formatCurrency } from '../../services/formatoService';
+import { hojeLocal } from '../../services/statusService';
 
 interface ReportModalProps {
     isOpen: boolean;
@@ -60,18 +62,11 @@ const STATUS_LABEL: Record<string, string> = { pago: 'Pago', pendente: 'Pendente
 // Texto digitado pelo usuário (ou vindo de um backup importado) entra no HTML do PDF: sempre escapado
 const escHtml = (s?: string | null) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const monthShort = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const monthLong = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
-const CategoriaInfo: Record<string, { icon: string; label: string }> = {
-    'som': { icon: '🔊', label: 'Som' }, 'iluminacao': { icon: '💡', label: 'Iluminação' }, 'video': { icon: '📹', label: 'Vídeo' },
-    'producao': { icon: '🎬', label: 'Produção' }, 'performance': { icon: '🎭', label: 'Performance' }, 'bombeiro_civil': { icon: '⛑️', label: 'Bombeiro Civil' },
-    'seguranca_patrimonial': { icon: '🛡️', label: 'Segurança' }, 'fotografia': { icon: '📸', label: 'Fotografia' }, 'videomaker': { icon: '🎥', label: 'VideoMaker' },
-    'edicao_audiovisual': { icon: '✂️', label: 'Ed. Audiovisual' }, 'mixagem_masterizacao': { icon: '🎚️', label: 'Mix/Master' }, 'garcom': { icon: '🤵', label: 'Garçom' }, 'outro': { icon: '⚙️', label: 'Outro' }
-};
 
-const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fmtDate = hojeLocal;
 
 const getPeriodRange = (anchor: Date, scope: Scope, datas?: { de: string; ate: string }): { start: string; end: string } | null => {
     const y = anchor.getFullYear();
@@ -115,12 +110,7 @@ const shiftAnchor = (anchor: Date, scope: Scope, direction: 1 | -1): Date => {
     return new Date(y + direction, m, 1);
 };
 
-const getCategoriaDisplay = (freela: Freela): { icon: string; label: string } => {
-    if (freela.categoria === 'outro' && freela.categoria_customizada) {
-        return { icon: CategoriaInfo['outro'].icon, label: freela.categoria_customizada };
-    }
-    return CategoriaInfo[freela.categoria] || CategoriaInfo['outro'];
-};
+const getCategoriaDisplay = infoCategoria;
 
 const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, currentDate, invoiceOps, abaInicial = 'relatorio' }) => {
     const [aba, setAba] = useState<'relatorio' | 'invoices'>(abaInicial);

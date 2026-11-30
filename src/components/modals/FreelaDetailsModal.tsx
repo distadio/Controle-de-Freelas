@@ -5,6 +5,7 @@ import { isMultiDay, daysBetween } from '../../services/bloqueioService';
 import { repasseSub, liquidoFreela, alternarPagamentoSub, whatsappNumero, totalDespesas } from '../../services/subService';
 import { prazoEntrega, alternarEntregue, CORES_URGENCIA } from '../../services/entregaService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
+import { brl as formatCurrency } from '../../services/formatoService';
 
 interface FreelaDetailsModalProps {
     isOpen: boolean;
@@ -28,7 +29,6 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
     const [confirmDelete, setConfirmDelete] = React.useState(false);
     const [copied, setCopied] = React.useState(false);
 
-    const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
     const formatDate = (dateString?: string | null) => dateString ? new Date(dateString + 'T00:00:00').toLocaleDateString('pt-BR') : '-';
     const festival = isMultiDay(freela);
     const periodo = festival

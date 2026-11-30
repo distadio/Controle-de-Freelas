@@ -10,6 +10,7 @@ import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
 import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
 import { Excluidos, aoSubstituir, mesclarDados } from './services/sincService';
+import { brl } from './services/formatoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -1090,7 +1091,7 @@ const App: React.FC = () => {
                                 )}
                                 {todayInfo.overdueCount > 0 && (
                                     <p data-dica="Quantidade e soma dos pagamentos que já passaram do vencimento." className="opacity-90">
-                                        ⚠️ {todayInfo.overdueCount} pagamento{todayInfo.overdueCount > 1 ? 's' : ''} atrasado{todayInfo.overdueCount > 1 ? 's' : ''}: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(todayInfo.overdueTotal)}
+                                        ⚠️ {todayInfo.overdueCount} pagamento{todayInfo.overdueCount > 1 ? 's' : ''} atrasado{todayInfo.overdueCount > 1 ? 's' : ''}: {brl(todayInfo.overdueTotal)}
                                     </p>
                                 )}
                             </div>

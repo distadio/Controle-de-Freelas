@@ -7,6 +7,7 @@ import { formatDateBR, periodoFreelaTexto } from '../../services/bloqueioService
 import { whatsappNumero } from '../../services/subService';
 import { ClienteCobranca, clienteLimpo } from '../../services/invoiceService';
 import { CHAVE_NOTAS_CONTRATANTES, FichaContratante, NotasContratante, fichasDeContratantes, habitoDePagamento } from '../../services/contratanteService';
+import { brl } from '../../services/formatoService';
 
 interface ContratantesModalProps {
     isOpen: boolean;
@@ -17,7 +18,6 @@ interface ContratantesModalProps {
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const inputClass = 'w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent';
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
 const STATUS: Record<string, { rotulo: string; classe: string }> = {

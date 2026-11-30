@@ -1,10 +1,8 @@
 import { Freela, SubFreela, DespesaFreela } from '../types';
 import { nameKey, normalizeName } from './textService';
+import { hojeLocal } from './statusService';
 
-const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hoje = () => hojeLocal();
 
 // Quanto do cachê vai para o sub (integral acompanha o valor atual do freela)
 export const repasseSub = (f: Freela): number => (f.sub ? (f.sub.integral ? f.valor : f.sub.valor || 0) : 0);

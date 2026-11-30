@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo } from 'react';
 import { Freela } from '../types';
+import { brl as formatCurrency } from '../services/formatoService';
 
 interface FooterProps {
     currentDate: Date;
@@ -44,7 +45,6 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
         return { total, pending, paidCount, pendingCount, totalMei, totalMeiAno };
     }, [currentDate, freelas]);
 
-    const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
     const percentualMei = (monthData.totalMei / limiteMensal) * 100;
     const percentualMeiAno = (monthData.totalMeiAno / limiteAnual) * 100;

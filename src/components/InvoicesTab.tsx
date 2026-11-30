@@ -10,6 +10,8 @@ import {
     situacaoInvoice, gerarInvoicePdf, nomeArquivoInvoice, prazoInvoice,
 } from '../services/invoiceService';
 import DadosCobrancaModal, { CHAVE_MARCA } from './modals/DadosCobrancaModal';
+import { brl } from '../services/formatoService';
+import { hojeLocal } from '../services/statusService';
 
 interface InvoicesTabProps {
     freelas: Freela[];
@@ -19,12 +21,8 @@ interface InvoicesTabProps {
 
 type Filtro = 'todas' | 'abertas' | 'vencidas' | 'pagas' | 'canceladas';
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
-const hojeStr = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hojeStr = () => hojeLocal();
 const emAberto = (s: SituacaoInvoice) => s === 'aberta' || s === 'vencida' || s === 'parcial';
 
 const DICA_SITUACAO: Record<SituacaoInvoice, string> = {

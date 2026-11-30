@@ -10,6 +10,7 @@ import {
 import { meOcupa, subVazio, normalizarSub, subsConhecidos, normalizarDespesas, totalDespesas, DESPESAS_COMUNS } from '../../services/subService';
 import { hojeLocal } from '../../services/statusService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
+import { brl } from '../../services/formatoService';
 
 interface FreelaFormModalProps {
     isOpen: boolean;
@@ -34,7 +35,6 @@ const JUSTIFICATIVAS: { id: Justificativa; icon: string; titulo: string; desc: s
 
 const MAX_DIAS = 366;
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
 const inputClass = 'w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent';
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1';

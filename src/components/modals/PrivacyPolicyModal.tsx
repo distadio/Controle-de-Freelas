@@ -106,7 +106,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 <strong>Seus freelas, valores, clientes, invoices e relatórios não são enviados ao nosso servidor</strong>: continuam apenas no seu aparelho e, se você ativar o backup, no seu próprio Google Drive.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
-                                A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você.
+                                A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você. Para o autor de um post saber o alcance, contamos quantas vezes o post foi aberto no Mural, sem registrar quem abriu.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
                                 Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, interesses e contatos são apagados do servidor na hora.

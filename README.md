@@ -43,8 +43,8 @@ na aba **Actions** do repositório.
 |---|---|
 | `src/App.tsx` | Tela principal e estado do app |
 | `src/components/` | Calendário, lista, cabeçalho, rodapé, menu "+" |
-| `src/components/modals/` | Janelas: formulário, detalhes, relatório, dashboard, invoices, backup, perfil, mural, publicar, meus posts, rede, administração |
-| `src/services/` | Regras de negócio sem tela (datas, status, sub, entregas, PIX, invoices, perfil, mural, conta) |
+| `src/components/modals/` | Janelas: formulário, detalhes, relatório, dashboard, invoices, backup, perfil, mural, publicar, meus posts, rede, administração, contratantes, minha semana, lembretes |
+| `src/services/` | Regras de negócio sem tela (datas, status, sub e despesas, entregas, PIX, invoices, perfil, mural, conta, sincronização com o Drive, cofre no IndexedDB, lembretes, ficha do contratante) |
 | `src/contexts/` | Login do Google (Drive e Agenda) e a conta do Mural |
 | `src/services/__tests__/` | Testes dos serviços |
 | `public/mural.json` | Posts do Mural publicados pela administração |
