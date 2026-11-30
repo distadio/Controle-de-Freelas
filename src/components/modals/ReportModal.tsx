@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { Freela, Categoria, TipoServico } from '../../types';
 import BaseModal from './BaseModal';
@@ -7,7 +7,7 @@ import InvoicesTab from '../InvoicesTab';
 import type { InvoiceOps } from '../../services/invoiceService';
 import { normalizeName, nameKey } from '../../services/textService';
 import { periodoFreelaTexto } from '../../services/bloqueioService';
-import { repasseSub } from '../../services/subService';
+import { repasseSub, liquidoFreela } from '../../services/subService';
 
 interface ReportModalProps {
     isOpen: boolean;
@@ -35,6 +35,24 @@ const FILTROS_VAZIOS: Filtros = { contratante: '', tipo: '', categoria: '', stat
 
 const SUB_EU = '__eu';
 const SUB_QUALQUER = '__sub';
+
+// Quadro (KPI) tocado: filtra só a Lista de Freelas, sem mexer nos números dos quadros
+type Quadro = '' | 'recebido' | 'receber' | 'atrasado' | 'mei' | 'ticket' | 'subs' | 'liquido';
+
+const QUADROS: Record<Exclude<Quadro, ''>, {
+    titulo: string;
+    filtra: (f: Freela, ticketMedio: number) => boolean;
+    ordena?: (a: Freela, b: Freela) => number;
+    soma: (f: Freela) => number; // o rodapé da lista bate com o valor do quadro
+}> = {
+    recebido: { titulo: 'Recebido', filtra: f => f.status === 'pago', soma: f => f.valor },
+    receber: { titulo: 'A receber', filtra: f => f.status !== 'pago', soma: f => f.valor },
+    atrasado: { titulo: 'Atrasado', filtra: f => f.status === 'atrasada', soma: f => f.valor },
+    mei: { titulo: 'MEI declarado', filtra: f => f.declara_mei, soma: f => f.valor },
+    ticket: { titulo: 'Acima do ticket médio', filtra: (f, m) => f.valor >= m - 0.005, ordena: (a, b) => b.valor - a.valor, soma: f => f.valor },
+    subs: { titulo: 'Gasto com subs', filtra: f => !!f.sub, soma: repasseSub },
+    liquido: { titulo: 'Lucro líquido', filtra: () => true, ordena: (a, b) => liquidoFreela(b) - liquidoFreela(a), soma: liquidoFreela },
+};
 
 const STATUS_LABEL: Record<string, string> = { pago: 'Pago', pendente: 'Pendente', atrasada: 'Atrasado' };
 const rotuloEnum = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -109,6 +127,8 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     const [showFilters, setShowFilters] = useState(false);
     const [datas, setDatas] = useState({ de: '', ate: '' });
     const [showInvoice, setShowInvoice] = useState(false);
+    const [quadro, setQuadro] = useState<Quadro>('');
+    const listaRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (isOpen) {
@@ -118,6 +138,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
             setDatas({ de: '', ate: '' });
             setShowFilters(false);
             setShowInvoice(false);
+            setQuadro('');
             setAba(abaInicial);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,6 +266,25 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
         return { filteredFreelas, stats, prevStats, categorias, contratantes, subsPorNome };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [freelas, anchor, scope, filters, datas]);
+
+    // A lista embaixo: os freelas do período com os filtros e, por cima, o quadro escolhido
+    const { listaFreelas, listaSoma } = useMemo(() => {
+        if (!quadro) return { listaFreelas: filteredFreelas, listaSoma: stats.total };
+        const q = QUADROS[quadro];
+        const lista = filteredFreelas.filter(f => q.filtra(f, stats.avg));
+        if (q.ordena) lista.sort(q.ordena);
+        return { listaFreelas: lista, listaSoma: lista.reduce((s, f) => s + q.soma(f), 0) };
+    }, [filteredFreelas, quadro, stats.avg, stats.total]);
+
+    // Tocar num quadro filtra a lista e desce até ela; tocar de novo volta a mostrar todos.
+    // O TOTAL ACUMULADO mostra todos.
+    const escolherQuadro = (q: Quadro) => {
+        const novo: Quadro = q && quadro === q ? '' : q;
+        setQuadro(novo);
+        if (novo || !q) requestAnimationFrame(() => listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    };
+    const quadroAtivo = (...qs: Quadro[]) => quadro !== '' && qs.includes(quadro);
+    const quadroApagado = (...qs: Quadro[]) => quadro !== '' && !qs.includes(quadro);
 
     const deltaPercent = prevStats && prevStats.total > 0
         ? Math.round(((stats.total - prevStats.total) / prevStats.total) * 100)
@@ -529,46 +569,62 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
 
                 {/* KPIs */}
                 <div className="grid grid-cols-2 gap-3">
-                    <div className="col-span-2 bg-gradient-to-br from-emerald-500 to-green-600 text-white p-4 rounded-xl shadow-lg">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <div className="text-xs font-semibold uppercase opacity-90">Total Acumulado</div>
-                                <div className="text-3xl font-black mt-1">{formatCurrency(stats.total)}</div>
-                                <div className="text-xs mt-1 opacity-90">{stats.count} freela{stats.count !== 1 ? 's' : ''} no período</div>
+                    <div className={`col-span-2 bg-gradient-to-br from-emerald-500 to-green-600 text-white p-2 rounded-xl shadow-lg transition-opacity ${quadroApagado('recebido', 'subs', 'liquido') ? 'opacity-60' : ''}`}>
+                        <button type="button" onClick={() => escolherQuadro('')} className="w-full text-left p-2 rounded-lg active:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Ver todos os freelas na lista">
+                            <div className="flex items-start justify-between">
+                                <div>
+                                    <div className="text-xs font-semibold uppercase opacity-90">Total Acumulado</div>
+                                    <div className="text-3xl font-black mt-1">{formatCurrency(stats.total)}</div>
+                                    <div className="text-xs mt-1 opacity-90">{stats.count} freela{stats.count !== 1 ? 's' : ''} no período</div>
+                                </div>
+                                {deltaPercent !== null && (
+                                    <span className={`text-xs font-bold px-2 py-1 rounded-full ${deltaPercent >= 0 ? 'bg-white/25' : 'bg-black/20'}`}>
+                                        {deltaPercent >= 0 ? '▲' : '▼'} {Math.abs(deltaPercent)}% vs anterior
+                                    </span>
+                                )}
                             </div>
-                            {deltaPercent !== null && (
-                                <span className={`text-xs font-bold px-2 py-1 rounded-full ${deltaPercent >= 0 ? 'bg-white/25' : 'bg-black/20'}`}>
-                                    {deltaPercent >= 0 ? '▲' : '▼'} {Math.abs(deltaPercent)}% vs anterior
-                                </span>
-                            )}
-                        </div>
-                        <div className="mt-3">
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => escolherQuadro('recebido')}
+                            aria-pressed={quadro === 'recebido'}
+                            className={`w-full text-left p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'recebido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}
+                        >
                             <div className="flex justify-between text-[11px] font-semibold mb-1 opacity-90">
-                                <span>Recebido: {formatCurrency(stats.paid)}</span>
+                                <span>Recebido: {formatCurrency(stats.paid)}{quadro === 'recebido' && ' ✓'}</span>
                                 <span>{stats.paidPercent}%</span>
                             </div>
                             <div className="h-2 bg-black/20 rounded-full overflow-hidden">
                                 <div className="h-full bg-white rounded-full transition-all duration-500" style={{ width: `${stats.paidPercent}%` }}></div>
                             </div>
-                        </div>
+                        </button>
                         {stats.subsCount > 0 && (
-                            <div className="mt-3 pt-2 border-t border-white/30 flex justify-between text-xs font-semibold">
-                                <span>🔁 Subs: − {formatCurrency(stats.subs)}</span>
-                                <span>Líquido: {formatCurrency(stats.liquido)}</span>
+                            <div className="mt-1 pt-1 border-t border-white/30 flex justify-between gap-2 text-xs font-semibold">
+                                <button type="button" onClick={() => escolherQuadro('subs')} aria-pressed={quadro === 'subs'} className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'subs' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                                    🔁 Subs: − {formatCurrency(stats.subs)}
+                                </button>
+                                <button type="button" onClick={() => escolherQuadro('liquido')} aria-pressed={quadro === 'liquido'} className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'liquido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                                    Líquido: {formatCurrency(stats.liquido)}
+                                </button>
                             </div>
                         )}
                     </div>
 
-                    <MiniKpi label="A Receber" value={formatCurrency(stats.receivable)} sub={`${stats.pendingCount} pendente${stats.pendingCount !== 1 ? 's' : ''}`} color="from-yellow-400 to-amber-500" />
-                    <MiniKpi label="Atrasado" value={formatCurrency(stats.late)} sub={`${stats.lateCount} freela${stats.lateCount !== 1 ? 's' : ''}`} color="from-red-400 to-rose-500" />
-                    <MiniKpi label="MEI Declarado" value={formatCurrency(stats.mei)} sub={`${stats.meiCount} freela${stats.meiCount !== 1 ? 's' : ''}`} color="from-cyan-400 to-sky-500" />
-                    <MiniKpi label="Ticket Médio" value={formatCurrency(stats.avg)} sub="por freela" color="from-violet-400 to-purple-500" />
+                    <MiniKpi label="A Receber" value={formatCurrency(stats.receivable)} sub={`${stats.pendingCount} pendente${stats.pendingCount !== 1 ? 's' : ''}`} color="from-yellow-400 to-amber-500" ativo={quadroAtivo('receber')} apagado={quadroApagado('receber')} onClick={() => escolherQuadro('receber')} />
+                    <MiniKpi label="Atrasado" value={formatCurrency(stats.late)} sub={`${stats.lateCount} freela${stats.lateCount !== 1 ? 's' : ''}`} color="from-red-400 to-rose-500" ativo={quadroAtivo('atrasado')} apagado={quadroApagado('atrasado')} onClick={() => escolherQuadro('atrasado')} />
+                    <MiniKpi label="MEI Declarado" value={formatCurrency(stats.mei)} sub={`${stats.meiCount} freela${stats.meiCount !== 1 ? 's' : ''}`} color="from-cyan-400 to-sky-500" ativo={quadroAtivo('mei')} apagado={quadroApagado('mei')} onClick={() => escolherQuadro('mei')} />
+                    <MiniKpi label="Ticket Médio" value={formatCurrency(stats.avg)} sub={quadro === 'ticket' ? 'acima da média' : 'por freela'} color="from-violet-400 to-purple-500" ativo={quadroAtivo('ticket')} apagado={quadroApagado('ticket')} onClick={() => escolherQuadro('ticket')} />
                     {stats.subsCount > 0 && (
                         <>
-                            <MiniKpi label="Gasto com Subs" value={formatCurrency(stats.subs)} sub={`${formatCurrency(stats.subsPagar)} a pagar`} color="from-teal-500 to-cyan-600" />
-                            <MiniKpi label="Lucro Líquido" value={formatCurrency(stats.liquido)} sub="total − subs" color="from-emerald-600 to-teal-700" />
+                            <MiniKpi label="Gasto com Subs" value={formatCurrency(stats.subs)} sub={`${formatCurrency(stats.subsPagar)} a pagar`} color="from-teal-500 to-cyan-600" ativo={quadroAtivo('subs')} apagado={quadroApagado('subs')} onClick={() => escolherQuadro('subs')} />
+                            <MiniKpi label="Lucro Líquido" value={formatCurrency(stats.liquido)} sub="total − subs" color="from-emerald-600 to-teal-700" ativo={quadroAtivo('liquido')} apagado={quadroApagado('liquido')} onClick={() => escolherQuadro('liquido')} />
                         </>
                     )}
+                    <p className="col-span-2 text-center text-[11px] text-gray-500 -mt-1">
+                        {quadro
+                            ? <>Lista: <b className="text-gray-700">{QUADROS[quadro].titulo}</b> · toque de novo no quadro para ver todos</>
+                            : '👆 Toque num quadro para ver os freelas dele na lista'}
+                    </p>
                 </div>
 
                 {/* Exportação */}
@@ -629,22 +685,37 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 )}
 
                 {/* Lista */}
-                <div className="bg-white rounded-xl shadow-sm p-4">
-                    <div className="flex items-center justify-between mb-3">
+                <div ref={listaRef} className="bg-white rounded-xl shadow-sm p-4 scroll-mt-2">
+                    <div className="flex items-center justify-between gap-2 mb-3">
                         <h4 className="text-sm font-bold text-gray-900">📋 Lista de Freelas</h4>
-                        <span className="text-xs text-gray-500 font-medium">{filteredFreelas.length} freela{filteredFreelas.length !== 1 ? 's' : ''}</span>
+                        <span className="text-xs text-gray-500 font-medium whitespace-nowrap">{listaFreelas.length} freela{listaFreelas.length !== 1 ? 's' : ''}</span>
                     </div>
-                    {filteredFreelas.length > 0 ? (
+                    {quadro && (
+                        <div className="flex items-center gap-2 mb-3">
+                            <button
+                                type="button"
+                                onClick={() => setQuadro('')}
+                                className="flex items-center gap-1 bg-gray-900 text-white text-xs font-semibold px-3 py-1.5 rounded-full"
+                                aria-label={`Tirar o filtro ${QUADROS[quadro].titulo}`}
+                            >
+                                {QUADROS[quadro].titulo}{QUADROS[quadro].ordena ? ' · maior primeiro' : ''} <span className="opacity-70">✕</span>
+                            </button>
+                            <span className="text-[11px] text-gray-500">de {filteredFreelas.length} no período</span>
+                        </div>
+                    )}
+                    {listaFreelas.length > 0 ? (
                         <div className="space-y-3">
-                            {filteredFreelas.map(f => <ReportFreelaCard key={f.id} freela={f} />)}
+                            {listaFreelas.map(f => <ReportFreelaCard key={f.id} freela={f} mostrarLiquido={quadro === 'liquido'} />)}
                         </div>
                     ) : (
-                        <p className="text-center py-8 text-gray-500 text-sm">Nenhum freela encontrado no período com os filtros aplicados.</p>
+                        <p className="text-center py-8 text-gray-500 text-sm">
+                            {quadro ? `Nenhum freela em "${QUADROS[quadro].titulo}" no período.` : 'Nenhum freela encontrado no período com os filtros aplicados.'}
+                        </p>
                     )}
-                    {filteredFreelas.length > 0 && (
+                    {listaFreelas.length > 0 && (
                         <div className="mt-4 pt-3 border-t-2 border-gray-200 flex items-center justify-between">
-                            <span className="text-sm font-bold text-gray-700">Total acumulado ({stats.count})</span>
-                            <span className="text-lg font-black text-gray-900">{formatCurrency(stats.total)}</span>
+                            <span className="text-sm font-bold text-gray-700">{quadro ? QUADROS[quadro].titulo : 'Total acumulado'} ({listaFreelas.length})</span>
+                            <span className="text-lg font-black text-gray-900">{formatCurrency(listaSoma)}</span>
                         </div>
                     )}
                 </div>
@@ -665,12 +736,18 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     );
 };
 
-const MiniKpi: React.FC<{ label: string; value: string; sub: string; color: string }> = ({ label, value, sub, color }) => (
-    <div className={`bg-gradient-to-br ${color} text-white p-3 rounded-xl shadow`}>
-        <div className="text-[10px] font-semibold uppercase opacity-90">{label}</div>
+const MiniKpi: React.FC<{ label: string; value: string; sub: string; color: string; ativo?: boolean; apagado?: boolean; onClick?: () => void }> = ({ label, value, sub, color, ativo, apagado, onClick }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={!!ativo}
+        className={`relative w-full text-left bg-gradient-to-br ${color} text-white p-3 rounded-xl shadow transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${ativo ? 'ring-[3px] ring-gray-900 ring-offset-2 ring-offset-gray-50' : ''} ${apagado ? 'opacity-60' : ''}`}
+    >
+        <div className="text-[10px] font-semibold uppercase opacity-90 pr-6">{label}</div>
         <div className="text-lg font-bold mt-0.5 truncate">{value}</div>
         <div className="text-[10px] mt-0.5 opacity-90">{sub}</div>
-    </div>
+        {ativo && <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-white text-gray-900 text-[11px] font-black flex items-center justify-center" aria-hidden="true">✓</span>}
+    </button>
 );
 
 const BreakdownRow: React.FC<{ icon?: string; label: string; count: number; total: number; max: number; barColor: string; nota?: string }> = ({ icon, label, count, total, max, barColor, nota }) => (
@@ -695,7 +772,7 @@ const FilterSelect: React.FC<{ name: string, value: string, onChange: (e: React.
     </div>
 );
 
-const ReportFreelaCard: React.FC<{ freela: Freela }> = ({ freela }) => {
+const ReportFreelaCard: React.FC<{ freela: Freela; mostrarLiquido?: boolean }> = ({ freela, mostrarLiquido }) => {
     const statusInfo: Record<string, { border: string, badge: string, text: string }> = {
         pago: { border: 'border-l-green-500', badge: 'bg-green-100 text-green-800', text: 'Pago' },
         pendente: { border: 'border-l-yellow-400', badge: 'bg-yellow-100 text-yellow-800', text: 'Pendente' },
@@ -720,6 +797,9 @@ const ReportFreelaCard: React.FC<{ freela: Freela }> = ({ freela }) => {
             </div>
             <div className="flex-shrink-0 text-right">
                 <p className="font-bold text-gray-900">{formatCurrency(freela.valor)}</p>
+                {mostrarLiquido && freela.sub && (
+                    <p className="text-[11px] font-bold text-emerald-700 whitespace-nowrap">líquido {formatCurrency(liquidoFreela(freela))}</p>
+                )}
                 {freela.declara_mei && (
                     <span className="text-[10px] font-semibold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full">MEI</span>
                 )}
