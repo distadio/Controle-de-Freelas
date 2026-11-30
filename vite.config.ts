@@ -36,7 +36,7 @@ export default defineConfig({
         globIgnores: ['**/html2canvas*', '**/purify.es*', '**/index.es-*'],
         navigateFallback: '/app/index.html',
         // As APIs do Google precisam de rede; nunca servir do cache.
-        navigateFallbackDenylist: [/^\/app\/politica-privacidade/, /^\/app\/termos-servico/],
+        navigateFallbackDenylist: [/^\/app\/politica-privacidade/, /^\/app\/termos-servico/, /^\/app\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/(apis|accounts)\.google\.com\/.*/,
@@ -47,6 +47,15 @@ export default defineConfig({
     }),
   ],
   base: '/app/',
+  // Em desenvolvimento, o servidor das contas roda à parte (npm run api) e o Vite repassa os pedidos
+  server: {
+    proxy: {
+      '/app/api': {
+        target: 'http://127.0.0.1:8650',
+        rewrite: (caminho) => caminho.replace(/^\/app/, ''),
+      },
+    },
+  },
   css: {
     postcss: './postcss.config.js',
   },

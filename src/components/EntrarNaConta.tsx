@@ -1,0 +1,75 @@
+import React, { useState } from 'react';
+import { useConta } from '../contexts/ContaContext';
+import { useAuth } from '../contexts/AuthContext';
+import type { Perfil } from '../services/perfilService';
+
+interface EntrarNaContaProps {
+    motivo?: string; // por que entrar, no contexto de quem chama
+    onEntrou?: (perfilDoServidor: Perfil | null) => void;
+}
+
+// Convite para entrar na conta do Mural. Aparece onde a conta é necessária
+// (publicar, ver interessados, Rede de contatos). Quem não quiser, não entra: o resto do app não muda.
+const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
+    const { entrar, entrarComoTeste, entrando, teste, disponivel } = useConta();
+    const { user } = useAuth();
+    const [erro, setErro] = useState<string | null>(null);
+
+    if (!disponivel) {
+        return (
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-600 text-center">
+                As contas não estão disponíveis agora. Verifique a internet e tente de novo mais tarde.
+            </div>
+        );
+    }
+
+    const tentar = async (pedido: () => ReturnType<typeof entrar>) => {
+        setErro(null);
+        const r = await pedido();
+        if (r.ok) onEntrou?.(r.perfil);
+        else setErro(r.mensagem);
+    };
+
+    return (
+        <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4 space-y-3">
+            <div>
+                <p className="text-sm font-bold text-gray-900">Entre na sua conta</p>
+                <p className="text-sm text-gray-700 mt-1">
+                    {motivo || 'Com a conta você publica no Mural, vê quem se interessou e faz contatos na rede.'}
+                </p>
+            </div>
+            <ul className="text-xs text-gray-600 space-y-1">
+                <li>✓ Seu perfil (nome, cidade, áreas e funções) fica guardado no servidor do app.</li>
+                <li>✓ Seus freelas, valores e clientes <strong>não saem do seu aparelho</strong>.</li>
+                <li>✓ Você pode sair ou excluir a conta quando quiser, em Meu perfil.</li>
+            </ul>
+            <button
+                type="button"
+                onClick={() => tentar(() => entrar(user?.email))}
+                disabled={entrando}
+                className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold disabled:opacity-60"
+            >
+                {entrando ? 'Abrindo o Google...' : 'Entrar com Google'}
+            </button>
+            {teste && (
+                <div className="border-t border-purple-200 pt-2">
+                    <p className="text-[11px] text-gray-500 mb-1">Só no computador de desenvolvimento:</p>
+                    <div className="flex flex-wrap gap-2">
+                        {[
+                            ['admin@dev.local', 'Admin Teste'],
+                            ['parceiro@dev.local', 'Parceiro Teste'],
+                            ['freela@dev.local', 'Freela Teste'],
+                        ].map(([email, nome]) => (
+                            <button key={email} type="button" disabled={entrando} onClick={() => tentar(() => entrarComoTeste(email, nome))} className="text-xs font-semibold bg-white border border-purple-300 text-purple-700 px-2 py-1 rounded-lg">
+                                {nome}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+            {erro && <p className="text-sm text-red-700 font-medium" role="alert">🚫 {erro}</p>}
+        </div>
+    );
+};
+
+export default EntrarNaConta;

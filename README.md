@@ -1,11 +1,13 @@
 # Controle de Freelas
 
 Agenda, pagamentos, invoices com PIX e controle de MEI para quem vive de freela em eventos,
-mais o **Mural do Freela**: cursos, vagas e freelas filtrados pela área de atuação de cada um.
+mais o **Mural do Freela** (cursos, vagas e freelas filtrados pela área de atuação de cada um)
+e a **Rede de contatos** do setor.
 
-Aplicativo web (PWA) pensado para celular, em React + TypeScript + Vite + Tailwind. Os dados
-do usuário ficam no aparelho; o backup no Google Drive e a sincronização com o Google Agenda
-são opcionais.
+Aplicativo web (PWA) pensado para celular, em React + TypeScript + Vite + Tailwind. Os freelas
+e as finanças ficam no aparelho; o backup no Google Drive e a sincronização com o Google Agenda
+são opcionais. A conta (para publicar no Mural e usar a Rede) também é opcional e usa um
+pequeno servidor em PHP + SQLite que vai junto com o app, na mesma hospedagem.
 
 ## Rodar no computador
 
@@ -23,7 +25,9 @@ O app abre em `http://localhost:5173/app/`.
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
+| `npm run api` | Servidor das contas na sua máquina, com login de teste (precisa do PHP) |
 | `npm test` | Testes automáticos dos serviços (inclui a conferência de `public/mural.json`) |
+| `npm run test:api` | Testes do servidor das contas, de ponta a ponta (precisa do PHP) |
 | `npm run build` | Confere os tipos e gera a pasta `dist/` |
 | `npm run preview` | Serve a pasta `dist/` para conferir o build |
 
@@ -39,12 +43,16 @@ na aba **Actions** do repositório.
 |---|---|
 | `src/App.tsx` | Tela principal e estado do app |
 | `src/components/` | Calendário, lista, cabeçalho, rodapé, menu "+" |
-| `src/components/modals/` | Janelas: formulário, detalhes, relatório, dashboard, invoices, backup, perfil, mural |
-| `src/services/` | Regras de negócio sem tela (datas, status, sub, entregas, PIX, invoices, perfil, mural) |
+| `src/components/modals/` | Janelas: formulário, detalhes, relatório, dashboard, invoices, backup, perfil, mural, publicar, meus posts, rede, administração |
+| `src/services/` | Regras de negócio sem tela (datas, status, sub, entregas, PIX, invoices, perfil, mural, conta) |
+| `src/contexts/` | Login do Google (Drive e Agenda) e a conta do Mural |
 | `src/services/__tests__/` | Testes dos serviços |
-| `public/mural.json` | Os posts do Mural do Freela |
+| `public/mural.json` | Posts do Mural publicados pela administração |
+| `public/api/` | Servidor das contas (PHP + SQLite): login, posts, interessados, moderação, rede |
+| `scripts/testar-api.mjs` | Testes do servidor |
 | `docs/PRD-MURAL-DO-FREELA.md` | Parecer, decisões, fases e o que já foi feito |
 | `docs/MURAL-COMO-PUBLICAR.md` | Como publicar um post no Mural |
+| `docs/SERVIDOR-DAS-CONTAS.md` | Como o servidor funciona, cópia de segurança e o que olhar se der erro |
 
 ## Chave do Google
 

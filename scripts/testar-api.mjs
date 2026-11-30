@@ -1,0 +1,289 @@
+// Testa o servidor (public/api) de ponta a ponta, na própria máquina.
+// Uso: npm run test:api   (precisa do PHP instalado; não roda na publicação)
+//
+// Sobe o servidor embutido do PHP com um banco vazio numa pasta temporária, liga o
+// login de teste e percorre: contas, perfil, posts, moderação, interesses, denúncias e rede.
+
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const porta = 8651;
+const base = `http://127.0.0.1:${porta}/api/index.php`;
+const dados = mkdtempSync(join(tmpdir(), 'cf-api-'));
+
+const php = spawn('php', ['-S', `127.0.0.1:${porta}`, '-t', join(raiz, 'public')], {
+    env: { ...process.env, CF_DEV_LOGIN: '1', CF_DADOS: dados },
+    stdio: ['ignore', 'ignore', 'pipe'],
+});
+let logPhp = '';
+php.stderr.on('data', d => { logPhp += d; });
+
+let falhas = 0;
+let total = 0;
+const confere = (nome, condicao, detalhe = '') => {
+    total++;
+    if (condicao) return;
+    falhas++;
+    console.error(`  ✗ ${nome}${detalhe ? ` → ${detalhe}` : ''}`);
+};
+
+const chamar = async (rota, { token, corpo, metodo } = {}) => {
+    const [caminho, consulta] = rota.split('?');
+    const url = `${base}?r=${caminho}${consulta ? `&${consulta}` : ''}`;
+    const resposta = await fetch(url, {
+        method: metodo || (corpo ? 'POST' : 'GET'),
+        headers: { ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...(token ? { 'X-CF-Sessao': token } : {}) },
+        body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+    let json = null;
+    try { json = await resposta.json(); } catch { /* resposta sem JSON */ }
+    return { status: resposta.status, ...(json || {}) };
+};
+
+const esperarServidor = async () => {
+    for (let i = 0; i < 50; i++) {
+        try { const r = await fetch(`${base}?r=estado`); if (r.ok) return; } catch { /* ainda subindo */ }
+        await new Promise(r => setTimeout(r, 100));
+    }
+    throw new Error('O servidor PHP não subiu. O PHP está instalado?');
+};
+
+const entrar = async (email, nome) => {
+    const r = await chamar('entrar', { corpo: { dev_email: email, dev_nome: nome } });
+    if (!r.ok) throw new Error(`login de teste falhou (${email}): ${JSON.stringify(r)}`);
+    return r;
+};
+
+const perfilDe = (extra = {}) => ({
+    tipos: ['freela'], nome: 'Fulano', cidade: 'São Paulo', uf: 'SP', areas: ['audio'],
+    funcoes: { audio: ['Técnico de PA'] }, conteudos: ['freelas', 'cursos'], sobre: '', whatsapp: '',
+    mostrar_email: false, visivel: false, ...extra,
+});
+
+const amanha = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+const postDe = (extra = {}) => ({
+    tipo: 'curso', titulo: 'Curso de RF para shows', texto: 'Dois dias de teoria e prática com sistemas sem fio.',
+    areas: ['audio'], data: amanha, hora: '09:00', local: 'São Paulo', valor: 'R$ 380',
+    contato: { whatsapp: '11999990000' }, ...extra,
+});
+
+try {
+    await esperarServidor();
+
+    // ---- estado e rotas
+    const estado = await chamar('estado');
+    confere('estado ativo', estado.ok && estado.ativo === true && estado.dev === true, JSON.stringify(estado));
+    confere('rota desconhecida = 404', (await chamar('nao-existe')).status === 404);
+    confere('método errado = 405', (await chamar('entrar')).status === 405);
+    confere('sem sessão = 401', (await chamar('eu')).status === 401);
+    confere('token do Google inválido = 401', (await chamar('entrar', { corpo: { access_token: 'x'.repeat(40) } })).status === 401);
+    confere('posts públicos sem login', (await chamar('posts')).ok === true);
+    const lib = await fetch(`http://127.0.0.1:${porta}/api/_lib/base.php`);
+    confere('biblioteca não responde direto', lib.status === 404, String(lib.status));
+
+    // ---- contas
+    const admin = await entrar('admin@dev.local', 'Admin');
+    const ana = await entrar('ana@dev.local', 'Ana Freela');
+    const bia = await entrar('bia@dev.local', 'Bia Parceira');
+    const caio = await entrar('caio@dev.local', 'Caio');
+    confere('admin reconhecido', admin.usuario.admin === true);
+    confere('usuário comum não é admin', ana.usuario.admin === false && ana.novo === true);
+    confere('segundo login é a mesma conta', (await entrar('ana@dev.local', 'Outro nome')).usuario.id === ana.usuario.id);
+
+    // ---- perfil
+    let r = await chamar('perfil', { token: ana.token, corpo: { perfil: perfilDe({ nome: 'Ana Souza', visivel: true, whatsapp: '(11) 98888-7777', mostrar_email: true, funcoes: { audio: ['Técnico de PA', 'Afinador de sistema', 'técnico de pa'], bar_alimentacao: ['Garçom'] }, areas: ['audio', 'inexistente'] }) } });
+    confere('perfil salvo', r.ok && r.perfil.nome === 'Ana Souza' && r.perfil.visivel === true, JSON.stringify(r));
+    confere('área desconhecida some', r.ok && r.perfil.areas.length === 1);
+    confere('função repetida some e a de outra área não entra', r.ok && r.perfil.funcoes.audio.length === 2 && !r.perfil.funcoes.bar_alimentacao);
+    confere('whatsapp só com números', r.ok && r.perfil.whatsapp === '11988887777');
+    r = await chamar('perfil', { token: bia.token, corpo: { perfil: perfilDe({ tipos: ['parceiro'], nome: 'Bia Produções', areas: ['audio', 'iluminacao'], visivel: true, cidade: 'Rio de Janeiro', uf: 'RJ', funcoes: {} }) } });
+    confere('perfil de parceiro salvo', r.ok && r.perfil.tipos[0] === 'parceiro');
+    r = await chamar('perfil', { token: caio.token, corpo: { perfil: perfilDe({ nome: '', visivel: true }) } });
+    confere('sem nome não entra na rede', r.ok && r.perfil.visivel === false);
+    r = await chamar('eu', { token: ana.token });
+    confere('"eu" devolve perfil e avisos', r.ok && r.perfil.nome === 'Ana Souza' && r.avisos.pedidos_contato === 0);
+
+    // ---- publicar
+    r = await chamar('posts/criar', { token: ana.token, corpo: { post: postDe() } });
+    confere('freela não publica', r.status === 403 && r.erro === 'so_parceiro', JSON.stringify(r));
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ titulo: 'abc' }) } });
+    confere('título curto recusado', r.status === 400 && r.erro === 'titulo');
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ areas: [] }) } });
+    confere('post sem área recusado', r.status === 400 && r.erro === 'areas');
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ link: 'http://inseguro.com' }) } });
+    confere('link sem https recusado', r.status === 400 && r.erro === 'link');
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ instagram: 'https://exemplo.com/p/1' }) } });
+    confere('instagram de outro site recusado', r.status === 400 && r.erro === 'instagram');
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ data: '2020-01-01' }) } });
+    confere('data passada recusada', r.status === 400 && r.erro === 'datas');
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ tipo: 'comunicado' }) } });
+    confere('comunicado só do admin', r.status === 400 && r.erro === 'tipo');
+
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ areas: 'todas', instagram: 'https://www.instagram.com/p/ABC123/' }) } });
+    confere('"todas as áreas" recusado para parceiro comum', r.status === 400 && r.erro === 'areas', JSON.stringify(r));
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ instagram: 'https://www.instagram.com/p/ABC123/' }) } });
+    confere('post do parceiro fica pendente', r.ok && r.status === 'pendente', JSON.stringify(r));
+    const postBia = r.id;
+    confere('pendente não aparece no mural', !(await chamar('posts')).posts.some(p => p.id === postBia));
+    r = await chamar('meus-posts', { token: bia.token });
+    confere('aparece em "meus posts" como pendente', r.ok && r.posts.length === 1 && r.posts[0].status === 'pendente');
+
+    // ---- moderação
+    confere('não admin não modera', (await chamar('admin/pendentes', { token: bia.token })).status === 403);
+    r = await chamar('admin/pendentes', { token: admin.token });
+    confere('admin vê o pendente', r.ok && r.posts.length === 1 && r.posts[0].autor_email === 'bia@dev.local');
+    r = await chamar('admin/moderar', { token: admin.token, corpo: { id: postBia, acao: 'aprovar' } });
+    confere('admin aprova', r.ok === true, JSON.stringify(r));
+    r = await chamar('posts');
+    const noMural = r.posts.find(p => p.id === postBia);
+    confere('aprovado aparece no mural', !!noMural && noMural.autor.nome === 'Bia Produções' && noMural.contato.whatsapp === '11999990000' && noMural.areas[0] === 'audio');
+    confere('post traz data de publicação e validade', !!noMural && /^\d{4}-\d{2}-\d{2}$/.test(noMural.publicado_em) && noMural.expira_em === amanha);
+
+    r = await chamar('posts/criar', { token: admin.token, corpo: { post: postDe({ tipo: 'comunicado', titulo: 'Aviso geral', areas: 'todas', data: null, hora: null }) } });
+    confere('admin publica direto, para todas as áreas', r.ok && r.status === 'aprovado', JSON.stringify(r));
+    const postAdmin = r.id;
+
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ titulo: 'Post para rejeitar' }) } });
+    const postRejeitado = r.id;
+    await chamar('admin/moderar', { token: admin.token, corpo: { id: postRejeitado, acao: 'rejeitar', motivo: 'Sem relação com eventos' } });
+    r = await chamar('meus-posts', { token: bia.token });
+    confere('rejeitado mostra o motivo ao dono', r.posts.find(p => p.id === postRejeitado)?.motivo === 'Sem relação com eventos');
+
+    // ---- interesse
+    r = await chamar('interesse', { token: bia.token, corpo: { post_id: postBia, mensagem: 'x' } });
+    confere('interesse no próprio post recusado', r.status === 400 && r.erro === 'proprio');
+    r = await chamar('interesse', { corpo: { post_id: postBia, mensagem: 'x' } });
+    confere('interesse sem login = 401', r.status === 401);
+    r = await chamar('interesse', { token: ana.token, corpo: { post_id: postBia, mensagem: 'Olá! Tenho interesse.', whatsapp: '11988887777', com_email: true } });
+    confere('interesse registrado', r.ok === true, JSON.stringify(r));
+    await chamar('interesse', { token: ana.token, corpo: { post_id: postBia, mensagem: 'Mensagem nova', whatsapp: '11988887777', com_email: false } });
+    await chamar('interesse', { token: caio.token, corpo: { post_id: postBia, mensagem: 'Também quero' } });
+    r = await chamar('posts', { token: ana.token });
+    confere('mural marca os meus interesses', r.meus_interesses.includes(postBia));
+    confere('quem não é dono não vê interessados', (await chamar(`interessados?id=${postBia}`, { token: ana.token })).status === 403);
+    r = await chamar(`interessados?id=${postBia}`, { token: bia.token });
+    const daAna = r.ok && r.interessados.find(i => i.nome === 'Ana Souza');
+    confere('dono vê os interessados (sem repetir)', r.ok && r.interessados.length === 2 && !!daAna, JSON.stringify(r));
+    confere('interesse atualizado: mensagem nova e e-mail não compartilhado', !!daAna && daAna.mensagem === 'Mensagem nova' && daAna.email === null && daAna.whatsapp === '11988887777');
+    r = await chamar('meus-posts', { token: bia.token });
+    confere('contador de interessados', r.posts.find(p => p.id === postBia)?.interessados === 2);
+    await chamar('interesse/remover', { token: caio.token, corpo: { post_id: postBia } });
+    confere('interesse removido', (await chamar(`interessados?id=${postBia}`, { token: bia.token })).interessados.length === 1);
+
+    // ---- denúncias
+    const dani = await entrar('dani@dev.local', 'Dani');
+    await chamar('denuncia', { token: ana.token, corpo: { post_id: postBia, motivo: 'Golpe' } });
+    await chamar('denuncia', { token: ana.token, corpo: { post_id: postBia, motivo: 'Golpe mesmo' } });
+    await chamar('denuncia', { token: caio.token, corpo: { post_id: postBia, motivo: 'Parece falso' } });
+    confere('duas denúncias: segue no ar', (await chamar('posts')).posts.some(p => p.id === postBia));
+    r = await chamar('admin/denuncias', { token: admin.token });
+    confere('admin vê as denúncias agrupadas', r.ok && r.denuncias.length === 1 && r.denuncias[0].denuncias.length === 2, JSON.stringify(r));
+    await chamar('denuncia', { token: dani.token, corpo: { post_id: postBia, motivo: '' } });
+    confere('três denúncias: sai do ar até revisão', !(await chamar('posts')).posts.some(p => p.id === postBia));
+    await chamar('admin/moderar', { token: admin.token, corpo: { id: postBia, acao: 'aprovar' } });
+    confere('admin devolve ao ar e zera denúncias', (await chamar('posts')).posts.some(p => p.id === postBia) && (await chamar('admin/denuncias', { token: admin.token })).denuncias.length === 0);
+    for (const t of [ana.token, caio.token, dani.token]) await chamar('denuncia', { token: t, corpo: { post_id: postAdmin, motivo: 'x' } });
+    confere('post da administração não sai por denúncia', (await chamar('posts')).posts.some(p => p.id === postAdmin));
+
+    // ---- rede de contatos
+    confere('rede exige login', (await chamar('membros')).status === 401);
+    r = await chamar('membros', { token: ana.token });
+    confere('lista só quem está visível, sem eu mesma', r.ok && r.membros.length === 1 && r.membros[0].nome === 'Bia Produções', JSON.stringify(r));
+    confere('cartão não expõe contato', r.ok && !('whatsapp' in r.membros[0]) && !('email' in r.membros[0]));
+    confere('busca por função, sem acento', (await chamar('membros?q=tecnico%20pa', { token: bia.token })).membros.length === 1);
+    confere('busca que não acha', (await chamar('membros?q=xyzxyz', { token: bia.token })).membros.length === 0);
+    confere('filtro por área', (await chamar('membros?area=iluminacao', { token: ana.token })).membros.length === 1 && (await chamar('membros?area=logistica', { token: ana.token })).membros.length === 0);
+    confere('filtro por estado', (await chamar('membros?uf=RJ', { token: ana.token })).membros.length === 1 && (await chamar('membros?uf=SP', { token: ana.token })).membros.length === 0);
+    confere('filtro por tipo', (await chamar('membros?tipo=parceiro', { token: ana.token })).membros.length === 1 && (await chamar('membros?tipo=freela', { token: ana.token })).membros.length === 0);
+
+    r = await chamar('contato/pedir', { token: ana.token, corpo: { para: ana.usuario.id } });
+    confere('pedido para si mesma recusado', r.status === 400);
+    r = await chamar('contato/pedir', { token: ana.token, corpo: { para: caio.usuario.id } });
+    confere('pedido para quem não está na rede recusado', r.status === 404);
+    r = await chamar('contato/pedir', { token: ana.token, corpo: { para: bia.usuario.id, mensagem: 'Oi, Bia! Trabalho com PA.' } });
+    confere('pedido de contato enviado', r.ok && r.status === 'pendente', JSON.stringify(r));
+    r = await chamar('contatos', { token: bia.token });
+    confere('quem recebe vê o pedido, sem o contato', r.ok && r.recebidos.length === 1 && r.recebidos[0].membro.nome === 'Ana Souza' && !('whatsapp' in r.recebidos[0]));
+    confere('aviso de pedido pendente', (await chamar('eu', { token: bia.token })).avisos.pedidos_contato === 1);
+    confere('relação aparece na busca', (await chamar('membros', { token: bia.token })).membros[0].relacao === 'pedido_recebido');
+    r = await chamar('contato/responder', { token: ana.token, corpo: { id: r.recebidos[0].contato_id, aceitar: true } });
+    confere('quem pediu não pode aceitar por conta própria', r.status === 404);
+    const pedido = (await chamar('contatos', { token: bia.token })).recebidos[0].contato_id;
+    r = await chamar('contato/responder', { token: bia.token, corpo: { id: pedido, aceitar: true } });
+    confere('pedido aceito', r.ok === true);
+    r = await chamar('contatos', { token: bia.token });
+    confere('depois de aceito, vê WhatsApp e e-mail (quando liberado)', r.aceitos.length === 1 && r.aceitos[0].whatsapp === '11988887777' && r.aceitos[0].email === 'ana@dev.local', JSON.stringify(r.aceitos));
+    r = await chamar('contatos', { token: ana.token });
+    confere('o outro lado só vê o que a pessoa liberou', r.aceitos.length === 1 && r.aceitos[0].whatsapp === null && r.aceitos[0].email === null);
+    await chamar('contato/remover', { token: ana.token, corpo: { id: pedido } });
+    confere('contato desfeito', (await chamar('contatos', { token: bia.token })).aceitos.length === 0);
+
+    // Pedidos cruzados viram contato na hora
+    await chamar('contato/pedir', { token: bia.token, corpo: { para: ana.usuario.id } });
+    r = await chamar('contato/pedir', { token: ana.token, corpo: { para: bia.usuario.id } });
+    confere('pedidos cruzados viram contato', r.ok && r.status === 'aceito');
+
+    // ---- administração
+    r = await chamar('admin/resumo', { token: admin.token });
+    confere('resumo do admin', r.ok && r.usuarios === 5 && r.na_rede === 2 && r.parceiros === 1 && r.posts_no_ar === 2, JSON.stringify(r));
+    r = await chamar('admin/funcoes', { token: admin.token });
+    confere('relatório de funções', r.ok && r.funcoes.some(f => f.area === 'audio' && f.nome === 'Afinador de sistema' && f.n === 1), JSON.stringify(r));
+    r = await chamar('admin/usuarios?q=bia', { token: admin.token });
+    confere('busca de contas', r.ok && r.usuarios.length === 1 && r.usuarios[0].posts === 2);
+    r = await chamar('admin/usuario', { token: admin.token, corpo: { id: bia.usuario.id, papel: 'verificado' } });
+    confere('admin verifica o parceiro', r.ok === true);
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ titulo: 'Agora sem fila', areas: 'todas' }) } });
+    confere('verificado publica direto', r.ok && r.status === 'aprovado', JSON.stringify(r));
+    confere('selo de verificado no post', (await chamar('posts')).posts.find(p => p.id === postBia)?.autor.verificado === true);
+    confere('admin não rebaixa a si mesmo', (await chamar('admin/usuario', { token: admin.token, corpo: { id: admin.usuario.id, papel: 'bloqueado' } })).status === 400);
+
+    await chamar('admin/usuario', { token: admin.token, corpo: { id: bia.usuario.id, papel: 'bloqueado' } });
+    confere('bloqueado perde a sessão', (await chamar('eu', { token: bia.token })).status === 401);
+    confere('posts do bloqueado somem', !(await chamar('posts')).posts.some(p => p.autor.nome === 'Bia Produções'));
+    confere('bloqueado some da rede', (await chamar('membros', { token: ana.token })).membros.length === 0);
+    confere('bloqueado não entra de novo', (await chamar('entrar', { corpo: { dev_email: 'bia@dev.local' } })).status === 403);
+
+    // ---- remover post, sair e excluir conta
+    r = await chamar('posts/remover', { token: ana.token, corpo: { id: postAdmin } });
+    confere('não remove post dos outros', r.status === 403);
+    r = await chamar('posts/remover', { token: admin.token, corpo: { id: postAdmin } });
+    confere('dono remove o post', r.ok && !(await chamar('posts')).posts.some(p => p.id === postAdmin));
+
+    await chamar('sair', { token: caio.token, corpo: {} });
+    confere('sair encerra a sessão', (await chamar('eu', { token: caio.token })).status === 401);
+    r = await chamar('conta/excluir', { token: ana.token, corpo: {} });
+    confere('conta excluída', r.ok && (await chamar('eu', { token: ana.token })).status === 401);
+    r = await chamar('admin/resumo', { token: admin.token });
+    confere('excluir apaga perfil e vínculos', r.usuarios === 4 && r.na_rede === 1 && r.contatos === 0, JSON.stringify(r));
+
+    // ---- limite de uso
+    let ultimo = 200;
+    for (let i = 0; i < 8; i++) ultimo = (await chamar('posts/criar', { token: dani.token, corpo: { post: postDe() } })).status;
+    confere('quem não é parceiro segue barrado', ultimo === 403);
+    await chamar('perfil', { token: dani.token, corpo: { perfil: perfilDe({ tipos: ['parceiro'], nome: 'Dani' }) } });
+    for (let i = 0; i < 8; i++) ultimo = (await chamar('posts/criar', { token: dani.token, corpo: { post: postDe({ titulo: `Post repetido ${i}` }) } })).status;
+    confere('limite diário de posts', ultimo === 429, String(ultimo));
+} catch (erro) {
+    falhas++;
+    console.error('Erro durante os testes:', erro);
+} finally {
+    php.kill();
+    try { rmSync(dados, { recursive: true, force: true }); } catch { /* pasta temporária */ }
+}
+
+if (falhas) {
+    if (logPhp.includes('Fatal') || logPhp.includes('Warning')) console.error(logPhp.split('\n').filter(l => /Fatal|Warning|Deprecated/.test(l)).slice(0, 10).join('\n'));
+    console.error(`\n${falhas} de ${total} verificações falharam.`);
+    process.exit(1);
+}
+const avisos = logPhp.split('\n').filter(l => /Fatal|Warning|Deprecated|Notice/.test(l));
+if (avisos.length) {
+    console.error(avisos.slice(0, 10).join('\n'));
+    console.error('\nO servidor escreveu avisos do PHP.');
+    process.exit(1);
+}
+console.log(`Servidor: ${total} verificações passaram.`);

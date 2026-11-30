@@ -1,7 +1,9 @@
 # Controle de Freelas → plataforma: parecer e PRD
 
-Versão 3 · 30/11/2026. Implementado até aqui: "Meu perfil" (seção 3.2) e a **fase 1 do Mural**
-(seção 9.1); o estado de cada item está na seção 9.2.
+Versão 4 · 30/11/2026. Implementado até aqui: "Meu perfil" (seção 3.2), a **fase 1 do Mural**
+(seção 9.1) e as **fases 2 e 3** — contas, parceiros publicando com aprovação, lista de
+interessados, moderação e Rede de contatos — rodando na hospedagem atual, sem custo novo
+(seção 9.3). O estado de cada item está na seção 9.2.
 
 Este documento amadurece a ideia do **Mural do Freela**, dos perfis **Freela** e **Parceiro**,
 da rede de contatos e da contratação dentro do app. Ele também incorpora as melhorias já
@@ -391,10 +393,47 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | "Adicionar à agenda": compromisso sem cachê, marcado no calendário, fora dos totais e do MEI | Feito |
 | Salvar e compartilhar post; selo de patrocinado e de exemplo | Feito |
 | Compromissos e perfil incluídos nos backups (local, arquivo e Drive) | Feito |
-| Filtro por região | Não feito: a região aparece no post, mas não filtra (cidade do perfil é texto livre) |
-| Post do Instagram incorporado | Não feito: o post leva um link "Ver no Instagram" |
-| Compromisso do Mural no Google Agenda | Não feito |
-| Aviso a quem adicionou quando a data do post muda | Não feito (depende de servidor) |
+| Filtro por região | Feito: o perfil ganhou o estado (UF); o botão "Minha região" no Mural mostra só posts do estado ou da cidade, do país todo ou online |
+| Post do Instagram incorporado | Feito: "Ver o post do Instagram aqui" abre o post dentro do app, só quando a pessoa toca (posts públicos) |
+| Compromisso do Mural no Google Agenda | Feito: "Sincronizar com Google" leva também os compromissos; remover o compromisso tira o evento |
+| Aviso a quem adicionou quando a data do post muda | Não feito: os posts ainda não podem ser editados depois de publicados |
+
+**Fase 2 — Contas e parceiros** (seção 9.3)
+
+| Item | Situação |
+|---|---|
+| Conta opcional, com login do Google que só identifica a pessoa (não dá acesso a Drive nem Agenda) | Feito |
+| Perfil guardado na conta e igual em todos os aparelhos (vale o mais recente) | Feito |
+| Parceiro publica pelo app (Mural › Publicar); o post entra em revisão | Feito |
+| Parceiro verificado e Admin publicam direto; só eles publicam para "todas as áreas" | Feito |
+| A "bolha" no post: quem publica escolhe até 4 áreas e a região | Feito |
+| Meus posts: situação (em revisão, no ar, não aprovado com o motivo), remover | Feito |
+| Lista de interessados dentro do app, com copiar e baixar planilha | Feito |
+| "Tenho interesse" registra na lista do anunciante; a pessoa escolhe se inclui WhatsApp e e-mail | Feito |
+| Denunciar post; três denúncias tiram o post do ar até a revisão | Feito |
+| "Não ver mais este autor" (no aparelho) | Feito |
+| Painel do Admin dentro do app: revisão, denúncias, contas (verificar, bloquear), números | Feito |
+| Relatório de funções acrescentadas pelos usuários (para promover à lista oficial) | Feito (Admin › Funções novas) |
+| Excluir a conta pelo próprio app (exigência das lojas e da LGPD) | Feito |
+| Limites de uso (posts por dia, tentativas de login, denúncias) | Feito |
+| Política de privacidade e termos com a seção da conta | Feito; **revisar o texto** antes das lojas |
+| Editar um post já publicado | Não feito: hoje é remover e publicar de novo |
+| Imagem no post do parceiro | Não feito: evita custo de armazenamento e moderação de imagem; o Admin ainda pode usar imagem pelo arquivo |
+| Contadores de visualização | Não feito: exigiria registrar cada abertura |
+| Notificações push | Não feito: depende do app nas lojas |
+| Painel web separado para o parceiro | Não feito: o parceiro usa o próprio app; decidir com a D6 |
+
+**Fase 3 — Rede**
+
+| Item | Situação |
+|---|---|
+| Aparecer na rede é escolha da pessoa (desligado por padrão) | Feito |
+| Busca por nome, função ou cidade, com filtros de área, tipo e estado | Feito |
+| Pedido de contato com mensagem; aceitar, recusar, cancelar | Feito |
+| WhatsApp e e-mail só aparecem depois que o pedido é aceito | Feito |
+| Pedidos cruzados viram contato na hora; recusa não é avisada a quem pediu | Feito |
+| Avisos no sino e nos botões do Mural (pedidos, interessados novos, itens para o Admin) | Feito |
+| Ficha do contratante ligada ao perfil de Parceiro | Não feito |
 
 **Fase 0 — Base do app**
 
@@ -406,8 +445,27 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Modo escuro: selos e avisos coloridos; contraste do dia pendente | Feito |
 | Área segura inferior do iPhone no rodapé e nas janelas | Feito |
 | Teclado decimal nos campos de valor | Feito |
-| Testes automáticos dos serviços, rodando antes de cada deploy | Feito (38 testes) |
+| Testes automáticos dos serviços, rodando antes de cada deploy | Feito (53 testes do app e 87 verificações do servidor) |
 | App nas lojas (Capacitor), armazenamento, login e compartilhamento nativos, notificações locais | Não feito: depende das contas de desenvolvedor e de aparelho para testar |
+
+### 9.3 Como as fases 2 e 3 funcionam na hospedagem atual
+
+- **Onde roda:** um pequeno servidor em PHP dentro do próprio site (`public/api`), publicado
+  junto com o app. O banco é um arquivo SQLite guardado **fora** da pasta pública (a
+  publicação apaga a pasta do site a cada envio, e o banco não pode ir junto).
+- **O que vai para o servidor:** o perfil, os posts, os interesses, as denúncias e os
+  contatos da rede. **Freelas, valores, clientes e invoices não vão**: continuam no aparelho
+  e no Drive da pessoa.
+- **Login:** o app pede ao Google um token que só diz quem é a pessoa; o servidor confere
+  esse token com o Google e cria uma sessão própria. O token do Drive nunca vai ao servidor.
+- **Admin:** a conta do dono do app é reconhecida pelo e-mail (guardado no código só como
+  impressão digital). O painel fica em Mural › Admin.
+- **Se o servidor faltar:** o app esconde Publicar, Meus posts e Rede e segue funcionando
+  como na fase 1.
+- **Limites desta solução:** serve bem a alguns milhares de contas. Passando disso (ou
+  quando entrar pagamento), é a hora do serviço gerenciado da fase 4.
+
+Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](SERVIDOR-DAS-CONTAS.md).
 
 ---
 
@@ -422,7 +480,7 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | PDF, planilha e compartilhar por plugins nativos | Pendente | 0 |
 | Modais em tela cheia, botão voltar do Android, área segura do iPhone | **Feito** (30/11/2026) | 0 |
 | "Desfazer" ao excluir, busca em todos os meses, teclado decimal no valor | **Feito** (30/11/2026) | 0 |
-| Formulário em duas etapas e valor com máscara de R$ | Pendente | 0 |
+| Formulário em duas etapas e valor com máscara de R$ | Pendente: muda a tela mais usada do app; fazer com você vendo | 0 |
 | Notificações de freela, vencimento, entrega e DAS | Pendente; locais na fase 0, push na fase 2 | 0 e 2 |
 | Ficha do contratante | Pendente; vira a ponte com o perfil de Parceiro | 3 |
 | Despesas por freela, recorrência mensal, visão de semana | Pendente | 0 |

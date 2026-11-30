@@ -64,7 +64,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 30 de novembro de 2025</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 30 de novembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -87,6 +87,28 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 <li><strong>Dados de Localização:</strong> Informações de localização aproximada baseadas no endereço IP (se aplicável)</li>
                                 <li><strong>Dados de Integração:</strong> Informações técnicas de conexão com APIs do Google para sincronização de agendas e arquivos</li>
                             </ul>
+
+                            <h3 className="text-base font-semibold mt-4 mb-2">1.3 Conta do Mural do Freela e Rede de Contatos (opcional)</h3>
+                            <p className="text-sm text-gray-700 mb-2">
+                                O uso da conta é opcional. Sem ela, o aplicativo funciona normalmente e nada do que está descrito nesta seção é enviado ao nosso servidor. Ao entrar na conta com o Google, guardamos no nosso servidor:
+                            </p>
+                            <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
+                                <li><strong>Identificação da conta:</strong> nome, e-mail e foto da sua Conta Google, usados para reconhecer você. Não recebemos sua senha, e o login desta conta não dá acesso ao seu Google Drive nem à sua Google Agenda</li>
+                                <li><strong>Perfil:</strong> tipo de perfil (Freela ou Parceiro), nome, cidade e estado, áreas de atuação, funções, texto de apresentação e, se você informar, o WhatsApp</li>
+                                <li><strong>O que você publica:</strong> os posts que você enviar ao Mural (texto, datas, local e os contatos que você colocar no post), que passam por moderação e ficam visíveis aos usuários das áreas escolhidas</li>
+                                <li><strong>Interesses:</strong> ao tocar em "Tenho interesse" em um post publicado pelo aplicativo, o anunciante recebe seu nome, sua cidade, a mensagem que você escreveu e os contatos que você escolher incluir</li>
+                                <li><strong>Rede de contatos:</strong> se você escolher aparecer na rede, outros usuários com conta veem seu nome, cidade, áreas, funções e apresentação. Seu WhatsApp e seu e-mail só aparecem para quem você aceitar como contato</li>
+                                <li><strong>Denúncias:</strong> o motivo que você escrever ao denunciar um post, visível apenas para a administração</li>
+                            </ul>
+                            <p className="text-sm text-gray-700 mb-4">
+                                <strong>Seus freelas, valores, clientes, invoices e relatórios não são enviados ao nosso servidor</strong>: continuam apenas no seu aparelho e, se você ativar o backup, no seu próprio Google Drive.
+                            </p>
+                            <p className="text-sm text-gray-700 mb-4">
+                                A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você.
+                            </p>
+                            <p className="text-sm text-gray-700 mb-4">
+                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, interesses e contatos são apagados do servidor na hora.
+                            </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">2. Como Utilizamos Suas Informações</h2>
                             <p className="text-sm text-gray-700 mb-2">Utilizamos as informações coletadas para:</p>
@@ -140,7 +162,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
                                 <li><strong>Acesso:</strong> Solicitar cópias das suas informações pessoais, incluindo dados sincronizados com Google Drive e Agenda</li>
                                 <li><strong>Correção:</strong> Solicitar correção de informações imprecisas ou incompletas</li>
-                                <li><strong>Exclusão:</strong> Solicitar a exclusão de suas informações pessoais e revogação de integrações</li>
+                                <li><strong>Exclusão:</strong> Solicitar a exclusão de suas informações pessoais e revogação de integrações. A conta do Mural pode ser excluída por você mesmo, dentro do aplicativo, em Meu perfil</li>
                                 <li><strong>Portabilidade:</strong> Solicitar a transferência de seus dados para outro fornecedor</li>
                                 <li><strong>Revogação do consentimento:</strong> Retirar seu consentimento a qualquer momento, incluindo permissões de login para Google</li>
                                 <li><strong>Oposição:</strong> Opor-se ao processamento de suas informações em determinadas circunstâncias</li>
@@ -194,7 +216,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     ) : (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Termos de Uso</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 30 de novembro de 2025</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 30 de novembro de 2026</p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">1. Aceitação dos Termos</h2>
                             <p className="text-sm text-gray-700 mb-4">
@@ -242,6 +264,9 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                             <h2 className="text-lg font-bold mt-6 mb-3">6. Conteúdo Inserido pelo Usuário</h2>
                             <p className="text-sm text-gray-700 mb-4">
                                 Você é o único responsável pelas informações e conteúdos que cadastrar no Aplicativo, incluindo dados de clientes, serviços, valores, arquivos e anotações. Ao utilizar o Aplicativo, você declara possuir todos os direitos necessários sobre tais informações e garante que não violam direitos de terceiros ou a legislação vigente.
+                            </p>
+                            <p className="text-sm text-gray-700 mb-4">
+                                O mesmo vale para o que você publicar no <strong>Mural do Freela</strong> e para o seu perfil na <strong>Rede de Contatos</strong>, que ficam visíveis a outros usuários. Posts devem ter relação com o setor de eventos e ser verdadeiros. A administração do Aplicativo pode revisar posts antes de irem ao ar, recusar ou remover posts e bloquear contas que descumpram estes Termos. O Aplicativo apenas aproxima as partes: combinações, contratações e pagamentos entre usuários são de responsabilidade de quem os faz.
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">7. Uso Permitido e Proibições</h2>

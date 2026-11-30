@@ -1,8 +1,13 @@
 # Mural do Freela: como publicar um post
 
-Nesta fase (fase 1 do [PRD](PRD-MURAL-DO-FREELA.md)) o Mural não tem servidor. Os posts ficam
-no arquivo [`public/mural.json`](../public/mural.json) e vão ao ar pelo mesmo processo que
-publica o site: `git push` na `main`.
+Há dois jeitos de um post chegar ao Mural:
+
+1. **Pelo app** (parceiros e você): Mural › **Publicar**. O post de um parceiro comum entra em
+   revisão e você aprova em Mural › **Admin**. Parceiro verificado e Admin publicam direto.
+   Como funciona por dentro: [SERVIDOR-DAS-CONTAS.md](SERVIDOR-DAS-CONTAS.md).
+2. **Pelo arquivo** [`public/mural.json`](../public/mural.json), descrito abaixo. Use para
+   posts com **imagem**, posts **patrocinados** (selo e topo do mural) e comunicados que devem
+   aparecer mesmo se o servidor das contas estiver fora do ar. Vai ao ar com `git push` na `main`.
 
 ## Passo a passo
 
@@ -52,10 +57,18 @@ está no ar.
 - Quem ainda não preencheu o perfil vê tudo, com o convite para preencher.
 - O filtro é feito no aparelho. O servidor não fica sabendo a área de ninguém.
 
-## O que ainda não existe nesta fase
+## Diferenças entre os dois jeitos
 
-- **Lista de interessados dentro do app.** O interesse chega no WhatsApp ou e-mail do
-  anunciante; o app só marca "Enviado" no aparelho de quem tocou.
-- **Contadores** (visualizações, interessados). Entram na fase 2, com o banco de dados.
-- **Filtro por região.** A região aparece no post, mas não filtra.
-- **Publicação pelo próprio parceiro.** Por enquanto quem edita o arquivo é o Admin.
+| | Pelo app | Pelo arquivo |
+|---|---|---|
+| Quem publica | Parceiro, parceiro verificado, Admin | Só quem tem acesso ao projeto |
+| Lista de interessados dentro do app | Sim (Meus posts) | Não: o interesse chega no WhatsApp ou e-mail |
+| Imagem | Não | Sim |
+| Selo de patrocinado, no topo | Não | Sim |
+| Denúncia pelos usuários | Sim | Não |
+| Aparece sem o servidor das contas | Só a última cópia baixada | Sim |
+
+## O que ainda não existe
+
+- **Editar um post do app depois de publicado.** Hoje é remover e publicar de novo.
+- **Contadores de visualização.**

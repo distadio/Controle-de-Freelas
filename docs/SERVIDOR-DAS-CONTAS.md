@@ -1,0 +1,116 @@
+# Servidor das contas: como funciona e como cuidar
+
+As fases 2 e 3 do [PRD](PRD-MURAL-DO-FREELA.md) (contas, parceiros publicando, interessados,
+moderação e Rede de contatos) rodam num pequeno servidor em PHP que vai junto com o app, na
+hospedagem que já existe. Não há mensalidade nova.
+
+## O que é
+
+| Peça | Onde está | Para que serve |
+|---|---|---|
+| Servidor | `public/api/index.php` e `public/api/_lib/base.php` | Recebe os pedidos do app e responde em JSON |
+| Banco de dados | Arquivo `dados.sqlite`, **fora** da pasta pública do site | Guarda contas, perfis, posts, interesses, denúncias e contatos |
+| Lado do app | `src/services/contaService.ts`, `src/contexts/ContaContext.tsx` e as telas em `src/components/modals/` | Login, Publicar, Meus posts, Rede, Admin |
+
+No ar, o servidor responde em `https://pulodogatoead.com.br/app/api/index.php?r=estado`.
+A resposta `"ativo": true` quer dizer que o banco abriu e está tudo funcionando.
+
+### Onde fica o banco
+
+A publicação do site apaga a pasta do app a cada envio. Por isso o banco fica uma pasta
+acima da pasta pública do domínio, em `dados-controle-freelas/`. O campo `"local"` da resposta
+de `estado` diz onde ele ficou:
+
+- `1`: fora da pasta pública (o esperado).
+- `2`: não foi possível criar fora; ficou numa pasta protegida dentro do site. Funciona, mas
+  vale mover (ver "Se algo der errado").
+- `null` com `"ativo": false`: o servidor não conseguiu guardar dados. O app esconde as
+  funções de conta e segue como antes.
+
+## O que vai e o que não vai para o servidor
+
+**Vai:** nome, e-mail e foto da Conta Google de quem entra; o perfil (tipo, nome, cidade,
+estado, áreas, funções, apresentação, WhatsApp); os posts; os interesses; as denúncias; os
+pedidos e contatos da rede.
+
+**Não vai, nunca:** freelas, valores, clientes, invoices, relatórios, backups. Isso continua
+no aparelho e no Google Drive da própria pessoa.
+
+## Quem é quem
+
+| Papel | Como vira | O que pode |
+|---|---|---|
+| Usuário | Entrando com o Google | Registrar interesse, denunciar, usar a Rede |
+| Parceiro | Marcando "Parceiro" no perfil | Publicar (o post entra em revisão) |
+| Parceiro verificado ✓ | Você marca em Admin › Contas | Publicar direto, inclusive para todas as áreas |
+| Admin | A conta do dono do app (reconhecida pelo e-mail) | Aprovar, recusar, apagar posts, ver denúncias, verificar e bloquear contas |
+
+O e-mail do Admin não aparece no código: fica só a impressão digital dele (SHA-256), na lista
+`CF_ADMINS` de `public/api/_lib/base.php`. Para dar a função de Admin a outra pessoa, gere a
+impressão digital do e-mail dela (em minúsculas) e acrescente à lista:
+
+```bash
+printf '%s' 'email@exemplo.com' | shasum -a 256
+```
+
+## Regras que o servidor aplica
+
+- **A bolha.** Todo post tem área. Parceiro comum escolhe até 4; "todas as áreas" só para
+  Admin e verificados. O filtro por área continua sendo feito no aparelho.
+- **Validade.** Post com data some depois da data. Sem data, fica 30 dias (no máximo 120).
+- **Revisão.** Post de parceiro comum só aparece depois de aprovado. Recusado, o autor vê o motivo.
+- **Denúncia.** Três denúncias de pessoas diferentes tiram o post do ar até você olhar.
+- **Contato protegido.** Na Rede, WhatsApp e e-mail só aparecem depois que o pedido é aceito.
+  Quem pede não fica sabendo de uma recusa.
+- **Limites.** 6 posts por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
+  contato por dia, 20 denúncias por dia.
+- **Excluir conta.** Apaga na hora o perfil, os posts, os interesses e os contatos da pessoa.
+
+## Cópia de segurança
+
+A Hostinger faz backup diário da hospedagem, e a pasta do banco entra nele. Para ter uma
+cópia sua, baixe pelo Gerenciador de Arquivos da Hostinger o arquivo
+`dados-controle-freelas/dados.sqlite` (uma pasta acima de `public_html`). Restaurar é pôr o
+arquivo de volta no mesmo lugar.
+
+## Testar na sua máquina
+
+Precisa do PHP instalado (`brew install php`).
+
+```bash
+npm run test:api
+```
+
+Sobe o servidor com um banco vazio numa pasta temporária e percorre contas, perfil, posts,
+moderação, interesses, denúncias, rede e limites. Esse teste também roda antes de cada
+publicação (se o PHP do serviço de publicação tiver SQLite).
+
+Para ver as telas funcionando, em dois terminais:
+
+```bash
+npm run api
+```
+
+```bash
+npm run dev
+```
+
+Com os dois ligados, as telas de login mostram três botões de teste (Admin, Parceiro e
+Freela) que só existem na sua máquina: na hospedagem o servidor recusa esse tipo de login.
+O banco de teste fica em `.dados-dev/` (fora do git); apagar a pasta zera tudo.
+
+## Se algo der errado
+
+| Sinal | O que olhar |
+|---|---|
+| `estado` responde `"ativo": false` e `"sqlite": false` | O PHP da hospedagem está sem o SQLite. No painel da Hostinger: PHP › Extensões › ligar `pdo_sqlite` e `sqlite3` |
+| `estado` responde `"ativo": false` e `"sqlite": true` | O servidor não conseguiu criar a pasta do banco. Crie à mão a pasta `dados-controle-freelas` uma pasta acima de `public_html`, com permissão de escrita |
+| `"local": 2` | O banco ficou dentro da pasta do site. Crie a pasta acima (linha anterior), mova o `dados.sqlite` para ela e apague a antiga |
+| "Não foi possível confirmar sua conta do Google" | A hospedagem não conseguiu falar com o Google. Costuma ser passageiro; se persistir, ver se o PHP tem a extensão `curl` |
+| A página `estado` não abre (erro 404 ou 500) | A publicação falhou ou o PHP está desligado para o domínio. Conferir a última execução em GitHub › Actions |
+
+## O que fica para a fase 4
+
+Este servidor atende bem alguns milhares de contas. Passando disso, ou quando entrar
+contratação e pagamento, o plano é migrar para um serviço gerenciado (PRD, seção 8.2). As
+tabelas e as rotas já estão separadas de um jeito que facilita essa mudança.

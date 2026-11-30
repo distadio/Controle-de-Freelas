@@ -2,12 +2,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useFecharComVoltar } from '../hooks/useFecharComVoltar';
 
 interface FABProps {
-    onMenuClick: (action: 'mural' | 'perfil' | 'freelaForm' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
+    onMenuClick: (action: 'mural' | 'rede' | 'perfil' | 'freelaForm' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
+    ocultar?: string[]; // itens que não se aplicam agora (ex.: rede sem o servidor das contas)
 }
 
 const menuItems = [
     { id: 'mural', icon: '📣', title: 'Mural do Freela', description: 'Cursos, vagas e freelas da sua área', action: () => {} },
-    { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Tipo de conta e área de atuação', action: () => {} },
+    { id: 'rede', icon: '🤝', title: 'Rede de contatos', description: 'Encontre gente e empresas do setor', action: () => {} },
+    { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Conta, tipo de perfil e área de atuação', action: () => {} },
     { id: 'freelaForm', icon: '📝', title: 'Inserir Novo Freela', description: 'Adicione um novo trabalho', action: () => {} },
     { id: 'backup', icon: '💾', title: 'Backup & Restauração', description: 'Gerencie seus backups', action: () => {} },
     { id: 'dashboard', icon: '📊', title: 'Dashboard', description: 'Visualize estatísticas', action: () => {} },
@@ -18,7 +20,7 @@ const menuItems = [
     { id: 'feedback', icon: '💬', title: 'Enviar Feedback', description: 'Fale com o desenvolvedor no WhatsApp', action: () => {} },
 ];
 
-const FAB: React.FC<FABProps> = ({ onMenuClick }) => {
+const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
     const [isOpen, setIsOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -51,7 +53,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick }) => {
                 className={`absolute bottom-52 right-4 z-40 transition-all duration-300 ease-[cubic-bezier(0.68,-0.55,0.265,1.55)] origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-80 invisible'}`}
             >
                  <div className="bg-white rounded-2xl shadow-2xl min-w-[280px] max-h-[calc(100dvh-15rem)] overflow-y-auto">
-                     {menuItems.map((item, index) => (
+                     {menuItems.filter(item => !ocultar.includes(item.id)).map((item, index) => (
                          <div
                              key={item.id}
                              onClick={(e) => {

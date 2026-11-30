@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:api": "node scripts/testar-api.mjs",
+    "api": "CF_DEV_LOGIN=1 CF_DADOS=.dados-dev php -S 127.0.0.1:8650 -t public"
   },
   "dependencies": {
     "@google/genai": "^1.29.1",

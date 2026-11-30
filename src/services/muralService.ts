@@ -1,9 +1,11 @@
 import { AREAS, Perfil, areaPorId } from './perfilService';
 import { whatsappNumero } from './subService';
+import { postsDoServidor } from './contaService';
 
-// Mural do Freela, fase 1 (docs/PRD-MURAL-DO-FREELA.md, seção 9.1): os posts ficam num
-// arquivo publicado junto com o site (public/mural.json). O app baixa, guarda uma cópia
-// no aparelho e filtra pela área do perfil AQUI: o servidor não sabe a área de ninguém.
+// Mural do Freela (docs/PRD-MURAL-DO-FREELA.md). Os posts vêm de dois lugares:
+//  - public/mural.json: arquivo publicado junto com o site (posts da administração e patrocinados);
+//  - o servidor das contas: posts publicados pelos parceiros, depois de aprovados.
+// O app junta os dois, guarda uma cópia no aparelho e filtra pela área do perfil AQUI.
 
 export type TipoPost = 'curso' | 'workshop' | 'vaga' | 'freela' | 'novidade' | 'comunicado';
 
@@ -12,7 +14,7 @@ export interface PostMural {
     tipo: TipoPost;
     titulo: string;
     texto: string;
-    autor: { nome: string; verificado?: boolean };
+    autor: { nome: string; verificado?: boolean; id?: number };
     areas: string[] | 'todas'; // ids de AREAS, ou 'todas'
     regiao?: string | null; // ex.: "São Paulo, SP"; vazio = todo o Brasil
     data?: string | null; // YYYY-MM-DD (início)
@@ -29,6 +31,7 @@ export interface PostMural {
     exemplo?: boolean; // post de demonstração
     publicado_em: string; // YYYY-MM-DD
     expira_em?: string | null; // YYYY-MM-DD; depois disso some do mural
+    origem?: 'servidor'; // publicado por um parceiro pelo app (os do arquivo não têm este campo)
 }
 
 export interface MuralArquivo {
@@ -101,10 +104,32 @@ export const noPerfil = (p: PostMural, perfil: Perfil | null): boolean => {
     return p.areas.some(a => perfil.areas.includes(a));
 };
 
+const semAcento = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+// Filtro "minha região" (opcional, ligado pelo usuário): fica o post sem região, o que vale
+// para o país todo ou é online, e o que cita o estado ou a cidade do perfil.
+export const naRegiao = (p: PostMural, perfil: Perfil | null): boolean => {
+    if (!perfil || !p.regiao) return true;
+    const regiao = semAcento(p.regiao);
+    if (/(^|[^a-z])(online|on-line|remoto|brasil|nacional)($|[^a-z])/.test(regiao)) return true;
+    const uf = (perfil.uf || '').toLowerCase();
+    const cidade = semAcento(perfil.cidade || '');
+    if (!uf && !cidade) return true;
+    if (uf && new RegExp(`(^|[^a-z])${uf}($|[^a-z])`).test(regiao)) return true;
+    return cidade.length >= 3 && regiao.includes(cidade);
+};
+
+export interface OpcoesMural {
+    soMinhaRegiao?: boolean;
+    autoresOcultos?: number[]; // ids de autores que o usuário escolheu não ver
+}
+
 // Posts do mural do usuário: dentro da validade, da bolha dele, patrocinados primeiro e depois os mais novos
-export const postsDoMural = (posts: PostMural[], perfil: Perfil | null, hoje: string): PostMural[] =>
+export const postsDoMural = (posts: PostMural[], perfil: Perfil | null, hoje: string, opcoes: OpcoesMural = {}): PostMural[] =>
     posts
         .filter(p => p.publicado_em <= hoje && !expirou(p, hoje) && noPerfil(p, perfil))
+        .filter(p => !opcoes.soMinhaRegiao || naRegiao(p, perfil))
+        .filter(p => !(p.autor.id && opcoes.autoresOcultos?.includes(p.autor.id)))
         .sort((a, b) => Number(!!b.patrocinado) - Number(!!a.patrocinado) || b.publicado_em.localeCompare(a.publicado_em) || a.id.localeCompare(b.id));
 
 export const contarNovos = (posts: PostMural[], vistos: string[]): number => {
@@ -150,7 +175,14 @@ export const canalInteresse = (p: PostMural, mensagem: string): CanalInteresse |
     return null;
 };
 
-// ---- Carga do arquivo, com cópia no aparelho para funcionar sem internet ----
+// Endereço para mostrar um post do Instagram dentro do app (só posts públicos). null = link de perfil ou outro formato.
+export const instagramEmbed = (url?: string | null): string | null => {
+    const m = /^https:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]{5,40})/.exec(url || '');
+    if (!m) return null;
+    return `https://www.instagram.com/${m[1] === 'reels' ? 'reel' : m[1]}/${m[2]}/embed/`;
+};
+
+// ---- Carga dos posts, com cópia no aparelho para funcionar sem internet ----
 
 const CACHE_KEY = 'controle_freelas_mural_cache';
 
@@ -158,6 +190,7 @@ export interface MuralCarregado {
     posts: PostMural[];
     atualizado_em: string | null;
     origem: 'rede' | 'aparelho' | 'vazio';
+    meusInteresses: string[]; // posts do servidor em que a conta já registrou interesse
 }
 
 export const lerMuralDoAparelho = (): MuralCarregado => {
@@ -165,20 +198,39 @@ export const lerMuralDoAparelho = (): MuralCarregado => {
         const bruto = localStorage.getItem(CACHE_KEY);
         if (bruto) {
             const arq = JSON.parse(bruto) as MuralArquivo;
-            return { posts: postsValidos(arq.posts), atualizado_em: arq.atualizado_em || null, origem: 'aparelho' };
+            return { posts: postsValidos(arq.posts), atualizado_em: arq.atualizado_em || null, origem: 'aparelho', meusInteresses: [] };
         }
     } catch { /* cópia ilegível: ignora */ }
-    return { posts: [], atualizado_em: null, origem: 'vazio' };
+    return { posts: [], atualizado_em: null, origem: 'vazio', meusInteresses: [] };
+};
+
+// Posts dos parceiros. Sem servidor (ou sem rede) devolve null e o mural segue só com o arquivo.
+const carregarDoServidor = async (): Promise<{ posts: PostMural[]; meusInteresses: string[] } | null> => {
+    try {
+        const r = await postsDoServidor();
+        return { posts: postsValidos(r.posts), meusInteresses: Array.isArray(r.meus_interesses) ? r.meus_interesses : [] };
+    } catch {
+        return null;
+    }
 };
 
 export const carregarMural = async (): Promise<MuralCarregado> => {
+    const doServidor = carregarDoServidor();
     try {
         const resposta = await fetch(`${import.meta.env.BASE_URL}mural.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
         const arq = await resposta.json() as MuralArquivo;
-        const posts = postsValidos(arq.posts);
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ versao: arq.versao, atualizado_em: arq.atualizado_em, posts })); } catch { /* sem espaço: segue sem cópia */ }
-        return { posts, atualizado_em: arq.atualizado_em || null, origem: 'rede' };
+        const servidor = await doServidor;
+        let posts = postsValidos([...(Array.isArray(arq.posts) ? arq.posts : []), ...(servidor?.posts || [])]);
+        if (!servidor) {
+            // Servidor fora do ar: mantém os posts de parceiros da última cópia, em vez de sumirem
+            const antigos = lerMuralDoAparelho().posts.filter(p => p.origem === 'servidor');
+            posts = postsValidos([...posts, ...antigos]);
+        }
+        const ultimoDoServidor = (servidor?.posts || []).reduce((max, p) => (p.publicado_em > max ? p.publicado_em : max), '');
+        const atualizado = [arq.atualizado_em || '', ultimoDoServidor].sort().pop() || null;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ versao: arq.versao, atualizado_em: atualizado, posts })); } catch { /* sem espaço: segue sem cópia */ }
+        return { posts, atualizado_em: atualizado, origem: 'rede', meusInteresses: servidor?.meusInteresses || [] };
     } catch (error) {
         console.warn('Mural indisponível na rede, usando a cópia do aparelho:', error);
         return lerMuralDoAparelho();

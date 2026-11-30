@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Compromisso } from '../../types';
 import BaseModal from './BaseModal';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
-import { Perfil, areaPorId } from '../../services/perfilService';
+import { Perfil, areaPorId, lugarDe } from '../../services/perfilService';
 import { hojeLocal } from '../../services/statusService';
+import { useConta } from '../../contexts/ContaContext';
+import { registrarInteresse, denunciarPost, mensagemDoErro } from '../../services/contaService';
 import {
     PostMural, TipoPost, TIPOS_POST, MuralCarregado,
-    postsDoMural, quandoPost, areasDoPost, mensagemInteresse, canalInteresse,
+    postsDoMural, quandoPost, areasDoPost, mensagemInteresse, canalInteresse, instagramEmbed,
 } from '../../services/muralService';
 
 interface MuralModalProps {
@@ -22,7 +24,20 @@ interface MuralModalProps {
     onRemoverAgenda: (post: PostMural) => void;
     onVisto: (ids: string[]) => void;
     showToast: (message: string, type?: 'success' | 'error') => void;
+    // Conta: publicar, meus posts, rede e administração (só aparecem com o servidor no ar)
+    onPublicar: () => void;
+    onMeusPosts: () => void;
+    onRede: () => void;
+    onAdmin: () => void;
+    onEntrar: () => void; // leva ao login (no Meu perfil)
+    avisos: { interessados: number; pedidos: number; admin: number };
 }
+
+const MOTIVOS_DENUNCIA = ['Golpe ou propaganda enganosa', 'Não é do setor de eventos', 'Área errada', 'Ofensivo', 'Repetido'];
+
+const Selo: React.FC<{ n: number }> = ({ n }) => (n > 0
+    ? <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{n > 9 ? '9+' : n}</span>
+    : null);
 
 type Filtro = 'todos' | 'salvos' | TipoPost;
 
@@ -32,13 +47,21 @@ const chip = (ativo: boolean) =>
 const MuralModal: React.FC<MuralModalProps> = ({
     isOpen, onClose, mural, carregando, onRecarregar, perfil, onAbrirPerfil,
     compromissos, onAdicionarAgenda, onRemoverAgenda, onVisto, showToast,
+    onPublicar, onMeusPosts, onRede, onAdmin, onEntrar, avisos,
 }) => {
     const hoje = hojeLocal();
+    const conta = useConta();
     const [filtro, setFiltro] = useState<Filtro>('todos');
     const [salvos, setSalvos] = useLocalStorage<string[]>('controle_freelas_mural_salvos', []);
     const [interesses, setInteresses] = useLocalStorage<string[]>('controle_freelas_mural_interesses', []);
+    const [soRegiao, setSoRegiao] = useLocalStorage<boolean>('controle_freelas_mural_so_regiao', false);
+    const [ocultos, setOcultos] = useLocalStorage<number[]>('controle_freelas_mural_autores_ocultos', []);
 
-    const posts = useMemo(() => postsDoMural(mural.posts, perfil, hoje), [mural.posts, perfil, hoje]);
+    const temRegiao = !!(perfil?.uf || perfil?.cidade);
+    const posts = useMemo(
+        () => postsDoMural(mural.posts, perfil, hoje, { soMinhaRegiao: soRegiao && temRegiao, autoresOcultos: ocultos }),
+        [mural.posts, perfil, hoje, soRegiao, temRegiao, ocultos],
+    );
 
     // Abrir o mural zera o contador do sino
     useEffect(() => {
@@ -82,8 +105,35 @@ const MuralModal: React.FC<MuralModalProps> = ({
                     </div>
                 )}
 
+                {conta.disponivel && (
+                    <div className={`grid gap-2 ${conta.usuario?.admin ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                        <button type="button" onClick={onPublicar} className="relative bg-purple-600 hover:bg-purple-700 text-white rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                            <span className="block text-lg leading-none mb-1">✍️</span>Publicar
+                        </button>
+                        <button type="button" onClick={onMeusPosts} className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                            <span className="block text-lg leading-none mb-1">📋</span>Meus posts
+                            <Selo n={avisos.interessados} />
+                        </button>
+                        <button type="button" onClick={onRede} className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                            <span className="block text-lg leading-none mb-1">🤝</span>Rede
+                            <Selo n={avisos.pedidos} />
+                        </button>
+                        {conta.usuario?.admin && (
+                            <button type="button" onClick={onAdmin} className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                                <span className="block text-lg leading-none mb-1">🛡️</span>Admin
+                                <Selo n={avisos.admin} />
+                            </button>
+                        )}
+                    </div>
+                )}
+
                 <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
                     <button type="button" onClick={() => setFiltro('todos')} className={chip(filtro === 'todos')}>Tudo ({posts.length})</button>
+                    {temRegiao && (
+                        <button type="button" onClick={() => setSoRegiao(v => !v)} aria-pressed={soRegiao} className={chip(soRegiao)} title={`Só posts de ${lugarDe(perfil!)}, de todo o Brasil ou online`}>
+                            📍 Minha região
+                        </button>
+                    )}
                     {tiposPresentes.map(t => (
                         <button key={t} type="button" onClick={() => setFiltro(t)} className={chip(filtro === t)}>
                             {TIPOS_POST[t].icone} {TIPOS_POST[t].rotulo}s
@@ -121,7 +171,15 @@ const MuralModal: React.FC<MuralModalProps> = ({
                                 post={p}
                                 perfil={perfil}
                                 salvo={salvos.includes(p.id)}
-                                interessado={interesses.includes(p.id)}
+                                interessado={interesses.includes(p.id) || mural.meusInteresses.includes(p.id)}
+                                usuarioId={conta.usuario?.id || null}
+                                onEntrar={onEntrar}
+                                onMeusPosts={onMeusPosts}
+                                onOcultarAutor={() => {
+                                    if (!p.autor.id) return;
+                                    setOcultos(prev => (prev.includes(p.autor.id!) ? prev : [...prev, p.autor.id!]));
+                                    showToast(`Você não verá mais posts de ${p.autor.nome}.`);
+                                }}
                                 naAgenda={compromissos.some(c => c.post_id === p.id)}
                                 onSalvar={() => alternarSalvo(p.id)}
                                 onInteresse={() => setInteresses(prev => (prev.includes(p.id) ? prev : [...prev, p.id]))}
@@ -136,6 +194,14 @@ const MuralModal: React.FC<MuralModalProps> = ({
                     {mural.origem === 'aparelho' && 'Sem internet: mostrando a última versão baixada. '}
                     {mural.atualizado_em && `Mural atualizado em ${mural.atualizado_em.slice(8, 10)}/${mural.atualizado_em.slice(5, 7)}/${mural.atualizado_em.slice(0, 4)}. `}
                     <button type="button" onClick={onRecarregar} className="underline font-semibold">Atualizar</button>
+                    {ocultos.length > 0 && (
+                        <>
+                            {' • '}
+                            <button type="button" onClick={() => setOcultos([])} className="underline font-semibold">
+                                Voltar a ver {ocultos.length === 1 ? 'o autor oculto' : `os ${ocultos.length} autores ocultos`}
+                            </button>
+                        </>
+                    )}
                 </p>
             </div>
         </BaseModal>
@@ -152,27 +218,72 @@ const CartaoPost: React.FC<{
     onInteresse: () => void;
     onAgenda: () => void;
     showToast: (message: string, type?: 'success' | 'error') => void;
-}> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast }) => {
+    usuarioId: number | null; // conta conectada (null = visitante)
+    onEntrar: () => void;
+    onMeusPosts: () => void;
+    onOcultarAutor: () => void;
+}> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast, usuarioId, onEntrar, onMeusPosts, onOcultarAutor }) => {
     const [aberto, setAberto] = useState(false);
     const [confirmando, setConfirmando] = useState(false);
     const [mensagem, setMensagem] = useState('');
+    const [comWhats, setComWhats] = useState(true);
+    const [comEmail, setComEmail] = useState(false);
+    const [verInstagram, setVerInstagram] = useState(false);
+    const [denunciando, setDenunciando] = useState(false);
+    const [motivo, setMotivo] = useState('');
 
     const tipo = TIPOS_POST[post.tipo];
     const quando = quandoPost(post);
     const longo = post.texto.length > 180;
     const canal = canalInteresse(post, mensagem || mensagemInteresse(post, perfil));
+    // Posts publicados pelo app: o interesse também entra na lista do anunciante
+    const noServidor = post.origem === 'servidor';
+    const meuPost = noServidor && !!usuarioId && post.autor.id === usuarioId;
+    const registra = noServidor && !!usuarioId && !meuPost;
+    const embed = instagramEmbed(post.instagram);
 
     const abrirInteresse = () => {
+        if (!canal && !usuarioId) {
+            showToast('Entre na sua conta para avisar o anunciante.', 'error');
+            onEntrar();
+            return;
+        }
         setMensagem(mensagemInteresse(post, perfil));
         setConfirmando(true);
     };
 
     const enviarInteresse = () => {
         const destino = canalInteresse(post, mensagem);
-        if (!destino) return;
-        window.open(destino.url, '_blank', 'noopener');
+        if (!destino && !registra) return;
+        // Abre o WhatsApp/e-mail primeiro, ainda dentro do toque (senão o navegador bloqueia a janela)
+        if (destino) window.open(destino.url, '_blank', 'noopener');
+        if (registra) {
+            registrarInteresse(post.id, mensagem.trim(), comWhats ? (perfil?.whatsapp || '') : '', comEmail)
+                .then(() => { if (!destino) showToast('Interesse enviado! O anunciante recebe seu nome e sua mensagem.'); })
+                .catch((e) => showToast(mensagemDoErro(e, 'Não foi possível registrar seu interesse.'), 'error'));
+        }
         onInteresse();
         setConfirmando(false);
+    };
+
+    const abrirDenuncia = () => {
+        if (!usuarioId) {
+            showToast('Entre na sua conta para denunciar um post.', 'error');
+            onEntrar();
+            return;
+        }
+        setMotivo('');
+        setDenunciando(true);
+    };
+
+    const enviarDenuncia = async () => {
+        try {
+            await denunciarPost(post.id, motivo.trim());
+            showToast('Denúncia enviada. A administração vai olhar.');
+            setDenunciando(false);
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
     };
 
     const compartilhar = async () => {
@@ -235,22 +346,38 @@ const CartaoPost: React.FC<{
                                 {post.link_rotulo || 'Saiba mais'}
                             </a>
                         )}
+                        {post.instagram && embed && (
+                            <button type="button" onClick={() => setVerInstagram(v => !v)} aria-expanded={verInstagram} className="text-xs font-semibold text-blue-600 underline">
+                                {verInstagram ? 'Fechar o post do Instagram' : '▶ Ver o post do Instagram aqui'}
+                            </button>
+                        )}
                         {post.instagram && (
                             <a href={post.instagram} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-600 underline">
-                                Ver no Instagram
+                                {embed ? 'Abrir no Instagram' : 'Ver no Instagram'}
                             </a>
                         )}
                     </div>
                 )}
 
+                {verInstagram && embed && (
+                    <iframe
+                        src={embed}
+                        title={`Post do Instagram: ${post.titulo}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        sandbox="allow-scripts allow-same-origin allow-popups"
+                        className="w-full h-[480px] rounded-lg border border-gray-200 bg-white"
+                    />
+                )}
+
                 {confirmando ? (
                     <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 space-y-2">
                         <p className="text-xs text-green-900 font-semibold">
-                            {canal?.tipo === 'link'
+                            {canal?.tipo === 'link' && !registra
                                 ? `Você vai abrir o link de ${post.autor.nome}.`
                                 : `Esta mensagem vai para ${post.autor.nome}. Você pode editar antes de enviar:`}
                         </p>
-                        {canal?.tipo !== 'link' && (
+                        {(canal?.tipo !== 'link' || registra) && (
                             <textarea
                                 value={mensagem}
                                 onChange={(e) => setMensagem(e.target.value)}
@@ -260,16 +387,36 @@ const CartaoPost: React.FC<{
                                 className="w-full p-2 border border-green-300 rounded-lg text-sm"
                             />
                         )}
+                        {registra && (
+                            <div className="space-y-1.5">
+                                <p className="text-[11px] text-green-900">Seu nome e a mensagem entram na lista de interessados do anunciante. Quer deixar um contato?</p>
+                                {perfil?.whatsapp && (
+                                    <label className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
+                                        <input type="checkbox" checked={comWhats} onChange={(e) => setComWhats(e.target.checked)} className="h-4 w-4 rounded text-green-600" />
+                                        Incluir meu WhatsApp
+                                    </label>
+                                )}
+                                <label className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
+                                    <input type="checkbox" checked={comEmail} onChange={(e) => setComEmail(e.target.checked)} className="h-4 w-4 rounded text-green-600" />
+                                    Incluir o e-mail da minha conta
+                                </label>
+                            </div>
+                        )}
                         <div className="grid grid-cols-2 gap-2">
                             <button type="button" onClick={enviarInteresse} className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
-                                {canal?.rotulo || 'Enviar'}
+                                {canal?.rotulo || 'Enviar interesse'}
                             </button>
                             <button type="button" onClick={() => setConfirmando(false)} className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
                         </div>
                     </div>
                 ) : (
                     <div className="flex items-center gap-2 pt-1">
-                        {canal && (
+                        {meuPost && (
+                            <button type="button" onClick={onMeusPosts} className="flex-[1.5] py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap bg-purple-100 text-purple-800">
+                                Seu post • interessados
+                            </button>
+                        )}
+                        {!meuPost && (canal || noServidor) && (
                             <button
                                 type="button"
                                 onClick={abrirInteresse}
@@ -296,6 +443,28 @@ const CartaoPost: React.FC<{
                         </button>
                     </div>
                 )}
+
+                {noServidor && !meuPost && (denunciando ? (
+                    <div className="bg-red-50 border-2 border-red-200 rounded-lg p-3 space-y-2">
+                        <p className="text-xs font-semibold text-red-900">O que há de errado com este post?</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {MOTIVOS_DENUNCIA.map(m => (
+                                <button key={m} type="button" onClick={() => setMotivo(m)} aria-pressed={motivo === m} className={chip(motivo === m)}>{m}</button>
+                            ))}
+                        </div>
+                        <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} aria-label="Motivo da denúncia" placeholder="Ou escreva o motivo" className="w-full p-2 border border-red-300 rounded-lg text-sm" />
+                        <div className="grid grid-cols-2 gap-2">
+                            <button type="button" onClick={enviarDenuncia} disabled={!motivo.trim()} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold disabled:opacity-50">Denunciar</button>
+                            <button type="button" onClick={() => setDenunciando(false)} className="bg-white border border-gray-300 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
+                        </div>
+                    </div>
+                ) : (
+                    <p className="text-[11px] text-gray-400 text-right">
+                        <button type="button" onClick={abrirDenuncia} className="underline">Denunciar</button>
+                        {' • '}
+                        <button type="button" onClick={onOcultarAutor} className="underline">Não ver mais este autor</button>
+                    </p>
+                ))}
             </div>
         </article>
     );

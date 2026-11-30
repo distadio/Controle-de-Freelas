@@ -128,6 +128,30 @@ export const signIn = async (): Promise<boolean> => {
     }
 };
 
+// Login da conta do Mural: pede ao Google um token que só diz QUEM é a pessoa (nome, e-mail,
+// foto). Não dá acesso ao Drive nem à Agenda, e é esse token que vai ao nosso servidor.
+// Devolve null se a pessoa fechou a janela ou o Google não respondeu.
+export const pedirTokenIdentidade = async (dicaEmail?: string): Promise<string | null> => {
+    if (!window.google?.accounts?.oauth2) {
+        try {
+            await carregarScript('https://accounts.google.com/gsi/client');
+        } catch {
+            return null;
+        }
+    }
+    if (!window.google?.accounts?.oauth2) return null;
+    return new Promise<string | null>((resolve) => {
+        const cliente = window.google.accounts.oauth2.initTokenClient({
+            client_id: CLIENT_ID,
+            scope: 'openid email profile',
+            include_granted_scopes: false,
+            callback: (resposta: any) => resolve(resposta?.access_token || null),
+            error_callback: () => resolve(null),
+        });
+        cliente.requestAccessToken({ prompt: '', ...(dicaEmail ? { login_hint: dicaEmail } : {}) });
+    });
+};
+
 export const signOut = () => {
     const token = window.gapi?.client?.getToken?.() ?? null;
     if (token !== null) {
@@ -372,6 +396,40 @@ export const syncFreelaToCalendar = async (calendarId: string, freela: Freela): 
         console.error("❌ Error syncing to calendar:", error);
         throw error;
     }
+};
+
+// Monta o evento de um compromisso do Mural (curso, workshop): sem horário vira dia inteiro,
+// com horário dura 2 horas; vários dias vira um evento de dia inteiro cobrindo o período.
+export const eventoDoCompromisso = (c: Compromisso) => {
+    const variosDias = !!c.data_fim && c.data_fim > c.data;
+    let start, end;
+    if (variosDias || !c.hora) {
+        start = { date: c.data };
+        end = { date: addDays(variosDias ? c.data_fim! : c.data, 1) };
+    } else {
+        const [h, m] = c.hora.split(':').map(Number);
+        const fimMin = h * 60 + m + 120;
+        const fimData = fimMin >= 24 * 60 ? addDays(c.data, 1) : c.data;
+        const fimHora = `${String(Math.floor(fimMin / 60) % 24).padStart(2, '0')}:${String(fimMin % 60).padStart(2, '0')}`;
+        start = { dateTime: `${c.data}T${c.hora}:00`, timeZone: 'America/Sao_Paulo' };
+        end = { dateTime: `${fimData}T${fimHora}:00`, timeZone: 'America/Sao_Paulo' };
+    }
+    return {
+        summary: `📌 ${c.titulo}`,
+        location: c.local || '',
+        description: `Compromisso adicionado pelo Mural do Freela (sem cachê).${variosDias && c.hora ? `\nHorário: ${c.hora}` : ''}\n\nGerado por Controle de Freelas`,
+        start,
+        end,
+        reminders: { useDefault: false, overrides: [24 * 60, 120].map(minutes => ({ method: 'popup', minutes })) },
+    };
+};
+
+export const syncCompromissoToCalendar = async (calendarId: string, c: Compromisso): Promise<string | null> => {
+    const resource = eventoDoCompromisso(c);
+    const response = await (c.google_calendar_event_id
+        ? window.gapi.client.calendar.events.update({ calendarId, eventId: c.google_calendar_event_id, resource })
+        : window.gapi.client.calendar.events.insert({ calendarId, resource }));
+    return response.result.id;
 };
 
 export const deleteCalendarEvent = async (calendarId: string, eventId: string) => {

@@ -25,6 +25,13 @@ jobs:
       - name: Testes
         run: npm test
 
+      # Servidor das contas (public/api): confere a sintaxe e roda os testes de ponta a ponta
+      - name: Testes do servidor
+        run: |
+          php -l public/api/index.php
+          php -l public/api/_lib/base.php
+          if php -m | grep -qi '^pdo_sqlite$'; then npm run test:api; else echo "PHP sem SQLite aqui: testes do servidor pulados"; fi
+
       - name: Build
         run: npm run build
 

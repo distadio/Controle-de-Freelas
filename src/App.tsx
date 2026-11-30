@@ -8,7 +8,7 @@ import { entregasEmAlerta, prazoEntrega } from './services/entregaService';
 import { hojeLocal, comStatusAtual } from './services/statusService';
 import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
-import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
+import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -31,6 +31,12 @@ import PerfilModal from './components/modals/PerfilModal';
 import MuralModal from './components/modals/MuralModal';
 import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, MuralCarregado, PostMural } from './services/muralService';
 import type { Perfil } from './services/perfilService';
+import { useConta } from './contexts/ContaContext';
+import { salvarPerfilNoServidor } from './services/contaService';
+import PublicarModal from './components/modals/PublicarModal';
+import MeusPostsModal from './components/modals/MeusPostsModal';
+import RedeModal from './components/modals/RedeModal';
+import AdminModal from './components/modals/AdminModal';
 
 // Carregado sob demanda: o Dashboard puxa Recharts e a lib do Gemini,
 // que são pesadas — assim o app abre mais rápido no celular.
@@ -58,6 +64,10 @@ const App: React.FC = () => {
     const [perfilConviteVisto, setPerfilConviteVisto] = useLocalStorage('controle_freelas_perfil_convite', false);
     const [perfilPrimeiroAcesso, setPerfilPrimeiroAcesso] = useState(false);
     const [perfilVeioDoMural, setPerfilVeioDoMural] = useState(false);
+    // Conta do Mural (opcional): publicar, interessados, rede de contatos
+    const conta = useConta();
+    const [telaVeioDoMural, setTelaVeioDoMural] = useState(false);
+    const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
     // Mural do Freela: começa pela cópia do aparelho e atualiza pela rede
@@ -113,8 +123,6 @@ const App: React.FC = () => {
         }
     }, []);
 
-    useEffect(() => { recarregarMural(); }, [recarregarMural]);
-
     // Contador do sino: posts da bolha do usuário que ele ainda não viu
     const muralNovos = useMemo(
         () => contarNovos(postsDoMural(mural.posts, perfil, todayInfo.today), muralVistos),
@@ -131,6 +139,65 @@ const App: React.FC = () => {
     const abrirMural = () => {
         setActiveModal('mural');
         recarregarMural();
+        conta.atualizar();
+    };
+
+    // Entrou ou saiu da conta: o mural muda (posts em que já registrei interesse)
+    const contaId = conta.usuario?.id ?? null;
+    useEffect(() => { recarregarMural(); }, [contaId, recarregarMural]);
+
+    // Perfil no aparelho x perfil na conta: vale o mais recente dos dois.
+    // Sem perfil no servidor, sobe o do aparelho; sem perfil no aparelho, usa o do servidor.
+    const perfilRef = useRef(perfil);
+    perfilRef.current = perfil;
+    useEffect(() => {
+        if (!conta.usuario || !conta.carregada) return;
+        const local = perfilRef.current;
+        const remoto = conta.perfilDoServidor;
+        const quando = (p: Perfil | null) => (p?.updated_at ? Date.parse(p.updated_at) || 0 : 0);
+        if (remoto && (!local || quando(remoto) > quando(local))) {
+            setPerfil(remoto);
+        } else if (local && (!remoto || quando(local) > quando(remoto))) {
+            salvarPerfilNoServidor(local).then(setPerfil).catch(() => { /* sem rede: tenta de novo na próxima abertura */ });
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [contaId, conta.carregada, conta.perfilDoServidor]);
+
+    // Avisos da conta que somam no sino e aparecem nos botões do Mural
+    const avisosMural = useMemo(() => ({
+        interessados: Math.max(0, (conta.avisos?.interessados || 0) - interessadosVistos),
+        pedidos: conta.avisos?.pedidos_contato || 0,
+        admin: (conta.avisos?.pendentes || 0) + (conta.avisos?.denuncias || 0),
+    }), [conta.avisos, interessadosVistos]);
+    const totalAvisos = avisosMural.interessados + avisosMural.pedidos + avisosMural.admin;
+
+    // Abre uma tela da conta; ao fechar, volta para o Mural se veio de lá
+    const abrirTelaConta = (tela: 'publicar' | 'meusPosts' | 'rede' | 'admin', doMural: boolean) => {
+        setTelaVeioDoMural(doMural);
+        setActiveModal(tela);
+    };
+    const fecharTelaConta = () => {
+        setActiveModal(telaVeioDoMural ? 'mural' : null);
+        setTelaVeioDoMural(false);
+    };
+
+    const abrirPublicar = (doMural: boolean) => {
+        if (!conta.usuario) {
+            abrirTelaConta('meusPosts', doMural); // a tela mostra o convite para entrar
+            return;
+        }
+        if (!conta.usuario.admin && !perfil?.tipos.includes('parceiro')) {
+            showToast('Para publicar, marque "Parceiro" no seu perfil e salve.', 'error', 5000);
+            setPerfilVeioDoMural(doMural);
+            setActiveModal('perfil');
+            return;
+        }
+        abrirTelaConta('publicar', doMural);
+    };
+
+    const abrirMeusPosts = (doMural: boolean) => {
+        setInteressadosVistos(conta.avisos?.interessados || 0);
+        abrirTelaConta('meusPosts', doMural);
     };
 
     const handleAdicionarAgenda = (post: PostMural) => {
@@ -149,12 +216,21 @@ const App: React.FC = () => {
         showToast(`Adicionado à agenda em ${formatShortBR(post.data)}!`);
     };
 
+    // Se o compromisso já tinha ido para o Google Agenda, tira de lá também (sem travar se falhar)
+    const apagarEventoDoCompromisso = (c?: Compromisso) => {
+        const calendarId = localStorage.getItem('freela_calendar_id');
+        if (!c?.google_calendar_event_id || !isLoggedIn || !calendarId) return;
+        deleteCalendarEvent(calendarId, c.google_calendar_event_id).catch(() => { /* já não existia ou sem rede */ });
+    };
+
     const handleRemoverAgenda = (post: PostMural) => {
+        apagarEventoDoCompromisso(compromissos.find(c => c.post_id === post.id));
         setCompromissos(prev => prev.filter(c => c.post_id !== post.id));
         showToast('Removido da agenda.');
     };
 
     const handleRemoverCompromisso = (id: string) => {
+        apagarEventoDoCompromisso(compromissos.find(c => c.id === id));
         setCompromissos(prev => prev.filter(c => c.id !== id));
         showToast('Compromisso removido da agenda.');
     };
@@ -548,6 +624,16 @@ const App: React.FC = () => {
                 setFreelas(updatedFreelas);
             }
 
+            // Compromissos do Mural (cursos, workshops) também vão para a agenda do Google
+            const idsDosCompromissos: Record<string, string> = {};
+            for (const c of compromissos) {
+                const eventId = await syncCompromissoToCalendar(calendarId, c);
+                if (eventId && eventId !== c.google_calendar_event_id) idsDosCompromissos[c.id] = eventId;
+            }
+            if (Object.keys(idsDosCompromissos).length > 0) {
+                setCompromissos(prev => prev.map(c => (idsDosCompromissos[c.id] ? { ...c, google_calendar_event_id: idsDosCompromissos[c.id] } : c)));
+            }
+
             showToast('Sincronização com a Agenda concluída!', 'success');
         } catch (error) {
             console.error('Google Calendar sync failed:', error);
@@ -555,7 +641,7 @@ const App: React.FC = () => {
         } finally {
             setIsSyncing(false);
         }
-    }, [isLoggedIn, signIn, showToast, freelas, setFreelas, isSyncing]);
+    }, [isLoggedIn, signIn, showToast, freelas, setFreelas, isSyncing, compromissos, setCompromissos]);
 
     useEffect(() => {
         if (activeModal === 'syncGoogle') {
@@ -751,6 +837,11 @@ const App: React.FC = () => {
                 onSave={(novo) => {
                     setPerfil(novo);
                     setPerfilPrimeiroAcesso(false);
+                    if (conta.usuario) {
+                        salvarPerfilNoServidor(novo)
+                            .then((salvo) => { setPerfil(salvo); conta.atualizar(); })
+                            .catch(() => showToast('Perfil salvo no aparelho, mas não foi possível enviar para a sua conta. Tente salvar de novo com internet.', 'error', 6000));
+                    }
                     showToast('Perfil salvo!');
                     setActiveModal(perfilVeioDoMural ? 'mural' : null);
                     setPerfilVeioDoMural(false);
@@ -771,6 +862,55 @@ const App: React.FC = () => {
                 onAdicionarAgenda={handleAdicionarAgenda}
                 onRemoverAgenda={handleRemoverAgenda}
                 onVisto={marcarMuralVisto}
+                showToast={showToast}
+                onPublicar={() => abrirPublicar(true)}
+                onMeusPosts={() => abrirMeusPosts(true)}
+                onRede={() => abrirTelaConta('rede', true)}
+                onAdmin={() => abrirTelaConta('admin', true)}
+                onEntrar={() => { setPerfilVeioDoMural(true); setActiveModal('perfil'); }}
+                avisos={avisosMural}
+            />
+        )}
+
+        {activeModal === 'publicar' && (
+            <PublicarModal
+                isOpen={true}
+                onClose={fecharTelaConta}
+                perfil={perfil}
+                onPublicado={(status) => {
+                    showToast(status === 'aprovado' ? 'Post publicado! Já está no Mural.' : 'Post enviado para revisão. Você acompanha em Meus posts.', 'success', 5000);
+                    recarregarMural();
+                    conta.atualizar();
+                    setActiveModal('meusPosts');
+                }}
+            />
+        )}
+
+        {activeModal === 'meusPosts' && (
+            <MeusPostsModal
+                isOpen={true}
+                onClose={fecharTelaConta}
+                onPublicar={() => abrirPublicar(telaVeioDoMural)}
+                onMudou={() => { recarregarMural(); conta.atualizar(); }}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'rede' && (
+            <RedeModal
+                isOpen={true}
+                onClose={fecharTelaConta}
+                perfil={perfil}
+                onAbrirPerfil={() => { setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'admin' && (
+            <AdminModal
+                isOpen={true}
+                onClose={fecharTelaConta}
+                onMudou={recarregarMural}
                 showToast={showToast}
             />
         )}
@@ -802,7 +942,7 @@ const App: React.FC = () => {
                     onGoToday={() => setCurrentDate(new Date())}
                     onOpenReport={() => { setAbaRelatorio('relatorio'); setActiveModal('report'); }}
                     onOpenMural={abrirMural}
-                    muralNovos={muralNovos}
+                    muralNovos={muralNovos + totalAvisos}
                     theme={theme}
                     onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                     user={user}
@@ -908,7 +1048,7 @@ const App: React.FC = () => {
                     meiPopupShown={meiPopupShown}
                     setMeiPopupShown={setMeiPopupShown}
                 />
-                <FAB onMenuClick={(action) => {
+                <FAB ocultar={conta.disponivel ? [] : ['rede']} onMenuClick={(action) => {
                     if (action === 'feedback') {
                         const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle de Freelas: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');
@@ -916,6 +1056,11 @@ const App: React.FC = () => {
                     }
                     if (action === 'mural') {
                         abrirMural();
+                        return;
+                    }
+                    if (action === 'rede') {
+                        conta.atualizar();
+                        abrirTelaConta('rede', false);
                         return;
                     }
                     if (action === 'invoices') {

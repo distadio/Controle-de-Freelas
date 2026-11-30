@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Freela } from '../../types';
 import BaseModal from './BaseModal';
+import EntrarNaConta from '../EntrarNaConta';
+import { useConta } from '../../contexts/ContaContext';
 import { nameKey } from '../../services/textService';
+import { whatsappNumero } from '../../services/subService';
 import {
-    Perfil, TipoPerfil, AREAS, CONTEUDOS, MAX_FUNCAO,
+    Perfil, TipoPerfil, AREAS, CONTEUDOS, MAX_FUNCAO, MAX_SOBRE, UFS,
     perfilVazio, sugerirAreas, normalizarFuncao, ehFuncaoNova, normalizarPerfil,
 } from '../../services/perfilService';
 
@@ -30,6 +33,8 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
     const [p, setP] = useState<Perfil>(() => perfil || perfilVazio());
     const [novaFuncao, setNovaFuncao] = useState<Record<string, string>>({});
     const [erro, setErro] = useState<string | null>(null);
+    const [confirmandoExcluir, setConfirmandoExcluir] = useState(false);
+    const conta = useConta();
 
     const sugestoes = useMemo(() => sugerirAreas(freelas), [freelas]);
     const sugestoesFaltando = sugestoes.filter(s => !p.areas.includes(s.area.id));
@@ -76,7 +81,27 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
             setErro('Escolha pelo menos uma área de atuação.');
             return;
         }
+        if (conta.usuario && p.visivel && !p.nome.trim()) {
+            setErro('Para aparecer na Rede de contatos, preencha seu nome.');
+            return;
+        }
+        if (conta.usuario && p.whatsapp && !whatsappNumero(p.whatsapp)) {
+            setErro('WhatsApp inválido. Use o número com DDD, ex.: 11 99999-0000.');
+            return;
+        }
         onSave(normalizarPerfil(p));
+    };
+
+    // Entrou agora e o servidor já tinha um perfil desta conta (outro aparelho): usa ele
+    // se este aparelho ainda não tinha perfil salvo.
+    const aoEntrar = (doServidor: Perfil | null) => {
+        if (doServidor && !perfil) setP({ ...perfilVazio(), ...doServidor });
+    };
+
+    const excluirConta = async () => {
+        const ok = await conta.excluir();
+        setConfirmandoExcluir(false);
+        setErro(ok ? null : 'Não foi possível excluir a conta agora. Verifique a internet e tente de novo.');
     };
 
     // O texto lista exatamente as áreas que o botão "Marcar" vai marcar
@@ -117,14 +142,21 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     <p className="text-xs text-gray-500 mt-1">Pode marcar os dois: quem faz freela também pode contratar.</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                    <div>
-                        <label htmlFor="perfilNome" className={labelClass}>Nome</label>
-                        <input id="perfilNome" value={p.nome} onChange={(e) => alterar({ nome: e.target.value })} maxLength={60} className={inputClass} placeholder="Seu nome" />
-                    </div>
+                <div>
+                    <label htmlFor="perfilNome" className={labelClass}>Nome</label>
+                    <input id="perfilNome" value={p.nome} onChange={(e) => alterar({ nome: e.target.value })} maxLength={60} className={inputClass} placeholder="Seu nome ou o da empresa" />
+                </div>
+                <div className="grid grid-cols-[1fr_6rem] gap-3">
                     <div>
                         <label htmlFor="perfilCidade" className={labelClass}>Cidade</label>
                         <input id="perfilCidade" value={p.cidade} onChange={(e) => alterar({ cidade: e.target.value })} maxLength={60} className={inputClass} placeholder="Ex: São Paulo" />
+                    </div>
+                    <div>
+                        <label htmlFor="perfilUf" className={labelClass}>Estado</label>
+                        <select id="perfilUf" value={p.uf || ''} onChange={(e) => alterar({ uf: e.target.value })} className={inputClass}>
+                            <option value="">--</option>
+                            {UFS.map(uf => <option key={uf} value={uf}>{uf}</option>)}
+                        </select>
                     </div>
                 </div>
 
@@ -199,9 +231,75 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     </div>
                 </div>
 
-                <p className="text-xs text-gray-500">
-                    Por enquanto seu perfil fica salvo só neste aparelho. O Mural do Freela e a Rede de contatos ainda não estão disponíveis.
-                </p>
+                <div className="space-y-3">
+                    <span className="block text-sm font-bold text-gray-900">Conta e Rede de contatos</span>
+                    {!conta.disponivel ? (
+                        <p className="text-xs text-gray-500">
+                            Seu perfil fica salvo neste aparelho. A conta (para publicar no Mural e fazer contatos) não está disponível no momento.
+                        </p>
+                    ) : !conta.usuario ? (
+                        <>
+                            <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente.</p>
+                            <EntrarNaConta onEntrou={aoEntrar} />
+                        </>
+                    ) : (
+                        <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
+                            <div className="flex items-center gap-3">
+                                {conta.usuario.foto
+                                    ? <img src={conta.usuario.foto} alt="" className="w-9 h-9 rounded-full" referrerPolicy="no-referrer" />
+                                    : <span className="w-9 h-9 rounded-full bg-purple-200 flex items-center justify-center text-lg">👤</span>}
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-semibold text-gray-900 truncate">
+                                        {conta.usuario.nome || 'Conta conectada'}{conta.usuario.papel === 'verificado' ? ' ✓' : ''}
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                        {conta.usuario.admin ? 'Administração' : conta.usuario.papel === 'verificado' ? 'Parceiro verificado' : 'Conta conectada'}
+                                    </p>
+                                </div>
+                                <button type="button" onClick={() => conta.sair()} className="text-xs font-semibold text-gray-700 bg-white border border-gray-300 px-3 py-2 rounded-lg">Sair</button>
+                            </div>
+
+                            <label className="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" checked={!!p.visivel} onChange={(e) => alterar({ visivel: e.target.checked })} className="mt-1 h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
+                                <span>
+                                    <span className="block text-sm font-semibold text-gray-900">Aparecer na Rede de contatos</span>
+                                    <span className="block text-xs text-gray-600">Outras pessoas do setor encontram você pelo nome, cidade, área e função. Seu contato só aparece para quem você aceitar.</span>
+                                </span>
+                            </label>
+
+                            <div>
+                                <label htmlFor="perfilSobre" className={labelClass}>Sobre você <span className="text-gray-400 font-normal">(opcional)</span></label>
+                                <textarea id="perfilSobre" value={p.sobre || ''} onChange={(e) => alterar({ sobre: e.target.value })} maxLength={MAX_SOBRE} rows={2} className={inputClass} placeholder="Ex: 10 anos de PA em shows e corporativos." />
+                            </div>
+                            <div>
+                                <label htmlFor="perfilWhats" className={labelClass}>WhatsApp <span className="text-gray-400 font-normal">(opcional)</span></label>
+                                <input id="perfilWhats" type="tel" inputMode="tel" value={p.whatsapp || ''} onChange={(e) => alterar({ whatsapp: e.target.value })} maxLength={20} className={inputClass} placeholder="11 99999-0000" />
+                                <p className="text-xs text-gray-500 mt-1">Só os contatos que você aceitar veem este número.</p>
+                            </div>
+                            <label className="flex items-center gap-3 cursor-pointer">
+                                <input type="checkbox" checked={!!p.mostrar_email} onChange={(e) => alterar({ mostrar_email: e.target.checked })} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
+                                <span className="text-sm text-gray-700">Mostrar também meu e-mail aos contatos aceitos</span>
+                            </label>
+
+                            {confirmandoExcluir ? (
+                                <div className="bg-red-50 border-2 border-red-300 rounded-lg p-3 space-y-2">
+                                    <p className="text-sm text-red-900">
+                                        Excluir a conta apaga do servidor seu perfil, seus posts, a lista de interessados e seus contatos.
+                                        <strong> Seus freelas não são afetados.</strong> Não dá para desfazer.
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <button type="button" onClick={excluirConta} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Excluir conta</button>
+                                        <button type="button" onClick={() => setConfirmandoExcluir(false)} className="bg-white border border-gray-300 text-gray-700 py-2 rounded-lg text-sm font-semibold">Cancelar</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <button type="button" onClick={() => setConfirmandoExcluir(true)} className="text-xs font-semibold text-red-600 underline">
+                                    Excluir minha conta
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
 
                 {erro && (
                     <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">🚫 {erro}</div>

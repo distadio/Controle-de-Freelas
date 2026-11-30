@@ -101,6 +101,7 @@ export interface Compromisso {
     local?: string | null;
     origem: 'mural';
     post_id?: string | null;
+    google_calendar_event_id?: string | null; // preenchido ao sincronizar com o Google Agenda
     created_at: string;
 }
 

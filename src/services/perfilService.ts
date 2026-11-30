@@ -14,7 +14,18 @@ export interface Perfil {
     funcoes: Record<string, string[]>; // por área: funções da lista e as acrescentadas pelo usuário
     conteudos: string[]; // ids de CONTEUDOS
     updated_at: string;
+    uf?: string; // sigla do estado; usada no filtro "minha região" e na busca da rede
+    // Só valem para quem entrou na conta (ficam no servidor):
+    sobre?: string; // apresentação curta, mostrada na Rede de contatos
+    whatsapp?: string; // só aparece para os contatos aceitos
+    mostrar_email?: boolean; // idem
+    visivel?: boolean; // aparecer na busca da Rede de contatos
 }
+
+export const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
+    'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+
+export const MAX_SOBRE = 300;
 
 export interface AreaAtuacao {
     id: string;
@@ -101,6 +112,9 @@ export const funcoesNovas = (perfil: Perfil): { area: string; nome: string }[] =
         return (perfil.funcoes[id] || []).filter(n => ehFuncaoNova(area, n)).map(nome => ({ area: id, nome }));
     });
 
+// Onde a pessoa está, para mostrar: "São Paulo, SP"
+export const lugarDe = (p: { cidade?: string; uf?: string }): string => [p.cidade, p.uf].filter(Boolean).join(', ');
+
 // Deixa o perfil coerente antes de salvar: só áreas válidas e funções das áreas escolhidas
 export const normalizarPerfil = (p: Perfil): Perfil => {
     const areas = p.areas.filter(id => !!areaPorId(id));
@@ -122,5 +136,10 @@ export const normalizarPerfil = (p: Perfil): Perfil => {
         funcoes,
         conteudos: p.conteudos.filter(c => CONTEUDOS.some(x => x.id === c)),
         updated_at: new Date().toISOString(),
+        uf: p.uf && UFS.includes(p.uf) ? p.uf : '',
+        sobre: (p.sobre || '').trim().slice(0, MAX_SOBRE),
+        whatsapp: (p.whatsapp || '').replace(/\D/g, '').slice(0, 13),
+        mostrar_email: !!p.mostrar_email,
+        visivel: !!p.visivel,
     };
 };
