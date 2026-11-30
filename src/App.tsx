@@ -29,10 +29,11 @@ import DayFreelasModal from './components/modals/DayFreelasModal';
 import BloqueioInfoModal from './components/modals/BloqueioInfoModal';
 import PerfilModal from './components/modals/PerfilModal';
 import MuralModal from './components/modals/MuralModal';
-import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, MuralCarregado, PostMural } from './services/muralService';
+import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, acompanharPosts, MuralCarregado, PostMural } from './services/muralService';
 import type { Perfil } from './services/perfilService';
+import type { PostDoDono } from './services/contaService';
 import { useConta } from './contexts/ContaContext';
-import { salvarPerfilNoServidor } from './services/contaService';
+import { salvarPerfilNoServidor, avisarPostsVistos } from './services/contaService';
 import PublicarModal from './components/modals/PublicarModal';
 import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
@@ -67,6 +68,7 @@ const App: React.FC = () => {
     // Conta do Mural (opcional): publicar, interessados, rede de contatos
     const conta = useConta();
     const [telaVeioDoMural, setTelaVeioDoMural] = useState(false);
+    const [postEmEdicao, setPostEmEdicao] = useState<PostDoDono | null>(null);
     const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
@@ -129,7 +131,13 @@ const App: React.FC = () => {
         [mural.posts, perfil, todayInfo.today, muralVistos],
     );
 
+    const muralVistosRef = useRef(muralVistos);
+    muralVistosRef.current = muralVistos;
+
     const marcarMuralVisto = useCallback((ids: string[]) => {
+        // Posts de parceiros abertos pela primeira vez neste aparelho: soma no contador do autor
+        const novosDoServidor = ids.filter(id => /^s[a-f0-9]{16}$/.test(id) && !muralVistosRef.current.includes(id));
+        if (novosDoServidor.length > 0) avisarPostsVistos(novosDoServidor);
         setMuralVistos(prev => {
             const faltam = ids.filter(id => !prev.includes(id));
             return faltam.length === 0 ? prev : [...prev, ...faltam];
@@ -258,6 +266,20 @@ const App: React.FC = () => {
         setToast({ message, type, duracao, acao });
         toastTimerRef.current = setTimeout(() => setToast(null), duracao);
     }, []);
+
+    // Post do Mural editado (data, horário, local): o compromisso na agenda acompanha e a pessoa é avisada
+    const compromissosRef = useRef(compromissos);
+    compromissosRef.current = compromissos;
+    useEffect(() => {
+        if (mural.origem !== 'rede') return;
+        const r = acompanharPosts(compromissosRef.current, mural.posts);
+        if (r.compromissos === compromissosRef.current) return;
+        setCompromissos(r.compromissos);
+        if (r.mudancas.length > 0) {
+            const m = r.mudancas[0];
+            showToast(`"${m.titulo}" mudou: era ${m.de}, agora é ${m.para}. Sua agenda foi atualizada.${r.mudancas.length > 1 ? ` (+${r.mudancas.length - 1} outro${r.mudancas.length > 2 ? 's' : ''})` : ''}`, 'success', 9000);
+        }
+    }, [mural, setCompromissos, showToast]);
 
     // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
     useEffect(() => {
@@ -875,10 +897,14 @@ const App: React.FC = () => {
         {activeModal === 'publicar' && (
             <PublicarModal
                 isOpen={true}
-                onClose={fecharTelaConta}
+                onClose={() => { if (postEmEdicao) { setPostEmEdicao(null); setActiveModal('meusPosts'); } else fecharTelaConta(); }}
                 perfil={perfil}
-                onPublicado={(status) => {
-                    showToast(status === 'aprovado' ? 'Post publicado! Já está no Mural.' : 'Post enviado para revisão. Você acompanha em Meus posts.', 'success', 5000);
+                postParaEditar={postEmEdicao}
+                onPublicado={(status, editado) => {
+                    setPostEmEdicao(null);
+                    showToast(editado
+                        ? (status === 'aprovado' ? 'Post atualizado!' : 'Alterações enviadas para revisão. Você acompanha em Meus posts.')
+                        : (status === 'aprovado' ? 'Post publicado! Já está no Mural.' : 'Post enviado para revisão. Você acompanha em Meus posts.'), 'success', 5000);
                     recarregarMural();
                     conta.atualizar();
                     setActiveModal('meusPosts');
@@ -890,7 +916,8 @@ const App: React.FC = () => {
             <MeusPostsModal
                 isOpen={true}
                 onClose={fecharTelaConta}
-                onPublicar={() => abrirPublicar(telaVeioDoMural)}
+                onPublicar={() => { setPostEmEdicao(null); abrirPublicar(telaVeioDoMural); }}
+                onEditar={(post) => { setPostEmEdicao(post); setActiveModal('publicar'); }}
                 onMudou={() => { recarregarMural(); conta.atualizar(); }}
                 showToast={showToast}
             />

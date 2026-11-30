@@ -149,6 +149,22 @@ try {
     confere('aprovado aparece no mural', !!noMural && noMural.autor.nome === 'Bia Produções' && noMural.contato.whatsapp === '11999990000' && noMural.areas[0] === 'audio');
     confere('post traz data de publicação e validade', !!noMural && /^\d{4}-\d{2}-\d{2}$/.test(noMural.publicado_em) && noMural.expira_em === amanha);
 
+    // Editar: o dono corrige; parceiro comum volta para revisão e os interessados ficam
+    r = await chamar('posts/editar', { token: ana.token, corpo: { id: postBia, post: postDe({ titulo: 'Invasão' }) } });
+    confere('quem não é dono não edita', r.status === 403, String(r.status));
+    r = await chamar('posts/editar', { token: bia.token, corpo: { id: postBia, post: postDe({ titulo: 'ab' }) } });
+    confere('edição passa pelas mesmas regras', r.status === 400, String(r.status));
+    r = await chamar('posts/editar', { token: bia.token, corpo: { id: postBia, post: postDe({ titulo: 'Título corrigido', instagram: 'https://www.instagram.com/p/ABC123/' }) } });
+    confere('parceiro edita e o post volta para revisão', r.ok && r.status === 'pendente', JSON.stringify(r));
+    confere('editado some do mural até aprovar', !(await chamar('posts')).posts.some(p => p.id === postBia));
+    await chamar('admin/moderar', { token: admin.token, corpo: { id: postBia, acao: 'aprovar' } });
+    r = (await chamar('posts')).posts.find(p => p.id === postBia);
+    confere('aprovado de novo com o texto novo', r?.titulo === 'Título corrigido' && !!r?.editado_em, JSON.stringify(r));
+    await chamar('posts/vistos', { corpo: { ids: [postBia, 'lixo', postBia] } });
+    await chamar('posts/vistos', { token: bia.token, corpo: { ids: [postBia] } });
+    r = await chamar('meus-posts', { token: bia.token });
+    confere('contador de aberturas (sem contar o dono)', r.posts.find(p => p.id === postBia)?.vistas === 1, JSON.stringify(r.posts.map(p => p.vistas)));
+
     r = await chamar('posts/criar', { token: admin.token, corpo: { post: postDe({ tipo: 'comunicado', titulo: 'Aviso geral', areas: 'todas', data: null, hora: null }) } });
     confere('admin publica direto, para todas as áreas', r.ok && r.status === 'aprovado', JSON.stringify(r));
     const postAdmin = r.id;

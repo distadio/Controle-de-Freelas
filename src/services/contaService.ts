@@ -34,6 +34,7 @@ export interface PostDoDono extends PostMural {
     motivo: string | null;
     criado_em: number;
     interessados: number;
+    vistas?: number; // quantas vezes o post foi aberto no Mural (só o total)
 }
 
 export interface PostPendente extends PostDoDono {
@@ -198,6 +199,9 @@ export const excluirConta = async () => { await api('conta/excluir', { corpo: {}
 
 export const postsDoServidor = () => api<{ posts: PostMural[]; meus_interesses: string[] }>('posts');
 export const criarPost = (post: NovoPost) => api<{ id: string; status: StatusPost }>('posts/criar', { corpo: { post } });
+export const editarPost = (id: string, post: NovoPost) => api<{ id: string; status: StatusPost }>('posts/editar', { corpo: { id, post } });
+// Conta a abertura dos posts (só o total; não diz quem viu). Falhar aqui não atrapalha ninguém.
+export const avisarPostsVistos = (ids: string[]) => { api('posts/vistos', { corpo: { ids } }).catch(() => { /* sem rede */ }); };
 export const removerPost = (id: string) => api('posts/remover', { corpo: { id } });
 export const meusPosts = async () => (await api<{ posts: PostDoDono[] }>('meus-posts')).posts;
 export const interessadosDoPost = async (id: string) => (await api<{ interessados: Interessado[] }>('interessados', { consulta: { id } })).interessados;

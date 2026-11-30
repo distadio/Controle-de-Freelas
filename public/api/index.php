@@ -22,6 +22,8 @@ $rotas = [
     'conta/excluir' => ['POST', 'rota_conta_excluir'],
     'posts' => ['GET', 'rota_posts'],
     'posts/criar' => ['POST', 'rota_post_criar'],
+    'posts/editar' => ['POST', 'rota_post_editar'],
+    'posts/vistos' => ['POST', 'rota_posts_vistos'],
     'posts/remover' => ['POST', 'rota_post_remover'],
     'meus-posts' => ['GET', 'rota_meus_posts'],
     'interessados' => ['GET', 'rota_interessados'],
@@ -264,22 +266,10 @@ function rota_posts(): void
     cf_ok(['posts' => $posts, 'meus_interesses' => $meus]);
 }
 
-function rota_post_criar(): void
+// Confere e arruma os campos de um post (vale para publicar e para editar).
+function cf_post_campos(array $p, array $u, ?array $perfil, bool $confiavel): array
 {
-    $u = cf_usuario();
-    $corpo = cf_corpo();
-    $db = cf_db();
-    $p = $corpo['post'] ?? null;
-    if (!is_array($p)) {
-        cf_erro(400, 'invalido', 'Post inválido.');
-    }
-    $perfil = cf_perfil_de($u['id']);
-    $tiposPerfil = $perfil ? cf_json($perfil['tipos'], []) : [];
-    $confiavel = in_array($u['papel'], ['admin', 'verificado'], true);
-    if (!$u['admin'] && !in_array('parceiro', $tiposPerfil, true)) {
-        cf_erro(403, 'so_parceiro', 'Para publicar, marque "Parceiro" no seu perfil.');
-    }
-
+    $hoje = cf_hoje();
     $tipo = is_string($p['tipo'] ?? null) ? $p['tipo'] : '';
     if (!in_array($tipo, CF_TIPOS_POST, true) || ($tipo === 'comunicado' && !$u['admin'])) {
         cf_erro(400, 'tipo', 'Escolha o tipo do post.');
@@ -314,7 +304,6 @@ function rota_post_criar(): void
         $areas = json_encode($lista);
     }
 
-    $hoje = cf_hoje();
     $data = cf_data($p['data'] ?? null);
     $dataFim = cf_data($p['data_fim'] ?? null);
     if ($dataFim !== null && $data === null) {
@@ -364,6 +353,35 @@ function rota_post_criar(): void
         cf_erro(400, 'email', 'E-mail de contato inválido.');
     }
 
+    return [
+        'tipo' => $tipo, 'titulo' => $titulo, 'texto' => $texto, 'autor_nome' => $autor, 'areas' => $areas,
+        'regiao' => cf_linha($p['regiao'] ?? '', 60) ?: null, 'data' => $data, 'data_fim' => $dataFim,
+        'hora' => cf_hora($p['hora'] ?? null), 'local' => cf_linha($p['local'] ?? '', 100) ?: null,
+        'valor' => cf_linha($p['valor'] ?? '', 40) ?: null, 'link' => $link,
+        'link_rotulo' => $link ? (cf_linha($p['link_rotulo'] ?? '', 40) ?: null) : null, 'instagram' => $instagram,
+        'contato_whatsapp' => $whats ?: null, 'contato_email' => $email ?: null, 'expira_em' => $expira,
+    ];
+}
+
+function rota_post_criar(): void
+{
+    $u = cf_usuario();
+    $corpo = cf_corpo();
+    $db = cf_db();
+    $p = $corpo['post'] ?? null;
+    if (!is_array($p)) {
+        cf_erro(400, 'invalido', 'Post inválido.');
+    }
+    $perfil = cf_perfil_de($u['id']);
+    $tiposPerfil = $perfil ? cf_json($perfil['tipos'], []) : [];
+    $confiavel = in_array($u['papel'], ['admin', 'verificado'], true);
+    if (!$u['admin'] && !in_array('parceiro', $tiposPerfil, true)) {
+        cf_erro(403, 'so_parceiro', 'Para publicar, marque "Parceiro" no seu perfil.');
+    }
+
+    $c = cf_post_campos($p, $u, $perfil, $confiavel);
+    $hoje = cf_hoje();
+
     cf_limite('post:' . $u['id'], $confiavel ? 40 : 6, 86400);
     $q = $db->prepare('SELECT COUNT(*) FROM posts WHERE usuario_id = ? AND status IN (\'pendente\', \'aprovado\') AND (expira_em IS NULL OR expira_em >= ?)');
     $q->execute([$u['id'], $hoje]);
@@ -377,11 +395,10 @@ function rota_post_criar(): void
             link, link_rotulo, instagram, contato_whatsapp, contato_email, status, criado_em, publicado_em, expira_em, moderado_em)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([
-            $id, $u['id'], $tipo, $titulo, $texto, $autor, $areas,
-            cf_linha($p['regiao'] ?? '', 60) ?: null, $data, $dataFim, cf_hora($p['hora'] ?? null),
-            cf_linha($p['local'] ?? '', 100) ?: null, cf_linha($p['valor'] ?? '', 40) ?: null,
-            $link, $link ? (cf_linha($p['link_rotulo'] ?? '', 40) ?: null) : null, $instagram,
-            $whats ?: null, $email ?: null, $status, time(), $confiavel ? $hoje : null, $expira, $confiavel ? time() : null,
+            $id, $u['id'], $c['tipo'], $c['titulo'], $c['texto'], $c['autor_nome'], $c['areas'],
+            $c['regiao'], $c['data'], $c['data_fim'], $c['hora'], $c['local'], $c['valor'],
+            $c['link'], $c['link_rotulo'], $c['instagram'],
+            $c['contato_whatsapp'], $c['contato_email'], $status, time(), $confiavel ? $hoje : null, $c['expira_em'], $confiavel ? time() : null,
         ]);
     cf_ok(['id' => $id, 'status' => $status]);
 }
@@ -413,6 +430,66 @@ function rota_post_remover(): void
     cf_ok();
 }
 
+// Editar um post: só o dono (ou a administração). Post de parceiro comum volta para revisão,
+// porque o texto aprovado mudou; os interessados continuam na lista.
+function rota_post_editar(): void
+{
+    $u = cf_usuario();
+    $corpo = cf_corpo();
+    $db = cf_db();
+    $post = cf_post_do_pedido($corpo);
+    $p = $corpo['post'] ?? null;
+    if (!is_array($p)) {
+        cf_erro(400, 'invalido', 'Post inválido.');
+    }
+    $dono = (int) $post['usuario_id'] === $u['id'];
+    if (!$dono && !$u['admin']) {
+        cf_erro(403, 'nao_e_seu', 'Esse post não é seu.');
+    }
+    $perfil = cf_perfil_de((int) $post['usuario_id']);
+    $confiavel = in_array($u['papel'], ['admin', 'verificado'], true);
+    $c = cf_post_campos($p, $u, $perfil, $confiavel);
+    cf_limite('editar:' . $u['id'], $confiavel ? 80 : 12, 86400);
+
+    $hoje = cf_hoje();
+    $status = $confiavel ? 'aprovado' : 'pendente';
+    $publicado = $confiavel ? ($post['publicado_em'] ?: $hoje) : null;
+    $db->prepare('UPDATE posts SET tipo = ?, titulo = ?, texto = ?, autor_nome = ?, areas = ?, regiao = ?, data = ?, data_fim = ?,
+            hora = ?, local = ?, valor = ?, link = ?, link_rotulo = ?, instagram = ?, contato_whatsapp = ?, contato_email = ?,
+            status = ?, motivo = NULL, publicado_em = ?, expira_em = ?, moderado_em = ?, editado_em = ? WHERE id = ?')
+        ->execute([
+            $c['tipo'], $c['titulo'], $c['texto'], $c['autor_nome'], $c['areas'], $c['regiao'], $c['data'], $c['data_fim'],
+            $c['hora'], $c['local'], $c['valor'], $c['link'], $c['link_rotulo'], $c['instagram'],
+            $c['contato_whatsapp'], $c['contato_email'], $status, $publicado, $c['expira_em'],
+            $confiavel ? time() : null, time(), $post['id'],
+        ]);
+    // Denúncias antigas eram sobre o texto anterior: a revisão começa de novo
+    $db->prepare('UPDATE denuncias SET resolvida = 1 WHERE post_id = ?')->execute([$post['id']]);
+    cf_ok(['id' => $post['id'], 'status' => $status]);
+}
+
+// Conta as aberturas de cada post. Guarda só o total: nada sobre quem viu.
+function rota_posts_vistos(): void
+{
+    $corpo = cf_corpo();
+    $ids = is_array($corpo['ids'] ?? null) ? $corpo['ids'] : [];
+    $ids = array_values(array_unique(array_filter($ids, function ($id) {
+        return is_string($id) && preg_match('/^s[a-f0-9]{16}$/', $id);
+    })));
+    $ids = array_slice($ids, 0, 60);
+    if (!$ids) {
+        cf_ok();
+    }
+    cf_limite('vistos:' . cf_visitante(), 60, 3600);
+    $db = cf_db();
+    $u = cf_usuario(false);
+    $q = $db->prepare('UPDATE posts SET vistas = vistas + 1 WHERE id = ? AND status = \'aprovado\' AND usuario_id != ?');
+    foreach ($ids as $id) {
+        $q->execute([$id, $u ? $u['id'] : 0]);
+    }
+    cf_ok();
+}
+
 function rota_meus_posts(): void
 {
     $u = cf_usuario();
@@ -425,6 +502,7 @@ function rota_meus_posts(): void
     foreach ($q->fetchAll() as $p) {
         $s = cf_post_saida($p, true);
         $s['interessados'] = (int) $p['n_interessados'];
+        $s['vistas'] = (int) ($p['vistas'] ?? 0);
         $posts[] = $s;
     }
     cf_ok(['posts' => $posts]);
