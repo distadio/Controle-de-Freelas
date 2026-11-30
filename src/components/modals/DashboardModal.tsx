@@ -254,10 +254,10 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 {/* Indicadores */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Kpi
-                        dica="O que sobra do faturamento depois de pagar os subs."
+                        dica="O que sobra do faturamento depois de pagar os subs e as despesas dos freelas."
                         label="Lucro líquido"
                         valor={brl(resumo.liquido)}
-                        detalhe={resumo.subs > 0 ? `após ${brl(resumo.subs)} em subs` : 'sem repasses a subs'}
+                        detalhe={resumo.subs + resumo.despesas > 0 ? `após ${[resumo.subs > 0 ? `${brl(resumo.subs)} em subs` : '', resumo.despesas > 0 ? `${brl(resumo.despesas)} em despesas` : ''].filter(Boolean).join(' e ')}` : 'sem subs nem despesas'}
                         cor="text-emerald-600"
                     />
                     <Kpi

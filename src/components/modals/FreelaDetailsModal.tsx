@@ -2,7 +2,7 @@ import React from 'react';
 import { Freela } from '../../types';
 import BaseModal from './BaseModal';
 import { isMultiDay, daysBetween } from '../../services/bloqueioService';
-import { repasseSub, liquidoFreela, alternarPagamentoSub, whatsappNumero } from '../../services/subService';
+import { repasseSub, liquidoFreela, alternarPagamentoSub, whatsappNumero, totalDespesas } from '../../services/subService';
 import { prazoEntrega, alternarEntregue, CORES_URGENCIA } from '../../services/entregaService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 
@@ -165,6 +165,21 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                     );
                 })()}
 
+                {totalDespesas(freela) > 0 && (
+                    <div className="bg-rose-50 border-2 border-rose-200 rounded-lg p-4 space-y-2">
+                        <p className="text-xs font-bold uppercase text-rose-700">🧾 Despesas deste freela</p>
+                        <ul className="text-sm text-gray-800 space-y-1">
+                            {(freela.despesas || []).map((d, i) => (
+                                <li key={i} className="flex justify-between gap-2"><span className="truncate">{d.descricao}</span><span className="font-semibold flex-shrink-0">− {formatCurrency(d.valor)}</span></li>
+                            ))}
+                        </ul>
+                        <div data-dica="Cachê menos as despesas (e menos o repasse ao sub, se houver)." className="flex justify-between gap-2 border-t border-rose-200 pt-2 text-sm">
+                            <span className="font-bold text-gray-900">Sobra para você</span>
+                            <span className={`font-bold ${liquidoFreela(freela) < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{formatCurrency(liquidoFreela(freela))}</span>
+                        </div>
+                    </div>
+                )}
+
                 {freela.sub && (
                     <div className="bg-teal-50 border-2 border-teal-200 rounded-lg p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
@@ -182,7 +197,7 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                                 <p className="text-[11px] text-gray-500">Repasse{freela.sub.integral ? ' (integral)' : ''}</p>
                                 <p className="font-bold text-gray-900">{formatCurrency(repasseSub(freela))}</p>
                             </div>
-                            <div data-dica="O que sobra para você depois de pagar o sub." className="bg-white rounded-lg p-2">
+                            <div data-dica="O que sobra para você depois de pagar o sub e as despesas." className="bg-white rounded-lg p-2">
                                 <p className="text-[11px] text-gray-500">Você fica com</p>
                                 <p className={`font-bold ${liquidoFreela(freela) < 0 ? 'text-red-600' : 'text-gray-900'}`}>{formatCurrency(liquidoFreela(freela))}</p>
                             </div>

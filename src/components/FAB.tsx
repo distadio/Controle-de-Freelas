@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useFecharComVoltar } from '../hooks/useFecharComVoltar';
 
 interface FABProps {
-    onMenuClick: (action: 'mural' | 'rede' | 'perfil' | 'freelaForm' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
+    onMenuClick: (action: 'mural' | 'rede' | 'perfil' | 'freelaForm' | 'contratantes' | 'semana' | 'lembretes' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
     ocultar?: string[]; // itens que não se aplicam agora (ex.: rede sem o servidor das contas)
 }
 
@@ -11,6 +11,9 @@ const menuItems = [
     { id: 'rede', icon: '🤝', title: 'Rede de contatos', description: 'Encontre gente e empresas do setor', dica: 'Abre a rede para encontrar pessoas e empresas do setor.', action: () => {} },
     { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Conta, tipo de perfil e área de atuação', dica: 'Abre os dados da sua conta e da sua área de atuação.', action: () => {} },
     { id: 'freelaForm', icon: '📝', title: 'Inserir Novo Freela', description: 'Adicione um novo trabalho', dica: 'Abre o formulário para cadastrar um novo freela.', action: () => {} },
+    { id: 'semana', icon: '🗓️', title: 'Minha semana', description: 'Os próximos 7 dias, dia a dia', dica: 'Mostra o que você tem em cada um dos próximos dias: freelas, entregas, compromissos e vencimentos.', action: () => {} },
+    { id: 'contratantes', icon: '🗂️', title: 'Contratantes', description: 'Ficha de cada um: quanto pagou e quanto deve', dica: 'Abre a ficha de cada contratante, com totais, como costuma pagar, contato e anotações.', action: () => {} },
+    { id: 'lembretes', icon: '🔔', title: 'Lembretes', description: 'Avisos de freela, vencimento, entrega e DAS', dica: 'Escolha quais avisos o app mostra: freela do dia seguinte, pagamentos a vencer, entregas e o DAS do MEI.', action: () => {} },
     { id: 'backup', icon: '💾', title: 'Backup & Restauração', description: 'Gerencie seus backups', dica: 'Abre a tela para salvar uma cópia dos seus dados ou restaurar uma antiga.', action: () => {} },
     { id: 'dashboard', icon: '📊', title: 'Dashboard', description: 'Visualize estatísticas', dica: 'Abre os gráficos e números dos seus ganhos.', action: () => {} },
     { id: 'invoices', icon: '🧾', title: 'Invoices', description: 'Cobrar, dar baixa e 2ª via', dica: 'Abre suas invoices: criar uma cobrança nova, dar baixa nas pagas e tirar a 2ª via.', action: () => {} },

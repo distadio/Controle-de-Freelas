@@ -1,6 +1,6 @@
 import { Freela } from '../types';
 import { nameKey, normalizeName } from './textService';
-import { repasseSub } from './subService';
+import { repasseSub, totalDespesas } from './subService';
 import { daysBetween, eachDate, isMultiDay } from './bloqueioService';
 
 // Cálculos financeiros do Dashboard. Datas sempre em YYYY-MM-DD.
@@ -31,6 +31,7 @@ export interface Resumo {
     situacoes: Record<Situacao, { valor: number; count: number }>;
     subs: number;
     subsCount: number;
+    despesas: number; // gastos lançados nos freelas
     liquido: number;
     ticket: number;
     diarias: number; // dias em que trabalhei pessoalmente (sem sub, sem prazo de entrega)
@@ -47,6 +48,7 @@ export const resumir = (lista: Freela[], hoje: string): Resumo => {
     });
     const total = lista.reduce((s, f) => s + f.valor, 0);
     const subs = lista.reduce((s, f) => s + repasseSub(f), 0);
+    const despesas = lista.reduce((s, f) => s + totalDespesas(f), 0);
 
     const presenciais = lista.filter(f => !f.sub && !f.entrega);
     const dias = new Set<string>();
@@ -59,7 +61,8 @@ export const resumir = (lista: Freela[], hoje: string): Resumo => {
         situacoes,
         subs,
         subsCount: lista.filter(f => f.sub).length,
-        liquido: total - subs,
+        despesas,
+        liquido: total - subs - despesas,
         ticket: lista.length ? total / lista.length : 0,
         diarias: dias.size,
         mediaDiaria: dias.size ? valorPresencial / dias.size : 0,

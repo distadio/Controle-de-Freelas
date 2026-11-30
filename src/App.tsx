@@ -39,6 +39,10 @@ import PublicarModal from './components/modals/PublicarModal';
 import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
+import ContratantesModal from './components/modals/ContratantesModal';
+import SemanaModal from './components/modals/SemanaModal';
+import LembretesModal from './components/modals/LembretesModal';
+import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, avisarNoSistema } from './services/lembreteService';
 
 // Carregado sob demanda: o Dashboard puxa Recharts e a lib do Gemini,
 // que são pesadas — assim o app abre mais rápido no celular.
@@ -83,6 +87,7 @@ const App: React.FC = () => {
     const conta = useConta();
     const [telaVeioDoMural, setTelaVeioDoMural] = useState(false);
     const [postEmEdicao, setPostEmEdicao] = useState<PostDoDono | null>(null);
+    const [buscaNaRede, setBuscaNaRede] = useState('');
     const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
@@ -296,6 +301,27 @@ const App: React.FC = () => {
             showToast(`"${m.titulo}" mudou: era ${m.de}, agora é ${m.para}. Sua agenda foi atualizada.${r.mudancas.length > 1 ? ` (+${r.mudancas.length - 1} outro${r.mudancas.length > 2 ? 's' : ''})` : ''}`, 'success', 9000);
         }
     }, [mural, setCompromissos, showToast]);
+
+    // Lembretes do dia (freela de amanhã, vencimentos, entregas, DAS): aparecem uma vez, ao abrir o app
+    const [configLembretes, setConfigLembretes] = useLocalStorage<ConfigLembretes>(CHAVE_LEMBRETES, LEMBRETES_PADRAO);
+    const [lembretesAvisados, setLembretesAvisados] = useLocalStorage<{ dia: string; ids: string[] }>('controle_freelas_lembretes_avisados', { dia: '', ids: [] });
+    const lembretesHoje = useMemo(
+        () => lembretesDoDia(freelas, todayInfo.today, { ...LEMBRETES_PADRAO, ...configLembretes }),
+        [freelas, todayInfo.today, configLembretes],
+    );
+    useEffect(() => {
+        if (showSplash || !privacyPolicyAccepted || activeModal) return;
+        const jaAvisados = lembretesAvisados.dia === todayInfo.today ? lembretesAvisados.ids : [];
+        const novos = lembretesNovos(lembretesHoje, jaAvisados);
+        if (novos.length === 0) return;
+        setLembretesAvisados({ dia: todayInfo.today, ids: [...jaAvisados, ...novos.map(l => l.id)] });
+        const resto = novos.length > 1 ? ` (+${novos.length - 1} lembrete${novos.length > 2 ? 's' : ''})` : '';
+        showToast(`${novos[0].icone} ${novos[0].titulo}${resto}`, 'success', 8000, { rotulo: 'Ver', onClick: () => setActiveModal('lembretes') });
+        if (configLembretes.sistema) {
+            avisarNoSistema(novos.length === 1 ? novos[0].titulo : `${novos.length} lembretes de hoje`, novos.map(l => l.titulo).slice(0, 4).join('\n'));
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showSplash, privacyPolicyAccepted, activeModal, lembretesHoje]);
 
     // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
     useEffect(() => {
@@ -921,7 +947,7 @@ const App: React.FC = () => {
                 showToast={showToast}
                 onPublicar={() => abrirPublicar(true)}
                 onMeusPosts={() => abrirMeusPosts(true)}
-                onRede={() => abrirTelaConta('rede', true)}
+                onRede={() => { setBuscaNaRede(''); abrirTelaConta('rede', true); }}
                 onAdmin={() => abrirTelaConta('admin', true)}
                 onEntrar={() => { setPerfilVeioDoMural(true); setActiveModal('perfil'); }}
                 avisos={avisosMural}
@@ -962,6 +988,7 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={fecharTelaConta}
                 perfil={perfil}
+                buscaInicial={buscaNaRede}
                 onAbrirPerfil={() => { setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
                 showToast={showToast}
             />
@@ -972,6 +999,42 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={fecharTelaConta}
                 onMudou={recarregarMural}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'contratantes' && (
+            <ContratantesModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                freelas={freelas}
+                onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
+                onProcurarNaRede={conta.disponivel ? (nome) => { setBuscaNaRede(nome); conta.atualizar(); abrirTelaConta('rede', false); } : undefined}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'semana' && (
+            <SemanaModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                freelas={freelas}
+                bloqueios={bloqueios}
+                compromissos={compromissos}
+                onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
+                onNovoFreela={(data) => { setSelectedDate(data); setSelectedFreela(null); setActiveModal('freelaForm'); }}
+            />
+        )}
+
+        {activeModal === 'lembretes' && (
+            <LembretesModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                config={{ ...LEMBRETES_PADRAO, ...configLembretes }}
+                onMudar={setConfigLembretes}
+                lembretes={lembretesHoje}
+                freelas={freelas}
+                onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
                 showToast={showToast}
             />
         )}
@@ -1123,6 +1186,7 @@ const App: React.FC = () => {
                         return;
                     }
                     if (action === 'rede') {
+                        setBuscaNaRede('');
                         conta.atualizar();
                         abrirTelaConta('rede', false);
                         return;

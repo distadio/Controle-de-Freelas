@@ -67,3 +67,22 @@ describe('PIX copia e cola', () => {
         expect(validarChavePix('telefone', '99999')).not.toBeNull();
     });
 });
+
+describe('repetição mensal e despesas', () => {
+    it('addMonths mantém o dia e respeita o fim do mês', async () => {
+        const { addMonths } = await import('../bloqueioService');
+        expect(addMonths('2026-01-15', 1)).toBe('2026-02-15');
+        expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+        expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
+        expect(addMonths('2026-12-10', 1)).toBe('2027-01-10');
+    });
+    it('despesas descontam só do líquido', async () => {
+        const { liquidoFreela, totalDespesas, normalizarDespesas } = await import('../subService');
+        const f = { valor: 500, despesas: [{ descricao: 'Transporte', valor: 40 }, { descricao: 'Alimentação', valor: 25.5 }] } as any;
+        expect(totalDespesas(f)).toBe(65.5);
+        expect(liquidoFreela(f)).toBe(434.5);
+        expect(liquidoFreela({ valor: 500 } as any)).toBe(500);
+        expect(normalizarDespesas([{ descricao: ' ', valor: 10 }, { descricao: 'x', valor: 0 }])).toEqual([{ descricao: 'Despesa', valor: 10 }]);
+        expect(normalizarDespesas([])).toBeNull();
+    });
+});

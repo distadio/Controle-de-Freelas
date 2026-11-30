@@ -51,6 +51,13 @@ export interface EntregaFreela {
     data_entregue?: string | null; // YYYY-MM-DD
 }
 
+// Gasto que eu tive para fazer o freela (transporte, alimentação, estacionamento...).
+// Não muda o cachê nem o MEI: só entra na conta do lucro líquido.
+export interface DespesaFreela {
+    descricao: string;
+    valor: number;
+}
+
 export interface Freela {
     id: string;
     descricao: string;
@@ -72,6 +79,7 @@ export interface Freela {
     google_calendar_event_id?: string | null;
     sub?: SubFreela | null; // sub no meu lugar: a data fica livre para outro freela
     entrega?: EntregaFreela | null; // prazo de entrega no lugar de horário
+    despesas?: DespesaFreela[] | null; // gastos do freela; descontam só do lucro líquido
     created_at: string; // ISO String
     updated_at: string; // ISO String
     conflictWith?: string; // ID of the conflicting freela

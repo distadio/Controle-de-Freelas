@@ -1,13 +1,13 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Freela, TipoServico, Categoria, Bloqueio, TipoBloqueio, SubFreela } from '../../types';
+import { Freela, TipoServico, Categoria, Bloqueio, TipoBloqueio, SubFreela, DespesaFreela } from '../../types';
 import BaseModal from './BaseModal';
 import { normalizeName, nameKey } from '../../services/textService';
 import {
-    addDays, daysBetween, eachDate, formatDateBR, formatShortBR, isMultiDay,
+    addDays, addMonths, daysBetween, eachDate, formatDateBR, formatShortBR, isMultiDay,
     freelaCobre, findFestival, findBloqueio, rotuloBloqueio, periodoFreelaTexto,
 } from '../../services/bloqueioService';
-import { meOcupa, subVazio, normalizarSub, subsConhecidos } from '../../services/subService';
+import { meOcupa, subVazio, normalizarSub, subsConhecidos, normalizarDespesas, totalDespesas, DESPESAS_COMUNS } from '../../services/subService';
 import { hojeLocal } from '../../services/statusService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 
@@ -43,7 +43,8 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     isOpen, onClose, onSave, onSaveMany, onSaveBloqueio, freelaToEdit, selectedDate, allFreelas, bloqueios, onConflict,
 }) => {
     const [formData, setFormData] = useState<Partial<Freela>>({});
-    const [repetirSemanas, setRepetirSemanas] = useState(0);
+    const [repetirSemanas, setRepetirSemanas] = useState(0); // quantas repetições (semanas ou meses)
+    const [repetirTipo, setRepetirTipo] = useState<'semanal' | 'mensal'>('semanal');
     const [modo, setModo] = useState<'freela' | 'bloqueio'>('freela');
     const [justificativa, setJustificativa] = useState<Justificativa>('ferias');
     const [periodo, setPeriodo] = useState<'dia' | 'intervalo'>('dia');
@@ -151,6 +152,12 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         }));
     };
 
+    const despesas: DespesaFreela[] = formData.despesas || [];
+    const alterarDespesa = (i: number, patch: Partial<DespesaFreela>) =>
+        setFormData(prev => ({ ...prev, despesas: (prev.despesas || []).map((d, j) => (j === i ? { ...d, ...patch } : d)) }));
+    const adicionarDespesa = () => setFormData(prev => ({ ...prev, despesas: [...(prev.despesas || []), { descricao: '', valor: 0 }] }));
+    const removerDespesa = (i: number) => setFormData(prev => ({ ...prev, despesas: (prev.despesas || []).filter((_, j) => j !== i) }));
+
     const sub = formData.sub || null;
     const alterarSub = (patch: Partial<SubFreela>) =>
         setFormData(prev => ({ ...prev, sub: { ...(prev.sub || subVazio()), ...patch } }));
@@ -210,6 +217,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
             categoria_customizada: formData.categoria === 'outro' ? formData.categoria_customizada : null,
             declara_mei: formData.declara_mei || false,
             data_fim: null,
+            despesas: normalizarDespesas(formData.despesas),
             sub: formData.sub ? normalizarSub({ ...formData.sub, nome: nomeSubCanonico(formData.sub.nome) }, formData.valor || 0) : null,
             ...(formData.entrega && !festivalMode
                 ? {
@@ -298,7 +306,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         }
 
         const ocorrencias = (!isEditing && repetirSemanas > 0)
-            ? Array.from({ length: repetirSemanas }, (_, i) => addDays(inicio, (i + 1) * 7))
+            ? Array.from({ length: repetirSemanas }, (_, i) => (repetirTipo === 'mensal' ? addMonths(inicio, i + 1) : addDays(inicio, (i + 1) * 7)))
             : [];
         const puladas = ocorrencias.filter(d => findBloqueio(bloqueios, d));
         const datas = [inicio, ...ocorrencias.filter(d => !findBloqueio(bloqueios, d))];
@@ -352,7 +360,9 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                     ...base,
                     id: `freela_${Date.now()}_${i}`,
                     data_evento: d,
-                    data_vencimento: base.data_vencimento ? addDays(base.data_vencimento, deslocamento) : null,
+                    data_vencimento: base.data_vencimento
+                        ? (repetirTipo === 'mensal' ? addMonths(base.data_vencimento, i) : addDays(base.data_vencimento, deslocamento))
+                        : null,
                     sub: base.sub && i > 0 ? { ...base.sub, pago: false, data_pagamento: null } : base.sub,
                     entrega: base.entrega && i > 0 ? { ...base.entrega, entregue: false, data_entregue: null } : base.entrega,
                 };
@@ -639,6 +649,26 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                             <label htmlFor="observacoes" className={labelClass}>Observações</label>
                             <textarea id="observacoes" name="observacoes" value={formData.observacoes || ''} onChange={handleChange} rows={3} className={inputClass} placeholder="Informações adicionais..."></textarea>
                         </div>
+                        <div className="bg-rose-50 border-2 border-rose-200 rounded-lg p-4 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <span data-dica="Gastos que você teve para fazer este freela. Não mudam o cachê nem o MEI: só descontam do lucro líquido nos relatórios." className="font-semibold text-gray-900">🧾 Despesas deste freela</span>
+                                {despesas.length > 0 && <span className="text-sm font-bold text-rose-700">− {brl(totalDespesas({ despesas } as Freela))}</span>}
+                            </div>
+                            {despesas.map((d, i) => (
+                                <div key={i} className="grid grid-cols-[1fr_2.75rem] gap-2 items-center">
+                                    <input type="text" list="despesas-comuns" value={d.descricao} onChange={(e) => alterarDespesa(i, { descricao: e.target.value })} maxLength={40} aria-label="O que foi a despesa" data-dica="O que foi o gasto: transporte, alimentação, estacionamento..." className={`${inputClass} col-span-2`} placeholder="Ex: Transporte" />
+                                    <input type="number" inputMode="decimal" min="0" step="0.01" value={d.valor || ''} onChange={(e) => alterarDespesa(i, { valor: e.target.value === '' ? 0 : parseFloat(e.target.value) })} aria-label="Valor da despesa" data-dica="Quanto você gastou, em reais." className={inputClass} placeholder="0,00" />
+                                    <button type="button" onClick={() => removerDespesa(i)} aria-label="Remover despesa" data-dica="Tira esta despesa do freela." className="h-11 rounded-lg bg-white border border-gray-300 text-gray-600 font-bold">×</button>
+                                </div>
+                            ))}
+                            <datalist id="despesas-comuns">
+                                {DESPESAS_COMUNS.map(d => <option key={d} value={d} />)}
+                            </datalist>
+                            <button type="button" onClick={adicionarDespesa} data-dica="Acrescenta um gasto que você teve com este freela, como transporte ou alimentação." className="w-full bg-white border border-rose-300 text-rose-700 py-2 rounded-lg text-sm font-semibold">
+                                + Adicionar despesa
+                            </button>
+                            {despesas.length === 0 && <p className="text-xs text-gray-600">Transporte, alimentação, estacionamento... Não muda o cachê: só entra na conta do lucro líquido.</p>}
+                        </div>
                         <div className="bg-teal-50 border-2 border-teal-200 rounded-lg p-4 space-y-3">
                             {!sub ? (
                                 <button type="button" data-dica="Coloca alguém no seu lugar neste freela; você paga o sub e a data fica livre." onClick={() => alterarSub({})} className="w-full flex items-center gap-3 text-left">
@@ -738,7 +768,11 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         </div>
                         {!isEditing && !festivalMode && (
                             <div className="bg-purple-50 border-2 border-purple-200 rounded-lg p-4">
-                                <label htmlFor="repetirSemanas" data-dica="Cria cópias deste freela nas próximas semanas, no mesmo dia da semana." className="block font-semibold text-gray-900 mb-1">🔁 Repetir semanalmente</label>
+                                <label htmlFor="repetirSemanas" data-dica="Cria cópias deste freela nas próximas semanas ou nos próximos meses." className="block font-semibold text-gray-900 mb-2">🔁 Repetir</label>
+                                <div className="grid grid-cols-2 gap-1 bg-white border border-purple-200 p-1 rounded-lg mb-2">
+                                    <button type="button" onClick={() => setRepetirTipo('semanal')} aria-pressed={repetirTipo === 'semanal'} data-dica="Repete toda semana, no mesmo dia da semana." className={`py-2 rounded-md text-sm font-bold ${repetirTipo === 'semanal' ? 'bg-purple-600 text-white' : 'text-gray-600'}`}>Toda semana</button>
+                                    <button type="button" onClick={() => setRepetirTipo('mensal')} aria-pressed={repetirTipo === 'mensal'} data-dica="Repete todo mês, no mesmo dia do mês. Bom para contratos fixos mensais." className={`py-2 rounded-md text-sm font-bold ${repetirTipo === 'mensal' ? 'bg-purple-600 text-white' : 'text-gray-600'}`}>Todo mês</button>
+                                </div>
                                 <select
                                     id="repetirSemanas"
                                     value={repetirSemanas}
@@ -747,10 +781,14 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 >
                                     <option value={0}>Não repetir</option>
                                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => (
-                                        <option key={n} value={n}>+{n} semana{n > 1 ? 's' : ''} ({n + 1} freelas no total)</option>
+                                        <option key={n} value={n}>+{n} {repetirTipo === 'mensal' ? (n > 1 ? 'meses' : 'mês') : `semana${n > 1 ? 's' : ''}`} ({n + 1} freelas no total)</option>
                                     ))}
                                 </select>
-                                <p className="text-xs text-gray-600 mt-1">Cria cópias nas próximas semanas, no mesmo dia e horário. Semanas em datas bloqueadas são puladas.</p>
+                                <p className="text-xs text-gray-600 mt-1">
+                                    {repetirTipo === 'mensal'
+                                        ? 'Cria cópias nos próximos meses, no mesmo dia do mês (dia 31 cai no último dia do mês) e horário. O vencimento acompanha. Datas bloqueadas são puladas.'
+                                        : 'Cria cópias nas próximas semanas, no mesmo dia e horário. Semanas em datas bloqueadas são puladas.'}
+                                </p>
                             </div>
                         )}
                     </>
