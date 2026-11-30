@@ -1,10 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useFecharComVoltar } from '../hooks/useFecharComVoltar';
 
 interface FABProps {
-    onMenuClick: (action: 'freelaForm' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
+    onMenuClick: (action: 'mural' | 'perfil' | 'freelaForm' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
 }
 
 const menuItems = [
+    { id: 'mural', icon: '📣', title: 'Mural do Freela', description: 'Cursos, vagas e freelas da sua área', action: () => {} },
+    { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Tipo de conta e área de atuação', action: () => {} },
     { id: 'freelaForm', icon: '📝', title: 'Inserir Novo Freela', description: 'Adicione um novo trabalho', action: () => {} },
     { id: 'backup', icon: '💾', title: 'Backup & Restauração', description: 'Gerencie seus backups', action: () => {} },
     { id: 'dashboard', icon: '📊', title: 'Dashboard', description: 'Visualize estatísticas', action: () => {} },
@@ -20,6 +23,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick }) => {
     const menuRef = useRef<HTMLDivElement>(null);
 
     const toggleMenu = () => setIsOpen(!isOpen);
+    useFecharComVoltar(isOpen, () => setIsOpen(false));
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -46,7 +50,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick }) => {
                 ref={menuRef}
                 className={`absolute bottom-52 right-4 z-40 transition-all duration-300 ease-[cubic-bezier(0.68,-0.55,0.265,1.55)] origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-80 invisible'}`}
             >
-                 <div className="bg-white rounded-2xl shadow-2xl min-w-[280px]">
+                 <div className="bg-white rounded-2xl shadow-2xl min-w-[280px] max-h-[calc(100dvh-15rem)] overflow-y-auto">
                      {menuItems.map((item, index) => (
                          <div
                              key={item.id}
@@ -72,6 +76,8 @@ const FAB: React.FC<FABProps> = ({ onMenuClick }) => {
             <button
                 id="fab-button"
                 onClick={toggleMenu}
+                aria-label={isOpen ? 'Fechar menu' : 'Abrir menu'}
+                aria-expanded={isOpen}
                 className="absolute bottom-36 right-4 w-14 h-14 rounded-full flex items-center justify-center text-white text-3xl font-light cursor-pointer shadow-lg hover:scale-110 transition-transform duration-200 z-50 backdrop-blur-md border-2 border-white/30"
                 style={{
                     background: 'linear-gradient(135deg, rgba(102,126,234,0.7) 0%, rgba(118,75,162,0.7) 100%)',

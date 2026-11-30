@@ -90,12 +90,28 @@ export interface Bloqueio {
     created_at: string;
 }
 
+// Compromisso sem cachê (curso, workshop... vindo do Mural do Freela). Aparece no calendário
+// com marcação própria e NÃO entra em totais, MEI, relatórios nem invoices.
+export interface Compromisso {
+    id: string;
+    titulo: string;
+    data: string; // YYYY-MM-DD
+    data_fim?: string | null; // YYYY-MM-DD
+    hora?: string | null; // HH:MM
+    local?: string | null;
+    origem: 'mural';
+    post_id?: string | null;
+    created_at: string;
+}
+
 export interface Backup {
     id: number;
     timestamp: string;
     data: Freela[];
     bloqueios?: Bloqueio[];
     invoices?: import('./services/invoiceService').InvoiceRegistro[];
+    compromissos?: Compromisso[];
+    perfil?: import('./services/perfilService').Perfil | null;
     count: number;
 }
 

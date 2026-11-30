@@ -1,20 +1,22 @@
 import React from 'react';
-import { Freela } from '../../types';
+import { Compromisso, Freela } from '../../types';
 import BaseModal from './BaseModal';
 import FreelaCard from '../FreelaCard';
-import { isMultiDay } from '../../services/bloqueioService';
+import { isMultiDay, formatDateBR } from '../../services/bloqueioService';
 
 interface DayFreelasModalProps {
     isOpen: boolean;
     onClose: () => void;
     date: string; // YYYY-MM-DD
     freelas: Freela[];
+    compromissos?: Compromisso[];
+    onRemoverCompromisso?: (id: string) => void;
     allFreelas: Freela[];
     onNewFreela: () => void;
     onFreelaClick: (freela: Freela) => void;
 }
 
-const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date, freelas, allFreelas, onNewFreela, onFreelaClick }) => {
+const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date, freelas, compromissos = [], onRemoverCompromisso, allFreelas, onNewFreela, onFreelaClick }) => {
     const dateObj = new Date(date + 'T00:00:00');
     const formattedDate = dateObj.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     const title = formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1);
@@ -36,17 +38,49 @@ const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date
                     Cadastrar Novo Freela
                 </button>
 
-                <div>
-                    <div className="flex items-center justify-between mb-2">
-                        <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Freelas do dia</h4>
-                        <span className="text-sm text-gray-500 font-medium">{sortedFreelas.length} freela{sortedFreelas.length !== 1 ? 's' : ''}</span>
+                {compromissos.length > 0 && (
+                    <div>
+                        <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">Compromissos</h4>
+                        <div className="space-y-2">
+                            {compromissos.map(c => (
+                                <div key={c.id} className="bg-indigo-50 border-2 border-indigo-200 rounded-lg p-3 flex items-start gap-3">
+                                    <span className="text-xl leading-none mt-0.5">📌</span>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-semibold text-gray-900">{c.titulo}</p>
+                                        <p className="text-xs text-gray-600">
+                                            {c.data_fim && c.data_fim > c.data ? `${formatDateBR(c.data)} a ${formatDateBR(c.data_fim)}` : formatDateBR(c.data)}
+                                            {c.hora ? ` às ${c.hora}` : ''}
+                                            {c.local ? ` • ${c.local}` : ''}
+                                        </p>
+                                        <p className="text-[11px] text-indigo-700 font-semibold mt-0.5">Do Mural do Freela • sem cachê, não entra nos totais</p>
+                                    </div>
+                                    {onRemoverCompromisso && (
+                                        <button
+                                            onClick={() => onRemoverCompromisso(c.id)}
+                                            className="flex-shrink-0 text-xs font-semibold text-red-600 underline py-1"
+                                        >
+                                            Remover
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
                     </div>
-                    <div className="space-y-3">
-                        {sortedFreelas.map(freela => (
-                            <FreelaCard key={freela.id} freela={freela} onClick={() => onFreelaClick(freela)} allFreelas={allFreelas} />
-                        ))}
+                )}
+
+                {sortedFreelas.length > 0 && (
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Freelas do dia</h4>
+                            <span className="text-sm text-gray-500 font-medium">{sortedFreelas.length} freela{sortedFreelas.length !== 1 ? 's' : ''}</span>
+                        </div>
+                        <div className="space-y-3">
+                            {sortedFreelas.map(freela => (
+                                <FreelaCard key={freela.id} freela={freela} onClick={() => onFreelaClick(freela)} allFreelas={allFreelas} />
+                            ))}
+                        </div>
                     </div>
-                </div>
+                )}
             </div>
         </BaseModal>
     );

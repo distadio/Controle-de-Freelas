@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useFecharComVoltar } from '../../hooks/useFecharComVoltar';
 
 interface PrivacyPolicyModalProps {
     isOpen: boolean;
@@ -10,6 +11,8 @@ interface PrivacyPolicyModalProps {
 
 const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 'gate', onAccept, onClose }) => {
     const [activeTab, setActiveTab] = useState<'privacy' | 'terms'>('privacy');
+    // Só a consulta fecha com voltar/Esc; o aceite inicial (gate) não pode ser pulado
+    useFecharComVoltar(isOpen && mode === 'viewer', () => onClose?.());
 
     if (!isOpen) return null;
 

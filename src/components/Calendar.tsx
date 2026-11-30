@@ -1,12 +1,13 @@
 import React from 'react';
-import { Freela, Bloqueio } from '../types';
+import { Freela, Bloqueio, Compromisso } from '../types';
 import { getHoliday } from '../services/dateService';
-import { findBloqueio, findFestival, isMultiDay, rotuloBloqueio, iconeBloqueio } from '../services/bloqueioService';
+import { findBloqueio, findFestival, isMultiDay, rotuloBloqueio, iconeBloqueio, compromissoCobre } from '../services/bloqueioService';
 
 interface CalendarProps {
     currentDate: Date;
     freelas: Freela[];
     bloqueios: Bloqueio[];
+    compromissos?: Compromisso[];
     onDayClick: (date: string) => void;
 }
 
@@ -23,7 +24,7 @@ const CategoriaIcons: Record<string, string> = {
     'mixagem_masterizacao': '🎚️', 'garcom': '🤵', 'outro': '⚙️'
 };
 
-const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, onDayClick }) => {
+const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, compromissos = [], onDayClick }) => {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
 
@@ -46,7 +47,7 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, on
         const dailyFreelas = freelasByDate[dateString];
         if (!dailyFreelas || dailyFreelas.length === 0) return '';
         if (dailyFreelas.some(f => f.status === 'atrasada')) return 'bg-red-500 text-white';
-        if (dailyFreelas.some(f => f.status === 'pendente')) return 'bg-yellow-400 text-gray-800';
+        if (dailyFreelas.some(f => f.status === 'pendente')) return 'bg-yellow-400 text-yellow-950';
         return 'bg-green-500 text-white';
     };
 
@@ -67,6 +68,8 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, on
         const festival = bloqueio ? undefined : findFestival(freelas, dateString);
         // Festival com freela adicional no mesmo dia = data alterada
         const alterada = !!festival && dailyFreelas.length > 0;
+        // Compromisso sem cachê vindo do Mural (curso, workshop...)
+        const compromisso = bloqueio ? undefined : compromissos.find(c => compromissoCobre(c, dateString));
 
         let cellClasses = `aspect-square flex flex-col items-center justify-center rounded-lg cursor-pointer transition-all duration-200 font-semibold relative p-1 text-xs sm:text-base`;
         let titulo: string | undefined;
@@ -85,6 +88,8 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, on
         } else {
             cellClasses += ` bg-gray-100 hover:bg-gray-200 text-gray-700`;
         }
+
+        if (compromisso && !titulo) titulo = `Na agenda: ${compromisso.titulo}`;
 
         if (isCurrentDay && !alterada) {
             cellClasses += ` ring-2 ring-offset-2 ring-blue-500`;
@@ -112,15 +117,18 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, on
                 {festival && (
                     <span className={`absolute top-1 left-1 w-2 h-2 rounded-full border border-white/70 ${statusDot[festival.status] || statusDot.pendente}`} />
                 )}
+                {compromisso && (
+                    <span className={`absolute top-0.5 ${festival ? 'left-4' : 'left-1'} text-[10px] leading-none`} aria-label="Compromisso do Mural">📌</span>
+                )}
                 <span>{day}</span>
                 {rotulo ? (
-                    <div className="absolute bottom-0.5 left-0.5 right-0.5 text-[7px] sm:text-[9px] leading-none font-bold truncate text-center">
+                    <div className="absolute bottom-0.5 left-0.5 right-0.5 text-[8px] sm:text-[9px] leading-none font-bold truncate text-center">
                         {rotulo}
                     </div>
                 ) : dailyFreelas.length > 0 && (
                     <div className="absolute bottom-1 left-0 right-0 flex flex-wrap gap-px justify-center items-center max-h-4 overflow-hidden">
                         {dailyFreelas.slice(0, 4).map(f => (
-                             <span key={f.id} className="text-[8px] leading-none opacity-90" title={f.sub ? `${f.descricao} — sub: ${f.sub.nome}` : f.entrega ? `Entrega: ${f.descricao}` : f.descricao}>
+                             <span key={f.id} className="text-[10px] leading-none opacity-90" title={f.sub ? `${f.descricao} — sub: ${f.sub.nome}` : f.entrega ? `Entrega: ${f.descricao}` : f.descricao}>
                                 {f.sub ? '🔁' : f.entrega ? (f.entrega.entregue ? '✅' : '📦') : (CategoriaIcons[f.categoria] || CategoriaIcons['outro'])}
                             </span>
                         ))}

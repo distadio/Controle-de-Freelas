@@ -8,6 +8,8 @@ interface HeaderProps {
     onNextMonth: () => void;
     onGoToday: () => void;
     onOpenReport: () => void;
+    onOpenMural: () => void;
+    muralNovos: number;
     theme: 'light' | 'dark';
     onToggleTheme: () => void;
     user: GoogleUser | null;
@@ -16,7 +18,7 @@ interface HeaderProps {
     onLogoutClick: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, onGoToday, onOpenReport, theme, onToggleTheme, user, isLoggedIn, onLoginClick, onLogoutClick }) => {
+const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, onGoToday, onOpenReport, onOpenMural, muralNovos, theme, onToggleTheme, user, isLoggedIn, onLoginClick, onLogoutClick }) => {
     const [showLogout, setShowLogout] = useState(false);
     const monthName = currentDate.toLocaleString('pt-BR', { month: 'long' });
     const year = currentDate.getFullYear();
@@ -38,7 +40,7 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                  <div className="absolute top-6 right-8 w-1 h-1 bg-white/30 rounded-full animate-pulse" style={{animationDelay: '0.5s'}}></div>
                  <div className="absolute bottom-3 left-12 w-1.5 h-1.5 bg-white/25 rounded-full animate-pulse" style={{animationDelay: '1s'}}></div>
             </div>
-            <button onClick={onPrevMonth} className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
+            <button onClick={onPrevMonth} aria-label="Mês anterior" className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
                 <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
             </button>
             <div className="flex-1 text-center">
@@ -50,16 +52,31 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                     {formattedMonth} {year}
                 </h1>
             </div>
-             <div className="flex items-center gap-2 relative z-10">
+             <div className="flex items-center gap-0.5 relative z-10">
+                <button
+                    onClick={onOpenMural}
+                    className="relative p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50"
+                    title="Mural do Freela"
+                    aria-label={muralNovos > 0 ? `Mural do Freela: ${muralNovos} ${muralNovos === 1 ? 'novidade' : 'novidades'}` : 'Mural do Freela'}
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z" />
+                    </svg>
+                    {muralNovos > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-4 text-center">
+                            {muralNovos > 9 ? '9+' : muralNovos}
+                        </span>
+                    )}
+                </button>
                 <button
                     onClick={onToggleTheme}
-                    className="p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50 text-lg leading-none"
+                    className="p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50 text-lg leading-none"
                     title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
                     aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
                 >
                     {theme === 'dark' ? '☀️' : '🌙'}
                 </button>
-                <button onClick={onOpenReport} className="p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50" title="Relatório do Mês">
+                <button onClick={onOpenReport} className="p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50" title="Relatório do Mês">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                         <path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v6.167a1.5 1.5 0 01-3 0V10.333a1.5 1.5 0 013 0zM10 3.5a1.5 1.5 0 013 0v13a1.5 1.5 0 01-3 0v-13zM14 8.5a1.5 1.5 0 013 0v8a1.5 1.5 0 01-3 0v-8z" />
                     </svg>
@@ -89,7 +106,7 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                     )}
                 </div>
             </div>
-            <button onClick={onNextMonth} className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
+            <button onClick={onNextMonth} aria-label="Próximo mês" className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
                 <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" /></svg>
             </button>
         </header>

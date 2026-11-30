@@ -13,17 +13,20 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
     const [searchTerm, setSearchTerm] = useState('');
     const [isSearchVisible, setIsSearchVisible] = useState(false);
 
+    // Com texto na busca, procura em TODOS os meses (mais recentes primeiro); sem busca, só o mês aberto
+    const buscando = searchTerm.trim() !== '';
     const monthFreelas = useMemo(() => {
         const year = currentDate.getFullYear();
         const month = currentDate.getMonth();
         return freelas
             .filter(freela => {
+                if (buscando) return true;
                 const freelaDate = new Date(freela.data_evento + 'T00:00:00');
                 return freelaDate.getFullYear() === year && freelaDate.getMonth() === month;
             })
             .filter(freela => {
-                if (!searchTerm) return true;
-                const lowerCaseSearch = searchTerm.toLowerCase();
+                if (!buscando) return true;
+                const lowerCaseSearch = searchTerm.trim().toLowerCase();
                 return (
                     freela.descricao.toLowerCase().includes(lowerCaseSearch) ||
                     (freela.contratante && freela.contratante.toLowerCase().includes(lowerCaseSearch)) ||
@@ -32,16 +35,16 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
                     (freela.sub?.nome && freela.sub.nome.toLowerCase().includes(lowerCaseSearch))
                 );
             })
-            .sort((a, b) => a.data_evento.localeCompare(b.data_evento));
-    }, [currentDate, freelas, searchTerm]);
+            .sort((a, b) => (buscando ? b.data_evento.localeCompare(a.data_evento) : a.data_evento.localeCompare(b.data_evento)));
+    }, [currentDate, freelas, searchTerm, buscando]);
 
     return (
         <div className="relative">
             <div className="sticky top-0 bg-white py-2 z-10">
                 <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-lg font-bold text-gray-900">Freelas do Mês</h2>
+                    <h2 className="text-lg font-bold text-gray-900">{buscando ? 'Busca em todos os meses' : 'Freelas do Mês'}</h2>
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-gray-500 font-medium">{monthFreelas.length} freela{monthFreelas.length !== 1 ? 's' : ''}</span>
+                        <span className="text-sm text-gray-500 font-medium">{monthFreelas.length} {buscando ? `resultado${monthFreelas.length !== 1 ? 's' : ''}` : `freela${monthFreelas.length !== 1 ? 's' : ''}`}</span>
                         <button
                             onClick={() => {
                                 setIsSearchVisible(!isSearchVisible);
@@ -72,7 +75,7 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
                         </span>
                         <input
                             type="text"
-                            placeholder="Buscar por descrição, contratante..."
+                            placeholder="Buscar em todos os meses..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
@@ -86,16 +89,16 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
                 <div className="text-center py-12">
                     <div className="text-6xl mb-4">🎭</div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                        {searchTerm ? 'Nenhum resultado encontrado' : 'Nenhum freela este mês'}
+                        {buscando ? 'Nenhum resultado encontrado' : 'Nenhum freela este mês'}
                     </h3>
                     <p className="text-gray-500">
-                        {searchTerm ? 'Tente ajustar sua busca.' : 'Clique no calendário ou no botão + para adicionar um freela.'}
+                        {buscando ? 'Procurei em todos os meses. Tente outra palavra.' : 'Clique no calendário ou no botão + para adicionar um freela.'}
                     </p>
                 </div>
             ) : (
                 <div className="space-y-3">
                     {monthFreelas.map(freela => (
-                        <FreelaCard key={freela.id} freela={freela} onClick={() => onFreelaClick(freela)} allFreelas={freelas} />
+                        <FreelaCard key={freela.id} freela={freela} onClick={() => onFreelaClick(freela)} allFreelas={freelas} mostrarAno={buscando} />
                     ))}
                 </div>
             )}

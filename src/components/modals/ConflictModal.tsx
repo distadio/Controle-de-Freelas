@@ -18,6 +18,7 @@ const ConflictModal: React.FC<ConflictModalProps> = ({ isOpen, onClose, onConfir
             title="Conflito de Horário" 
             titleIcon="⚠️"
             headerGradient="from-yellow-500 to-red-500"
+            compacto
         >
             <div className="p-6 text-center">
                 <div className="text-6xl mb-4">🗓️</div>

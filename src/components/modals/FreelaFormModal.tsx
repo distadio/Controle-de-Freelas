@@ -523,7 +523,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         </div>
                         <div>
                             <label htmlFor="valor" className={labelClass}>{festivalMode ? 'Cachê único do período (R$) *' : 'Valor (R$) *'}</label>
-                            <input type="number" id="valor" name="valor" value={formData.valor || ''} onChange={handleValorChange} step="0.01" min="0.01" required className={inputClass} placeholder="0,00" />
+                            <input type="number" inputMode="decimal" id="valor" name="valor" value={formData.valor || ''} onChange={handleValorChange} step="0.01" min="0.01" required className={inputClass} placeholder="0,00" />
                         </div>
                         {festivalMode ? (
                             <div>
@@ -687,6 +687,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                                 <label htmlFor="subValor" className={labelClass}>Valor do repasse (R$) *</label>
                                                 <input
                                                     type="number"
+                                                    inputMode="decimal"
                                                     id="subValor"
                                                     value={sub.valor || ''}
                                                     onChange={(e) => alterarSub({ valor: e.target.value === '' ? 0 : parseFloat(e.target.value) })}

@@ -94,6 +94,43 @@ html.dark { color-scheme: dark; }
 .dark .border-orange-200 { border-color: #c2410c !important; }
 .dark .text-orange-700 { color: #fdba74 !important; }
 
+/* Selos (fundo -100 com texto -800) e avisos (-50): versões escuras, com o texto claro da mesma cor */
+.dark .bg-green-100 { background-color: #14532d !important; }
+.dark .text-green-800, .dark .text-green-900 { color: #bbf7d0 !important; }
+.dark .text-green-700 { color: #86efac !important; }
+.dark .bg-green-50 { background-color: #052e16 !important; }
+.dark .border-green-200, .dark .border-green-300 { border-color: #166534 !important; }
+.dark .bg-red-100 { background-color: #7f1d1d !important; }
+.dark .text-red-800, .dark .text-red-900 { color: #fecaca !important; }
+.dark .text-red-700, .dark .text-red-600 { color: #fca5a5 !important; }
+.dark .bg-red-50 { background-color: #450a0a !important; }
+.dark .border-red-200, .dark .border-red-300 { border-color: #991b1b !important; }
+.dark .bg-teal-100 { background-color: #134e4a !important; }
+.dark .text-teal-800 { color: #99f6e4 !important; }
+.dark .bg-violet-100 { background-color: #4c1d95 !important; }
+.dark .text-violet-800 { color: #ddd6fe !important; }
+.dark .bg-purple-100 { background-color: #581c87 !important; }
+.dark .text-purple-800, .dark .text-purple-700 { color: #e9d5ff !important; }
+.dark .text-purple-600 { color: #c4b5fd !important; }
+.dark .bg-blue-100 { background-color: #1e3a8a !important; }
+.dark .text-blue-800 { color: #bfdbfe !important; }
+.dark .text-blue-600 { color: #93c5fd !important; }
+.dark .bg-indigo-100 { background-color: #312e81 !important; }
+.dark .text-indigo-800 { color: #c7d2fe !important; }
+.dark .text-indigo-600 { color: #a5b4fc !important; }
+.dark .bg-amber-100 { background-color: #78350f !important; }
+.dark .text-amber-800, .dark .text-amber-900 { color: #fde68a !important; }
+.dark .text-amber-700, .dark .text-amber-600 { color: #fcd34d !important; }
+.dark .bg-amber-50 { background-color: #451a03 !important; }
+.dark .border-amber-300 { border-color: #b45309 !important; }
+.dark .bg-orange-100 { background-color: #7c2d12 !important; }
+.dark .text-orange-800 { color: #fed7aa !important; }
+.dark .bg-sky-100 { background-color: #0c4a6e !important; }
+.dark .text-sky-800 { color: #bae6fd !important; }
+.dark .text-emerald-600, .dark .text-emerald-700 { color: #6ee7b7 !important; }
+.dark .border-yellow-300, .dark .border-yellow-400 { border-color: #a16207 !important; }
+.dark .border-green-400 { border-color: #15803d !important; }
+
 .dark .ring-offset-2 { --tw-ring-offset-color: #1e293b; }
 .dark .shadow-sm, .dark .shadow, .dark .shadow-lg, .dark .shadow-2xl {
     --tw-shadow-color: rgba(0, 0, 0, 0.6);

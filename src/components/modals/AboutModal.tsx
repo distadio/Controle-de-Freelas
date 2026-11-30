@@ -10,7 +10,7 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
     const year = new Date().getFullYear();
 
     return (
-        <BaseModal isOpen={isOpen} onClose={onClose} title="Sobre o Aplicativo" titleIcon="ℹ️" applyPhoneAspectRatio={false}>
+        <BaseModal isOpen={isOpen} onClose={onClose} title="Sobre o Aplicativo" titleIcon="ℹ️" applyPhoneAspectRatio={false} compacto>
             <div className="p-6 text-center">
                 <div className="text-5xl mb-3">🎭</div>
                 <h2 className="text-xl font-bold text-gray-900">Controle de Freelas</h2>

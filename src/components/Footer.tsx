@@ -77,7 +77,10 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
 
 
     return (
-        <footer className="bg-gradient-to-r from-gray-900 via-purple-900 to-gray-900 text-white p-4 sm:rounded-b-2xl border-t-2 border-white/10 shadow-lg shrink-0">
+        <footer
+            className="bg-gradient-to-r from-gray-900 via-purple-900 to-gray-900 text-white px-4 pt-4 sm:rounded-b-2xl border-t-2 border-white/10 shadow-lg shrink-0"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+        >
             <div className="flex justify-between items-center text-sm mb-2">
                 <div>
                     <div className="text-green-400 font-semibold">Total: <span>{formatCurrency(monthData.total)}</span></div>

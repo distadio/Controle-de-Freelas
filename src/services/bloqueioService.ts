@@ -1,4 +1,4 @@
-import { Bloqueio, Freela } from '../types';
+import { Bloqueio, Compromisso, Freela } from '../types';
 
 // Datas trabalhadas sempre como string YYYY-MM-DD (comparação lexicográfica = cronológica).
 
@@ -34,6 +34,9 @@ export const findFestival = (freelas: Freela[], date: string, ignorarId?: string
 
 export const findBloqueio = (bloqueios: Bloqueio[], date: string): Bloqueio | undefined =>
     bloqueios.find(b => b.data_inicio <= date && date <= b.data_fim);
+
+export const compromissoCobre = (c: Compromisso, date: string): boolean =>
+    c.data <= date && date <= (c.data_fim && c.data_fim > c.data ? c.data_fim : c.data);
 
 export const periodoFreelaTexto = (f: Freela): string =>
     isMultiDay(f) ? `${formatDateBR(f.data_evento)} a ${formatDateBR(f.data_fim!)}` : formatDateBR(f.data_evento);

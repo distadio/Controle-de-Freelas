@@ -1,0 +1,90 @@
+{
+  "versao": 1,
+  "atualizado_em": "2026-11-29",
+  "posts": [
+    {
+      "id": "2026-11-29-boas-vindas",
+      "tipo": "comunicado",
+      "titulo": "Chegou o Mural do Freela",
+      "texto": "Aqui vão aparecer cursos, workshops, vagas e freelas da sua área de atuação. Para o Mural mostrar só o que interessa a você, preencha o seu perfil no menu + › Meu perfil.\n\nO Mural está em fase de testes: os posts marcados como Exemplo servem para mostrar como tudo funciona.",
+      "autor": { "nome": "Controle de Freelas", "verificado": true },
+      "areas": "todas",
+      "publicado_em": "2026-11-29"
+    },
+    {
+      "id": "2026-11-29-divulgue-aqui",
+      "tipo": "comunicado",
+      "titulo": "Quer divulgar um curso, uma vaga ou um freela?",
+      "texto": "Escolas, produtoras, casas de show e marcas podem publicar no Mural para o público certo: você escolhe a área (áudio, iluminação, vídeo, produção...) e a região. Fale com a gente para saber como.",
+      "autor": { "nome": "Controle de Freelas", "verificado": true },
+      "areas": "todas",
+      "contato": { "whatsapp": "5511995700408" },
+      "publicado_em": "2026-11-29"
+    },
+    {
+      "id": "exemplo-curso-rf",
+      "tipo": "curso",
+      "titulo": "Curso de RF para shows",
+      "texto": "Coordenação de frequências, antenas e solução de problemas com microfones e in-ears sem fio. Dois dias, com prática em equipamento real.",
+      "autor": { "nome": "Escola de Áudio (exemplo)" },
+      "areas": ["audio"],
+      "regiao": "São Paulo, SP",
+      "data": "2026-12-12",
+      "data_fim": "2026-12-13",
+      "hora": "09:00",
+      "local": "Zona Oeste, São Paulo",
+      "valor": "R$ 380",
+      "contato": { "whatsapp": "5511995700408" },
+      "patrocinado": true,
+      "exemplo": true,
+      "publicado_em": "2026-11-29"
+    },
+    {
+      "id": "exemplo-freela-monitor",
+      "tipo": "freela",
+      "titulo": "Técnico de monitor para festival",
+      "texto": "Três dias de festival, console digital, dois palcos alternados. Hospedagem e alimentação incluídas.",
+      "autor": { "nome": "Produtora (exemplo)" },
+      "areas": ["audio"],
+      "regiao": "Campinas, SP",
+      "data": "2026-12-20",
+      "data_fim": "2026-12-22",
+      "local": "Campinas, SP",
+      "valor": "Cachê a combinar",
+      "contato": { "whatsapp": "5511995700408" },
+      "exemplo": true,
+      "publicado_em": "2026-11-29"
+    },
+    {
+      "id": "exemplo-workshop-console-luz",
+      "tipo": "workshop",
+      "titulo": "Workshop: programação de console de luz",
+      "texto": "Uma noite para tirar dúvidas de patch, presets e cues, com consoles montados para treinar.",
+      "autor": { "nome": "Locadora (exemplo)" },
+      "areas": ["iluminacao", "video_led"],
+      "regiao": "São Paulo, SP",
+      "data": "2026-12-09",
+      "hora": "19:00",
+      "local": "Centro, São Paulo",
+      "valor": "Gratuito",
+      "contato": { "whatsapp": "5511995700408" },
+      "exemplo": true,
+      "publicado_em": "2026-11-29"
+    },
+    {
+      "id": "exemplo-vaga-producao",
+      "tipo": "vaga",
+      "titulo": "Assistente de produção para casa de shows",
+      "texto": "De quinta a domingo, à noite. Apoio à produção, recepção de equipes e fechamento de borderô.",
+      "autor": { "nome": "Casa de shows (exemplo)" },
+      "areas": ["producao", "recepcao"],
+      "regiao": "Rio de Janeiro, RJ",
+      "local": "Lapa, Rio de Janeiro",
+      "valor": "A combinar",
+      "contato": { "whatsapp": "5511995700408" },
+      "exemplo": true,
+      "publicado_em": "2026-11-29",
+      "expira_em": "2026-12-31"
+    }
+  ]
+}

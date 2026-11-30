@@ -1,8 +1,8 @@
 // Main application component.
 import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense } from 'react';
 import ReactDOM from 'react-dom';
-import { Freela, Categoria, TipoServico, Bloqueio } from './types';
-import { addDays, freelaCobre, findBloqueio, formatShortBR } from './services/bloqueioService';
+import { Freela, Categoria, TipoServico, Bloqueio, Compromisso } from './types';
+import { addDays, freelaCobre, findBloqueio, formatShortBR, compromissoCobre } from './services/bloqueioService';
 import { useLocalStorage, EVENTO_ERRO_ARMAZENAMENTO } from './hooks/useLocalStorage';
 import { entregasEmAlerta, prazoEntrega } from './services/entregaService';
 import { hojeLocal, comStatusAtual } from './services/statusService';
@@ -27,6 +27,10 @@ import PrivacyPolicyModal from './components/modals/PrivacyPolicyModal';
 import AboutModal from './components/modals/AboutModal';
 import DayFreelasModal from './components/modals/DayFreelasModal';
 import BloqueioInfoModal from './components/modals/BloqueioInfoModal';
+import PerfilModal from './components/modals/PerfilModal';
+import MuralModal from './components/modals/MuralModal';
+import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, MuralCarregado, PostMural } from './services/muralService';
+import type { Perfil } from './services/perfilService';
 
 // Carregado sob demanda: o Dashboard puxa Recharts e a lib do Gemini,
 // que são pesadas — assim o app abre mais rápido no celular.
@@ -49,13 +53,24 @@ const App: React.FC = () => {
     const [theme, setTheme] = useLocalStorage<'light' | 'dark'>('controle_freelas_theme', 'light');
     const [meiLimiteAnual, setMeiLimiteAnual] = useLocalStorage<number>('controle_freelas_mei_limite_anual', 81000);
     const [bannerDismissedOn, setBannerDismissedOn] = useLocalStorage<string>('controle_freelas_banner_dismissed', '');
+    // Perfil (Freela/Parceiro e área de atuação): por enquanto só no aparelho
+    const [perfil, setPerfil] = useLocalStorage<Perfil | null>('controle_freelas_perfil', null);
+    const [perfilConviteVisto, setPerfilConviteVisto] = useLocalStorage('controle_freelas_perfil_convite', false);
+    const [perfilPrimeiroAcesso, setPerfilPrimeiroAcesso] = useState(false);
+    const [perfilVeioDoMural, setPerfilVeioDoMural] = useState(false);
+    // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
+    const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
+    // Mural do Freela: começa pela cópia do aparelho e atualiza pela rede
+    const [mural, setMural] = useState<MuralCarregado>(() => lerMuralDoAparelho());
+    const [muralCarregando, setMuralCarregando] = useState(false);
+    const [muralVistos, setMuralVistos] = useLocalStorage<string[]>('controle_freelas_mural_vistos', []);
     const [entregasDismissedOn, setEntregasDismissedOn] = useLocalStorage<string>('controle_freelas_entregas_dismissed', '');
     const [currentDate, setCurrentDate] = useState(new Date());
     const [activeModal, setActiveModal] = useState<string | null>(null);
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
     const [selectedFreela, setSelectedFreela] = useState<Freela | null>(null);
     const [conflictState, setConflictState] = useState<{ conflicting: Freela; pending: Partial<Freela> } | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error'; duracao: number } | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error'; duracao: number; acao?: { rotulo: string; onClick: () => void } } | null>(null);
     const [meiStatus, setMeiStatus] = useState<'ok' | 'warning' | 'danger'>('ok');
     const [meiInfo, setMeiInfo] = useState({ total: 0, limit: 6750, totalAno: 0, limiteAnual: 81000 });
     // Lembrado no aparelho: o aviso de cada mês aparece uma vez, não a cada abertura do app
@@ -87,6 +102,63 @@ const App: React.FC = () => {
     const entregasAlerta = useMemo(() => entregasEmAlerta(freelas), [freelas]);
     const showEntregasAlerta = entregasAlerta.length > 0 && entregasDismissedOn !== todayInfo.today;
 
+    const recarregarMural = useCallback(async () => {
+        setMuralCarregando(true);
+        try {
+            const novo = await carregarMural();
+            // Sem rede e sem cópia: fica com o que já estava na tela
+            setMural(prev => (novo.origem === 'vazio' && prev.posts.length > 0 ? prev : novo));
+        } finally {
+            setMuralCarregando(false);
+        }
+    }, []);
+
+    useEffect(() => { recarregarMural(); }, [recarregarMural]);
+
+    // Contador do sino: posts da bolha do usuário que ele ainda não viu
+    const muralNovos = useMemo(
+        () => contarNovos(postsDoMural(mural.posts, perfil, todayInfo.today), muralVistos),
+        [mural.posts, perfil, todayInfo.today, muralVistos],
+    );
+
+    const marcarMuralVisto = useCallback((ids: string[]) => {
+        setMuralVistos(prev => {
+            const faltam = ids.filter(id => !prev.includes(id));
+            return faltam.length === 0 ? prev : [...prev, ...faltam];
+        });
+    }, [setMuralVistos]);
+
+    const abrirMural = () => {
+        setActiveModal('mural');
+        recarregarMural();
+    };
+
+    const handleAdicionarAgenda = (post: PostMural) => {
+        if (!post.data) return;
+        setCompromissos(prev => (prev.some(c => c.post_id === post.id) ? prev : [...prev, {
+            id: `comp_${Date.now()}`,
+            titulo: post.titulo,
+            data: post.data!,
+            data_fim: post.data_fim || null,
+            hora: post.hora || null,
+            local: post.local || null,
+            origem: 'mural',
+            post_id: post.id,
+            created_at: new Date().toISOString(),
+        }]));
+        showToast(`Adicionado à agenda em ${formatShortBR(post.data)}!`);
+    };
+
+    const handleRemoverAgenda = (post: PostMural) => {
+        setCompromissos(prev => prev.filter(c => c.post_id !== post.id));
+        showToast('Removido da agenda.');
+    };
+
+    const handleRemoverCompromisso = (id: string) => {
+        setCompromissos(prev => prev.filter(c => c.id !== id));
+        showToast('Compromisso removido da agenda.');
+    };
+
     const showTodayBanner = bannerDismissedOn !== todayInfo.today
         && (todayInfo.todayFreelas.length > 0 || todayInfo.overdueCount > 0);
 
@@ -105,9 +177,9 @@ const App: React.FC = () => {
     };
 
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success', duracao = 3000) => {
+    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success', duracao = 3000, acao?: { rotulo: string; onClick: () => void }) => {
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        setToast({ message, type, duracao });
+        setToast({ message, type, duracao, acao });
         toastTimerRef.current = setTimeout(() => setToast(null), duracao);
     }, []);
 
@@ -154,7 +226,7 @@ const App: React.FC = () => {
             debounceTimeoutRef.current = setTimeout(async () => {
                 console.log("Auto-saving to cloud...");
                 try {
-                    await uploadBackup(freelas, bloqueios, invoices);
+                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
                 } catch (error) {
                     console.error("Auto cloud backup failed:", error);
                     showToast(isAuthError(error)
@@ -168,7 +240,7 @@ const App: React.FC = () => {
                 clearTimeout(debounceTimeoutRef.current);
             }
         };
-    }, [freelas, bloqueios, invoices, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
+    }, [freelas, bloqueios, invoices, compromissos, perfil, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
 
     // On connecting to Google, reconcile local data with whatever is in the cloud:
     // whichever has more freelas (or, if tied, is more recently updated) wins, and
@@ -188,7 +260,7 @@ const App: React.FC = () => {
 
                 if (!cloudBackup) {
                     if (freelas.length > 0 || bloqueios.length > 0) {
-                        await uploadBackup(freelas, bloqueios, invoices);
+                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
                         showToast('Backup inicial salvo no Google Drive.', 'success');
                     }
                     setCloudReconciled(true);
@@ -209,9 +281,11 @@ const App: React.FC = () => {
                     // Backups antigos não têm bloqueios: nesse caso mantém os locais
                     if (cloudBackup.bloqueios) setBloqueios(cloudBackup.bloqueios);
                     if (cloudBackup.invoices) setInvoices(cloudBackup.invoices);
+                    if (cloudBackup.compromissos) setCompromissos(cloudBackup.compromissos);
+                    if (cloudBackup.perfil) setPerfil(cloudBackup.perfil);
                     showToast('Dados mais recentes do Google Drive foram restaurados.', 'success');
                 } else if (freelas.length > 0 || bloqueios.length > 0) {
-                    await uploadBackup(freelas, bloqueios, invoices);
+                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
                     showToast('Seus dados locais (mais recentes) foram salvos no Google Drive.', 'success');
                 }
                 setCloudReconciled(true);
@@ -372,7 +446,16 @@ const App: React.FC = () => {
 
 
         setFreelas(updatedFreelas);
-        showToast('Freela excluído com sucesso!');
+        // Excluir tem "Desfazer" por alguns segundos (o evento do Google Agenda, se havia, é recriado na próxima sincronização)
+        showToast('Freela excluído.', 'success', 7000, freelaToDelete ? {
+            rotulo: 'Desfazer',
+            onClick: () => {
+                setFreelas(prev => (prev.some(f => f.id === freelaToDelete.id)
+                    ? prev
+                    : [...prev, { ...freelaToDelete, google_calendar_event_id: null, conflictWith: undefined }]));
+                showToast('Freela restaurado!');
+            },
+        } : undefined);
         setActiveModal(null);
     }, [freelas, setFreelas, showToast, isLoggedIn]);
 
@@ -487,6 +570,16 @@ const App: React.FC = () => {
         }
     }, [showSplash, privacyPolicyAccepted]);
 
+    // Convite para criar o perfil: uma única vez, depois da abertura e do aceite da política
+    useEffect(() => {
+        if (showSplash || !privacyPolicyAccepted || showPrivacyPolicy) return;
+        if (perfil || perfilConviteVisto || activeModal) return;
+        setPerfilConviteVisto(true);
+        setPerfilPrimeiroAcesso(true);
+        setActiveModal('perfil');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showSplash, privacyPolicyAccepted, showPrivacyPolicy]);
+
     const handleAcceptPrivacyPolicy = () => {
         setPrivacyPolicyAccepted(true);
         setShowPrivacyPolicy(false);
@@ -530,6 +623,8 @@ const App: React.FC = () => {
                 onClose={() => setActiveModal(null)}
                 date={selectedDate}
                 freelas={freelas.filter(f => freelaCobre(f, selectedDate))}
+                compromissos={compromissos.filter(c => compromissoCobre(c, selectedDate))}
+                onRemoverCompromisso={handleRemoverCompromisso}
                 allFreelas={freelas}
                 onNewFreela={() => {
                     setSelectedFreela(null);
@@ -568,6 +663,10 @@ const App: React.FC = () => {
                 setBloqueios={setBloqueios}
                 invoices={invoices}
                 setInvoices={setInvoices}
+                compromissos={compromissos}
+                setCompromissos={setCompromissos}
+                perfil={perfil}
+                setPerfil={setPerfil}
                 showToast={showToast}
                 isLoggedIn={isLoggedIn}
                 user={user}
@@ -634,13 +733,47 @@ const App: React.FC = () => {
             />
         )}
 
-        {toast && <Toast message={toast.message} type={toast.type} duracao={toast.duracao} />}
+        {toast && <Toast message={toast.message} type={toast.type} duracao={toast.duracao} acao={toast.acao} />}
 
         <PrivacyPolicyModal
             isOpen={showPrivacyPolicy}
             mode="gate"
             onAccept={handleAcceptPrivacyPolicy}
         />
+
+        {activeModal === 'perfil' && (
+            <PerfilModal
+                isOpen={true}
+                onClose={() => { setActiveModal(perfilVeioDoMural ? 'mural' : null); setPerfilPrimeiroAcesso(false); setPerfilVeioDoMural(false); }}
+                perfil={perfil}
+                freelas={freelas}
+                primeiroAcesso={perfilPrimeiroAcesso}
+                onSave={(novo) => {
+                    setPerfil(novo);
+                    setPerfilPrimeiroAcesso(false);
+                    showToast('Perfil salvo!');
+                    setActiveModal(perfilVeioDoMural ? 'mural' : null);
+                    setPerfilVeioDoMural(false);
+                }}
+            />
+        )}
+
+        {activeModal === 'mural' && (
+            <MuralModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                mural={mural}
+                carregando={muralCarregando}
+                onRecarregar={recarregarMural}
+                perfil={perfil}
+                onAbrirPerfil={() => { setPerfilVeioDoMural(true); setActiveModal('perfil'); }}
+                compromissos={compromissos}
+                onAdicionarAgenda={handleAdicionarAgenda}
+                onRemoverAgenda={handleRemoverAgenda}
+                onVisto={marcarMuralVisto}
+                showToast={showToast}
+            />
+        )}
 
         {activeModal === 'about' && (
             <AboutModal
@@ -668,6 +801,8 @@ const App: React.FC = () => {
                     onNextMonth={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))}
                     onGoToday={() => setCurrentDate(new Date())}
                     onOpenReport={() => { setAbaRelatorio('relatorio'); setActiveModal('report'); }}
+                    onOpenMural={abrirMural}
+                    muralNovos={muralNovos}
                     theme={theme}
                     onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                     user={user}
@@ -737,6 +872,7 @@ const App: React.FC = () => {
                             currentDate={currentDate}
                             freelas={freelas}
                             bloqueios={bloqueios}
+                            compromissos={compromissos}
                             onDayClick={(date) => {
                                 setSelectedDate(date);
                                 setSelectedFreela(null);
@@ -746,8 +882,8 @@ const App: React.FC = () => {
                                     setActiveModal('bloqueioInfo');
                                     return;
                                 }
-                                const hasFreelas = freelas.some(f => freelaCobre(f, date));
-                                setActiveModal(hasFreelas ? 'dayFreelas' : 'freelaForm');
+                                const temItens = freelas.some(f => freelaCobre(f, date)) || compromissos.some(c => compromissoCobre(c, date));
+                                setActiveModal(temItens ? 'dayFreelas' : 'freelaForm');
                             }}
                         />
                     </div>
@@ -776,6 +912,10 @@ const App: React.FC = () => {
                     if (action === 'feedback') {
                         const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle de Freelas: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');
+                        return;
+                    }
+                    if (action === 'mural') {
+                        abrirMural();
                         return;
                     }
                     if (action === 'invoices') {

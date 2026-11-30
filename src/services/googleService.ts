@@ -1,4 +1,5 @@
-import { Freela, CloudBackupInfo, Bloqueio } from '../types';
+import { Freela, CloudBackupInfo, Bloqueio, Compromisso } from '../types';
+import type { Perfil } from './perfilService';
 import type { InvoiceRegistro } from './invoiceService';
 import { addDays, isMultiDay } from './bloqueioService';
 import { rotuloCategoria, rotuloTipoServico } from './rotuloService';
@@ -156,13 +157,21 @@ export const isAuthError = (error: any): boolean => {
     return code === 401 || code === 403;
 };
 
-export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = [], invoices: InvoiceRegistro[] = []) => {
+// O que vai no backup além de freelas, bloqueios e invoices
+export interface BackupExtras {
+    compromissos?: Compromisso[];
+    perfil?: Perfil | null;
+}
+
+export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = [], invoices: InvoiceRegistro[] = [], extras: BackupExtras = {}) => {
     try {
         const fileId = await getFileId();
         const fileContent = JSON.stringify({
             data: freelas,
             bloqueios,
             invoices,
+            compromissos: extras.compromissos || [],
+            perfil: extras.perfil || null,
             timestamp: new Date().toISOString()
         });
         
@@ -203,7 +212,7 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
 };
 
 // null = não existe backup na nuvem. Erros (rede, sessão expirada, arquivo ilegível) são lançados.
-export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; timestamp: string } | null> => {
+export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; timestamp: string } | null> => {
     const fileId = await getFileId();
     if (!fileId) return null;
 
@@ -220,6 +229,8 @@ export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bl
         data: backupObject.data as Freela[],
         bloqueios: Array.isArray(backupObject.bloqueios) ? backupObject.bloqueios as Bloqueio[] : undefined,
         invoices: Array.isArray(backupObject.invoices) ? backupObject.invoices as InvoiceRegistro[] : undefined,
+        compromissos: Array.isArray(backupObject.compromissos) ? backupObject.compromissos as Compromisso[] : undefined,
+        perfil: backupObject.perfil && Array.isArray(backupObject.perfil.areas) ? backupObject.perfil as Perfil : undefined,
         timestamp: backupObject.timestamp || '',
     };
 };

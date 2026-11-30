@@ -17,7 +17,7 @@ const BloqueioInfoModal: React.FC<BloqueioInfoModalProps> = ({ isOpen, onClose, 
     const umDia = dias === 1;
 
     return (
-        <BaseModal isOpen={isOpen} onClose={onClose} title="Data bloqueada" titleIcon="🚫" applyPhoneAspectRatio={false}>
+        <BaseModal isOpen={isOpen} onClose={onClose} title="Data bloqueada" titleIcon="🚫" applyPhoneAspectRatio={false} compacto>
             <div className="p-6 space-y-5">
                 <div className="text-center">
                     <div className="text-5xl mb-2">{iconeBloqueio(bloqueio)}</div>

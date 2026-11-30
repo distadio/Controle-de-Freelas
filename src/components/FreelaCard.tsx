@@ -7,6 +7,7 @@ interface FreelaCardProps {
     freela: Freela;
     onClick: () => void;
     allFreelas: Freela[];
+    mostrarAno?: boolean; // na busca em todos os meses
 }
 
 const statusStyles: { [key: string]: { border: string; badgeBg: string; badgeText: string; text: string } } = {
@@ -23,14 +24,15 @@ const CategoriaInfo: Record<string, { icon: string; label: string }> = {
 };
 
 
-const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas }) => {
+const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mostrarAno = false }) => {
     const date = new Date(freela.data_evento + 'T00:00:00');
     const festival = isMultiDay(freela);
     const dateFim = festival ? new Date(freela.data_fim + 'T00:00:00') : date;
     const day = festival ? `${date.getDate()}–${dateFim.getDate()}` : date.getDate();
     const mesInicio = date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
     const mesFim = dateFim.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
-    const month = mesInicio === mesFim ? mesInicio : `${mesInicio}/${mesFim}`;
+    const mesTexto = mesInicio === mesFim ? mesInicio : `${mesInicio}/${mesFim}`;
+    const month = mostrarAno ? `${mesTexto} ${String(date.getFullYear()).slice(2)}` : mesTexto;
     const styles = statusStyles[freela.status] || statusStyles.pendente;
 
     const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
