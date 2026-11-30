@@ -325,10 +325,12 @@ const App: React.FC = () => {
 
     // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
     useEffect(() => {
-        const aoFalhar = () => showToast(
-            'Não foi possível salvar no aparelho: o armazenamento do app está cheio. Exporte seus dados em Backup e apague backups locais antigos.',
+        const aoFalhar = (e: Event) => showToast(
+            (e as CustomEvent).detail?.noCofre
+                ? 'O armazenamento principal do app está cheio. Sua alteração foi guardada na cópia de segurança do aparelho, mas libere espaço: em Backup, exporte seus dados e apague backups locais antigos.'
+                : 'Não foi possível salvar no aparelho: o armazenamento do app está cheio. Exporte seus dados em Backup e apague backups locais antigos.',
             'error',
-            8000,
+            9000,
         );
         window.addEventListener(EVENTO_ERRO_ARMAZENAMENTO, aoFalhar);
         return () => window.removeEventListener(EVENTO_ERRO_ARMAZENAMENTO, aoFalhar);
