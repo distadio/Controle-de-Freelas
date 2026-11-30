@@ -4,6 +4,7 @@ import BaseModal from './BaseModal';
 import { isMultiDay, daysBetween } from '../../services/bloqueioService';
 import { repasseSub, liquidoFreela, alternarPagamentoSub, whatsappNumero } from '../../services/subService';
 import { prazoEntrega, alternarEntregue, CORES_URGENCIA } from '../../services/entregaService';
+import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 
 interface FreelaDetailsModalProps {
     isOpen: boolean;
@@ -19,7 +20,7 @@ interface FreelaDetailsModalProps {
 const DetailItem: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
     <div>
         <span className="font-semibold text-gray-600">{label}:</span>
-        <span className="text-gray-800 ml-2 capitalize">{value}</span>
+        <span className="text-gray-800 ml-2">{value}</span>
     </div>
 );
 
@@ -71,9 +72,7 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
     // Manda ao sub os dados do trabalho com o valor do repasse (não o cachê cheio)
     const handleEnviarAoSub = async () => {
         if (!freela.sub) return;
-        const categoria = (freela.categoria === 'outro' && freela.categoria_customizada)
-            ? freela.categoria_customizada
-            : freela.categoria.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        const categoria = rotuloCategoria(freela.categoria, freela.categoria_customizada);
         const linhas = [
             `Olá, ${freela.sub.nome}! Seguem os dados do freela:`,
             '',
@@ -215,15 +214,8 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                             />
                         </div>
                     )}
-                    {freela.tipo_servico && <DetailItem label="Tipo" value={freela.tipo_servico.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())} />}
-                    {freela.categoria && <DetailItem 
-                        label="Categoria" 
-                        value={
-                            (freela.categoria === 'outro' && freela.categoria_customizada) 
-                            ? freela.categoria_customizada 
-                            : freela.categoria.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-                        } 
-                    />}
+                    {freela.tipo_servico && <DetailItem label="Tipo" value={rotuloTipoServico(freela.tipo_servico)} />}
+                    {freela.categoria && <DetailItem label="Categoria" value={rotuloCategoria(freela.categoria, freela.categoria_customizada)} />}
                     {freela.local && <DetailItem label="Local" value={freela.local} />}
                     {freela.contratante && <DetailItem label="Contratante" value={freela.contratante} />}
                     {freela.observacoes && <DetailItem label="Observações" value={<p className="italic text-gray-700 normal-case">{freela.observacoes}</p>} />}

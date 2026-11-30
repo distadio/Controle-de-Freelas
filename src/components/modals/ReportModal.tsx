@@ -8,6 +8,7 @@ import type { InvoiceOps } from '../../services/invoiceService';
 import { normalizeName, nameKey } from '../../services/textService';
 import { periodoFreelaTexto } from '../../services/bloqueioService';
 import { repasseSub, liquidoFreela } from '../../services/subService';
+import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 
 interface ReportModalProps {
     isOpen: boolean;
@@ -55,7 +56,8 @@ const QUADROS: Record<Exclude<Quadro, ''>, {
 };
 
 const STATUS_LABEL: Record<string, string> = { pago: 'Pago', pendente: 'Pendente', atrasada: 'Atrasado' };
-const rotuloEnum = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+// Texto digitado pelo usuário (ou vindo de um backup importado) entra no HTML do PDF: sempre escapado
+const escHtml = (s?: string | null) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const monthShort = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -180,8 +182,8 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     // Descrição legível dos filtros ativos (tela, PDF e Excel)
     const filtrosAtivos: { chave: keyof Filtros; texto: string }[] = [
         filters.contratante && { chave: 'contratante' as const, texto: `Contratante: ${filters.contratante}` },
-        filters.tipo && { chave: 'tipo' as const, texto: `Tipo: ${rotuloEnum(filters.tipo)}` },
-        filters.categoria && { chave: 'categoria' as const, texto: `Categoria: ${rotuloEnum(filters.categoria)}` },
+        filters.tipo && { chave: 'tipo' as const, texto: `Tipo: ${rotuloTipoServico(filters.tipo)}` },
+        filters.categoria && { chave: 'categoria' as const, texto: `Categoria: ${rotuloCategoria(filters.categoria)}` },
         filters.status && { chave: 'status' as const, texto: `Status: ${STATUS_LABEL[filters.status]}` },
         filters.local && { chave: 'local' as const, texto: `Local: ${filters.local}` },
         filters.mei && { chave: 'mei' as const, texto: filters.mei === 'true' ? 'MEI declarado' : 'MEI não declarado' },
@@ -308,7 +310,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 periodoFreelaTexto(f),
                 esc(f.descricao),
                 esc(getCategoriaDisplay(f).label),
-                esc(f.tipo_servico.replace(/_/g, ' ')),
+                esc(rotuloTipoServico(f.tipo_servico)),
                 esc(f.contratante || ''),
                 esc(f.local || ''),
                 f.status === 'pago' ? 'Pago' : f.status === 'atrasada' ? 'Atrasado' : 'Pendente',
@@ -354,22 +356,22 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
         const rowsHtml = filteredFreelas.map(f => `
             <tr>
                 <td>${periodoFreelaTexto(f)}</td>
-                <td>${f.descricao}${temSubs && f.sub ? `<div class="subl">Sub: ${f.sub.nome} &minus; ${formatCurrency(repasseSub(f))}${f.sub.pago ? ' (pago)' : ' (a pagar)'}</div>` : ''}</td>
-                <td>${getCategoriaDisplay(f).label}</td>
-                <td>${f.contratante || '-'}</td>
+                <td>${escHtml(f.descricao)}${temSubs && f.sub ? `<div class="subl">Sub: ${escHtml(f.sub.nome)} &minus; ${formatCurrency(repasseSub(f))}${f.sub.pago ? ' (pago)' : ' (a pagar)'}</div>` : ''}</td>
+                <td>${escHtml(getCategoriaDisplay(f).label)}</td>
+                <td>${escHtml(f.contratante) || '-'}</td>
                 <td class="st-${f.status}">${statusLabel[f.status] || f.status}</td>
                 <td>${f.declara_mei ? 'Sim' : '-'}</td>
                 <td class="num">${formatCurrency(f.valor)}</td>
             </tr>`).join('');
 
         const catsHtml = categorias.map(c => `
-            <tr><td>${c.icon} ${c.label}</td><td>${c.count}</td><td class="num">${formatCurrency(c.total)}</td></tr>`).join('');
+            <tr><td>${c.icon} ${escHtml(c.label)}</td><td>${c.count}</td><td class="num">${formatCurrency(c.total)}</td></tr>`).join('');
 
         const subsHtml = subsPorNome.map(c => `
-            <tr><td>${c.name}</td><td>${c.count}</td><td class="num">${formatCurrency(c.aPagar)}</td><td class="num">${formatCurrency(c.total)}</td></tr>`).join('');
+            <tr><td>${escHtml(c.name)}</td><td>${c.count}</td><td class="num">${formatCurrency(c.aPagar)}</td><td class="num">${formatCurrency(c.total)}</td></tr>`).join('');
 
         const clisHtml = contratantes.map(c => `
-            <tr><td>${c.name}</td><td>${c.count}</td><td class="num">${formatCurrency(c.total)}</td></tr>`).join('');
+            <tr><td>${escHtml(c.name)}</td><td>${c.count}</td><td class="num">${formatCurrency(c.total)}</td></tr>`).join('');
 
         const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>relatorio-freelas-${sufixoArquivo}</title>
 <style>
@@ -397,9 +399,9 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     tfoot td { border-top: 2px solid #1f2937; font-weight: 700; font-size: 13px; }
     @media print { body { padding: 8px; } }
 </style></head><body>
-    <h1>Relatório de Freelas${filters.contratante ? ` — ${filters.contratante}` : ''} — ${periodLabel}</h1>
+    <h1>Relatório de Freelas${filters.contratante ? ` — ${escHtml(filters.contratante)}` : ''} — ${escHtml(periodLabel)}</h1>
     <div class="sub">Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
-    ${descricaoFiltros ? `<div class="filtros">Filtros: ${descricaoFiltros}</div>` : ''}
+    ${descricaoFiltros ? `<div class="filtros">Filtros: ${escHtml(descricaoFiltros)}</div>` : ''}
 
     <h2>Resumo do Período</h2>
     <div class="kpis">
@@ -547,8 +549,8 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                     {showFilters && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 pt-0">
                             <FilterSelect name="contratante" value={filters.contratante} onChange={handleFilterChange} label="Contratante" options={{ '': 'Todos', ...Object.fromEntries(opcoesContratante.map(c => [c, c])) }} />
-                            <FilterSelect name="tipo" value={filters.tipo} onChange={handleFilterChange} label="Tipo de Serviço" options={{ '': 'Todos', ...Object.fromEntries(Object.values(TipoServico).map(v => [v, rotuloEnum(v)])) }} />
-                            <FilterSelect name="categoria" value={filters.categoria} onChange={handleFilterChange} label="Categoria / Função" options={{ '': 'Todas', ...Object.fromEntries(Object.values(Categoria).map(v => [v, rotuloEnum(v)])) }} />
+                            <FilterSelect name="tipo" value={filters.tipo} onChange={handleFilterChange} label="Tipo de Serviço" options={{ '': 'Todos', ...Object.fromEntries(Object.values(TipoServico).map(v => [v, rotuloTipoServico(v)])) }} />
+                            <FilterSelect name="categoria" value={filters.categoria} onChange={handleFilterChange} label="Categoria / Função" options={{ '': 'Todas', ...Object.fromEntries(Object.values(Categoria).map(v => [v, rotuloCategoria(v)])) }} />
                             <FilterSelect name="status" value={filters.status} onChange={handleFilterChange} label="Status do pagamento" options={{ '': 'Todos', ...STATUS_LABEL }} />
                             <FilterSelect name="local" value={filters.local} onChange={handleFilterChange} label="Local" options={{ '': 'Todos', ...Object.fromEntries(opcoesLocal.map(l => [l, l])) }} />
                             <FilterSelect name="mei" value={filters.mei} onChange={handleFilterChange} label="MEI" options={{ '': 'Todos', 'true': 'Declarado', 'false': 'Não Declarado' }} />

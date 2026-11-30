@@ -8,6 +8,8 @@ import {
     freelaCobre, findFestival, findBloqueio, rotuloBloqueio, periodoFreelaTexto,
 } from '../../services/bloqueioService';
 import { meOcupa, subVazio, normalizarSub, subsConhecidos } from '../../services/subService';
+import { hojeLocal } from '../../services/statusService';
+import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 
 interface FreelaFormModalProps {
     isOpen: boolean;
@@ -95,7 +97,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         if (freelaToEdit) {
             setFormData(freelaToEdit);
         } else {
-            const today = new Date().toISOString().split('T')[0];
+            const today = hojeLocal();
             setFormData({
                 data_evento: selectedDate || today,
                 data_vencimento: selectedDate || today,
@@ -599,13 +601,13 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         <div>
                             <label htmlFor="tipoServico" className={labelClass}>Tipo de Serviço{ast}</label>
                             <select id="tipoServico" name="tipo_servico" value={formData.tipo_servico || ''} onChange={handleChange} required={req} className={inputClass}>
-                                {Object.values(TipoServico).map(v => <option key={v} value={v}>{v.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</option>)}
+                                {Object.values(TipoServico).map(v => <option key={v} value={v}>{rotuloTipoServico(v)}</option>)}
                             </select>
                         </div>
                         <div>
                             <label htmlFor="categoria" className={labelClass}>Categoria{ast}</label>
                             <select id="categoria" name="categoria" value={formData.categoria || ''} onChange={handleChange} required={req} className={inputClass}>
-                                {Object.values(Categoria).map(v => <option key={v} value={v}>{v.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</option>)}
+                                {Object.values(Categoria).map(v => <option key={v} value={v}>{rotuloCategoria(v)}</option>)}
                             </select>
                         </div>
                         {formData.categoria === 'outro' && (
@@ -722,7 +724,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 <input type="checkbox" id="declaraMei" name="declara_mei" checked={formData.declara_mei || false} onChange={handleChange} className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500" />
                                 <div>
                                     <div className="font-semibold text-gray-900">Declarar como MEI</div>
-                                    <div className="text-xs text-gray-600">Este freela será contabilizado no limite mensal MEI.</div>
+                                    <div className="text-xs text-gray-600">Este freela entra na conta do limite anual do MEI.</div>
                                 </div>
                             </label>
                         </div>

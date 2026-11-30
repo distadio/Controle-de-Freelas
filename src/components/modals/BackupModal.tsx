@@ -35,6 +35,18 @@ const BackupModal: React.FC<BackupModalProps> = ({
     const [cloudBackupInfo, setCloudBackupInfo] = useState<CloudBackupInfo | null>(null);
     const [isCloudLoading, setCloudLoading] = useState(false);
     const fileInputRef = React.useRef<HTMLInputElement>(null);
+    // Restaurar e excluir trocam/apagam dados: pedem um 2º toque em até 4 s
+    const [confirmar, setConfirmar] = useState<{ id: number | 'nuvem'; acao: 'restaurar' | 'excluir' } | null>(null);
+    const pedirConfirmacao = (id: number | 'nuvem', acao: 'restaurar' | 'excluir', executar: () => void) => {
+        if (confirmar?.id === id && confirmar.acao === acao) {
+            setConfirmar(null);
+            executar();
+            return;
+        }
+        setConfirmar({ id, acao });
+        setTimeout(() => setConfirmar(c => (c?.id === id && c.acao === acao ? null : c)), 4000);
+    };
+    const confirmando = (id: number | 'nuvem', acao: 'restaurar' | 'excluir') => confirmar?.id === id && confirmar.acao === acao;
 
     const getBackupsList = useCallback(() => {
         try {
@@ -114,6 +126,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
     const restoreBackup = (backupId: number) => {
         const backup = backups.find(b => b.id === backupId);
         if (backup) {
+            createBackup(); // guarda o estado de agora antes de trocar pelos dados do backup
             setFreelas(backup.data);
             if (backup.bloqueios) setBloqueios(backup.bloqueios);
             if (backup.invoices) setInvoices(backup.invoices);
@@ -239,8 +252,8 @@ const BackupModal: React.FC<BackupModalProps> = ({
                                 <button onClick={handleCloudUpload} disabled={isCloudLoading} className="bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">
                                     {isCloudLoading ? 'Salvando...' : <><span>☁️</span> Salvar na Nuvem Agora</>}
                                 </button>
-                                <button onClick={handleCloudDownload} disabled={isCloudLoading || !cloudBackupInfo} className="bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">
-                                     {isCloudLoading ? 'Restaurando...' : <><span>🔄</span> Restaurar da Nuvem</>}
+                                <button onClick={() => pedirConfirmacao('nuvem', 'restaurar', handleCloudDownload)} disabled={isCloudLoading || !cloudBackupInfo} className={`text-white py-3 rounded-lg transition font-medium flex items-center justify-center gap-2 disabled:opacity-50 ${confirmando('nuvem', 'restaurar') ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                                     {isCloudLoading ? 'Aguarde...' : confirmando('nuvem', 'restaurar') ? 'Substituir os dados daqui?' : <><span>🔄</span> Restaurar da Nuvem</>}
                                 </button>
                             </div>
                             <div className="text-center text-xs text-gray-600 mt-2">
@@ -288,8 +301,8 @@ const BackupModal: React.FC<BackupModalProps> = ({
                                         <div className="text-xs text-gray-600">{new Date(backup.timestamp).toLocaleString('pt-BR')} • {backup.count} freelas</div>
                                     </div>
                                     <div className="flex gap-2">
-                                        <button onClick={() => restoreBackup(backup.id)} className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 text-xs font-medium">Restaurar</button>
-                                        <button onClick={() => deleteBackup(backup.id)} className="bg-red-500 text-white p-2 rounded-lg hover:bg-red-600 text-xs font-medium">Excluir</button>
+                                        <button onClick={() => pedirConfirmacao(backup.id, 'restaurar', () => restoreBackup(backup.id))} className={`text-white p-2 rounded-lg text-xs font-medium ${confirmando(backup.id, 'restaurar') ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-500 hover:bg-blue-600'}`}>{confirmando(backup.id, 'restaurar') ? 'Confirmar?' : 'Restaurar'}</button>
+                                        <button onClick={() => pedirConfirmacao(backup.id, 'excluir', () => deleteBackup(backup.id))} className={`text-white p-2 rounded-lg text-xs font-medium ${confirmando(backup.id, 'excluir') ? 'bg-red-700 hover:bg-red-800' : 'bg-red-500 hover:bg-red-600'}`}>{confirmando(backup.id, 'excluir') ? 'Confirmar?' : 'Excluir'}</button>
                                     </div>
                                 </div>
                             </div>

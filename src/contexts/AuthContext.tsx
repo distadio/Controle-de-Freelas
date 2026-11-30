@@ -20,7 +20,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [isLoading, setIsLoading] = useState(true);
 
     const handleAuthChange = useCallback(async (tokenResponse: any) => {
-        console.log("📱 handleAuthChange called with:", tokenResponse);
         setIsLoading(true);
         
         if (tokenResponse && tokenResponse.access_token) {
@@ -30,7 +29,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     path: 'https://www.googleapis.com/oauth2/v2/userinfo'
                 });
                 const profile = response.result;
-                console.log("✅ User profile loaded:", profile);
                 
                 setUser({
                     email: profile.email || '',
@@ -51,34 +49,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setIsLoading(false);
     }, []);
 
+    // Prepara o login do Google em segundo plano. Sem internet falha em silêncio
+    // (o app funciona offline) e tenta de novo quando a conexão volta.
     useEffect(() => {
-        console.log("🚀 AuthProvider: Starting Google API initialization");
-        let attempts = 0;
-        const maxAttempts = 100;
-        
-        const checkGoogleReady = setInterval(() => {
-            attempts++;
-            
-            if (window.gapi && window.google && window.google.accounts && window.google.accounts.oauth2) {
-                console.log("✅ Google APIs found! Initializing...");
-                clearInterval(checkGoogleReady);
-                initGoogleClient(handleAuthChange);
-                setIsLoading(false);
-            } else if (attempts >= maxAttempts) {
-                console.error("❌ Failed to load Google APIs after 10 seconds");
-                clearInterval(checkGoogleReady);
-                setIsLoading(false);
-                alert("Erro ao carregar Google APIs. Recarregue a página.");
-            }
-        }, 100);
-
-        return () => clearInterval(checkGoogleReady);
+        let ativo = true;
+        const preparar = () => {
+            initGoogleClient(handleAuthChange)
+                .catch((error) => console.warn('Google indisponível no momento (sem internet?):', error))
+                .finally(() => { if (ativo) setIsLoading(false); });
+        };
+        preparar();
+        window.addEventListener('online', preparar);
+        return () => {
+            ativo = false;
+            window.removeEventListener('online', preparar);
+        };
     }, [handleAuthChange]);
 
     const handleSignIn = () => {
-        console.log("🔐 handleSignIn called");
         setIsLoading(true);
-        googleSignIn();
+        googleSignIn().then((abriu) => { if (!abriu) setIsLoading(false); });
     };
 
     const handleSignOut = () => {

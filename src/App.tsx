@@ -3,11 +3,12 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense } fr
 import ReactDOM from 'react-dom';
 import { Freela, Categoria, TipoServico, Bloqueio } from './types';
 import { addDays, freelaCobre, findBloqueio, formatShortBR } from './services/bloqueioService';
-import { useLocalStorage } from './hooks/useLocalStorage';
+import { useLocalStorage, EVENTO_ERRO_ARMAZENAMENTO } from './hooks/useLocalStorage';
 import { entregasEmAlerta, prazoEntrega } from './services/entregaService';
+import { hojeLocal, comStatusAtual } from './services/statusService';
 import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
-import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, deleteCalendarEvent } from './services/googleService';
+import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -33,10 +34,7 @@ const DashboardModal = React.lazy(() => import('./components/modals/DashboardMod
 
 const modalRoot = document.getElementById('modal-root');
 
-const todayString = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const todayString = hojeLocal;
 
 const App: React.FC = () => {
     const [showSplash, setShowSplash] = useState(true);
@@ -57,14 +55,17 @@ const App: React.FC = () => {
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
     const [selectedFreela, setSelectedFreela] = useState<Freela | null>(null);
     const [conflictState, setConflictState] = useState<{ conflicting: Freela; pending: Partial<Freela> } | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error'; duracao: number } | null>(null);
     const [meiStatus, setMeiStatus] = useState<'ok' | 'warning' | 'danger'>('ok');
-    const [meiInfo, setMeiInfo] = useState({ total: 0, limit: 6750 });
-    const [meiPopupShown, setMeiPopupShown] = useState<Record<string, boolean>>({});
+    const [meiInfo, setMeiInfo] = useState({ total: 0, limit: 6750, totalAno: 0, limiteAnual: 81000 });
+    // Lembrado no aparelho: o aviso de cada mês aparece uma vez, não a cada abertura do app
+    const [meiPopupShown, setMeiPopupShown] = useLocalStorage<Record<string, boolean>>('controle_freelas_mei_avisos', {});
     const { user, isLoggedIn, signIn, signOut } = useAuth();
     const [isSyncing, setIsSyncing] = useState(false);
     const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasReconciledCloudRef = useRef(false);
+    // Só depois de comparar local x nuvem o backup automático pode subir dados (senão sobrescreveria a nuvem)
+    const [cloudReconciled, setCloudReconciled] = useState(false);
     const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
     useEffect(() => {
@@ -103,40 +104,50 @@ const App: React.FC = () => {
         }
     };
 
-    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), 3000);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success', duracao = 3000) => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message, type, duracao });
+        toastTimerRef.current = setTimeout(() => setToast(null), duracao);
     }, []);
 
+    // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
+    useEffect(() => {
+        const aoFalhar = () => showToast(
+            'Não foi possível salvar no aparelho: o armazenamento do app está cheio. Exporte seus dados em Backup e apague backups locais antigos.',
+            'error',
+            8000,
+        );
+        window.addEventListener(EVENTO_ERRO_ARMAZENAMENTO, aoFalhar);
+        return () => window.removeEventListener(EVENTO_ERRO_ARMAZENAMENTO, aoFalhar);
+    }, [showToast]);
+
+    // Pendente x atrasado acompanha o vencimento. Roda sempre que a lista muda
+    // (salvar, restaurar backup, dados vindos da nuvem) e converge: na 2ª passada nada muda.
     const updateFreelasStatus = useCallback(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const updatedFreelas = freelas.map(freela => {
-            if (freela.status !== 'pago' && freela.data_vencimento) {
-                const dueDate = new Date(freela.data_vencimento + 'T00:00:00');
-                if (dueDate < today) {
-                    return { ...freela, status: 'atrasada' };
-                } else if (freela.status === 'atrasada') {
-                    return { ...freela, status: 'pendente' };
-                }
-            }
-            return freela;
-        });
-
-        if (JSON.stringify(updatedFreelas) !== JSON.stringify(freelas)) {
+        const hoje = hojeLocal();
+        const updatedFreelas = freelas.map(f => comStatusAtual(f, hoje));
+        if (updatedFreelas.some((f, i) => f !== freelas[i])) {
             setFreelas(updatedFreelas);
         }
     }, [freelas, setFreelas]);
 
     useEffect(() => {
         updateFreelasStatus();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentDate]);
+    }, [updateFreelasStatus, currentDate]);
+
+    // App que ficou aberto de um dia para o outro: confere de novo ao voltar para a tela
+    const updateStatusRef = useRef(updateFreelasStatus);
+    updateStatusRef.current = updateFreelasStatus;
+    useEffect(() => {
+        const aoVoltar = () => { if (document.visibilityState === 'visible') updateStatusRef.current(); };
+        document.addEventListener('visibilitychange', aoVoltar);
+        return () => document.removeEventListener('visibilitychange', aoVoltar);
+    }, []);
     
     // Auto Cloud Backup with Debounce
     useEffect(() => {
-        if (isLoggedIn && isCloudAutoBackupEnabled) {
+        if (isLoggedIn && isCloudAutoBackupEnabled && cloudReconciled) {
              if (debounceTimeoutRef.current) {
                 clearTimeout(debounceTimeoutRef.current);
             }
@@ -146,7 +157,9 @@ const App: React.FC = () => {
                     await uploadBackup(freelas, bloqueios, invoices);
                 } catch (error) {
                     console.error("Auto cloud backup failed:", error);
-                    showToast("Falha no backup automático.", "error");
+                    showToast(isAuthError(error)
+                        ? 'A conexão com o Google expirou. Entre de novo (ícone de perfil) para continuar o backup automático.'
+                        : 'Falha no backup automático. Suas alterações continuam salvas no aparelho.', 'error', 6000);
                 }
             }, 2000); // 2-second debounce
         }
@@ -155,7 +168,7 @@ const App: React.FC = () => {
                 clearTimeout(debounceTimeoutRef.current);
             }
         };
-    }, [freelas, bloqueios, invoices, isLoggedIn, isCloudAutoBackupEnabled, showToast]);
+    }, [freelas, bloqueios, invoices, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
 
     // On connecting to Google, reconcile local data with whatever is in the cloud:
     // whichever has more freelas (or, if tied, is more recently updated) wins, and
@@ -163,6 +176,7 @@ const App: React.FC = () => {
     useEffect(() => {
         if (!isLoggedIn) {
             hasReconciledCloudRef.current = false;
+            setCloudReconciled(false);
             return;
         }
         if (hasReconciledCloudRef.current) return;
@@ -177,6 +191,7 @@ const App: React.FC = () => {
                         await uploadBackup(freelas, bloqueios, invoices);
                         showToast('Backup inicial salvo no Google Drive.', 'success');
                     }
+                    setCloudReconciled(true);
                     return;
                 }
 
@@ -199,8 +214,12 @@ const App: React.FC = () => {
                     await uploadBackup(freelas, bloqueios, invoices);
                     showToast('Seus dados locais (mais recentes) foram salvos no Google Drive.', 'success');
                 }
+                setCloudReconciled(true);
             } catch (error) {
+                // Não deu para ler a nuvem: nada é enviado nesta sessão, para não apagar o que está lá
                 console.error('Cloud reconciliation failed:', error);
+                hasReconciledCloudRef.current = false;
+                showToast('Não foi possível comparar com o Google Drive. O backup automático fica pausado até você entrar de novo; nada foi alterado.', 'error', 7000);
             }
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,7 +227,7 @@ const App: React.FC = () => {
 
     const handleSaveFreela = (freela: Freela) => {
         // Com sub eu não estou no evento: desfaz a marcação de conflito de horário dos dois lados
-        const salvo = freela.sub && freela.conflictWith ? { ...freela, conflictWith: undefined } : freela;
+        const salvo = comStatusAtual(freela.sub && freela.conflictWith ? { ...freela, conflictWith: undefined } : freela);
         const liberarConflito = (lista: Freela[]) => freela.sub
             ? lista.map(f => (f.conflictWith === freela.id ? { ...f, conflictWith: undefined } : f))
             : lista;
@@ -225,7 +244,7 @@ const App: React.FC = () => {
 
     // Salva várias ocorrências de uma vez (recorrência semanal do formulário)
     const handleSaveMany = (novos: Freela[], datasPuladas: string[]) => {
-        setFreelas([...freelas, ...novos]);
+        setFreelas([...freelas, ...novos.map(f => comStatusAtual(f))]);
         showToast(datasPuladas.length > 0
             ? `${novos.length} freelas adicionados. Pulados por bloqueio: ${datasPuladas.map(formatShortBR).join(', ')}`
             : `${novos.length} freelas adicionados!`);
@@ -261,7 +280,8 @@ const App: React.FC = () => {
     };
 
     // Atualização pontual (ex: data de pagamento) sem fechar o modal de detalhes
-    const handleUpdateFreela = (updated: Freela) => {
+    const handleUpdateFreela = (alterado: Freela) => {
+        const updated = comStatusAtual(alterado);
         setFreelas(freelas.map(f => (f.id === updated.id ? updated : f)));
         setSelectedFreela(updated);
         showToast('Freela atualizado!');
@@ -293,7 +313,7 @@ const App: React.FC = () => {
         const { conflicting, pending } = conflictState;
         const now = new Date().toISOString();
     
-        const newFreela: Freela = {
+        const newFreela: Freela = comStatusAtual({
             id: `freela_${Date.now()}`,
             descricao: pending.descricao || '',
             valor: pending.valor || 0,
@@ -314,7 +334,7 @@ const App: React.FC = () => {
             created_at: now,
             updated_at: now,
             conflictWith: conflicting.id,
-        };
+        });
     
         const updatedFreelas = freelas.map(f =>
             f.id === conflicting.id
@@ -406,7 +426,7 @@ const App: React.FC = () => {
         const updatedFreela = {
             ...freela,
             status: newStatus,
-            data_pagamento: newStatus === 'pago' ? new Date().toISOString().split('T')[0] : null,
+            data_pagamento: newStatus === 'pago' ? hojeLocal() : null,
         };
         handleSaveFreela(updatedFreela);
         setActiveModal(null);
@@ -614,7 +634,7 @@ const App: React.FC = () => {
             />
         )}
 
-        {toast && <Toast message={toast.message} type={toast.type} />}
+        {toast && <Toast message={toast.message} type={toast.type} duracao={toast.duracao} />}
 
         <PrivacyPolicyModal
             isOpen={showPrivacyPolicy}

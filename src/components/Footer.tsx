@@ -8,7 +8,7 @@ interface FooterProps {
     limiteAnual: number;
     onOpenMeiConfig: () => void;
     setMeiStatus: React.Dispatch<React.SetStateAction<'ok' | 'warning' | 'danger'>>;
-    setMeiInfo: React.Dispatch<React.SetStateAction<{ total: number, limit: number }>>;
+    setMeiInfo: React.Dispatch<React.SetStateAction<{ total: number; limit: number; totalAno: number; limiteAnual: number }>>;
     meiPopupShown: Record<string, boolean>;
     setMeiPopupShown: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
 }
@@ -57,7 +57,7 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
 
     useEffect(() => {
         const currentMonthKey = `${currentDate.getFullYear()}-${currentDate.getMonth()}`;
-        setMeiInfo({ total: monthData.totalMei, limit: limiteMensal });
+        setMeiInfo({ total: monthData.totalMei, limit: limiteMensal, totalAno: monthData.totalMeiAno, limiteAnual });
 
         if (monthData.totalMei > limiteMensal) {
             if (!meiPopupShown[currentMonthKey + '-danger']) {
@@ -73,7 +73,7 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
              setMeiStatus('ok');
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [monthData.totalMei, percentualMei, currentDate, limiteMensal, setMeiStatus, setMeiInfo]);
+    }, [monthData.totalMei, monthData.totalMeiAno, percentualMei, currentDate, limiteMensal, limiteAnual, setMeiStatus, setMeiInfo]);
 
 
     return (

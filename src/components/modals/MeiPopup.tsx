@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 
 interface MeiPopupProps {
     status: 'warning' | 'danger';
-    meiInfo: { total: number; limit: number };
+    meiInfo: { total: number; limit: number; totalAno: number; limiteAnual: number };
     onClose: () => void;
 }
 
@@ -25,11 +25,19 @@ const MeiPopup: React.FC<MeiPopupProps> = ({ status, meiInfo, onClose }) => {
     const headerClass = isWarning ? 'bg-gradient-to-r from-yellow-400 to-orange-400' : 'bg-gradient-to-r from-red-500 to-pink-500';
     const buttonClass = isWarning ? 'bg-yellow-400 hover:bg-yellow-500 text-gray-800' : 'bg-red-500 hover:bg-red-600 text-white';
     
-    const title = isWarning ? 'Atenção: Limite MEI Próximo!' : 'Limite MEI Ultrapassado!';
+    // O teto do MEI é ANUAL. A "referência mensal" é só o teto ÷ 12, para acompanhar o ritmo.
+    const pct = meiInfo.limit > 0 ? Math.round((meiInfo.total / meiInfo.limit) * 100) : 0;
+    const pctAno = meiInfo.limiteAnual > 0 ? Math.round((meiInfo.totalAno / meiInfo.limiteAnual) * 100) : 0;
+    const anoEstourou = meiInfo.totalAno > meiInfo.limiteAnual;
+
+    const title = isWarning ? 'MEI: perto da referência do mês' : 'MEI: referência do mês ultrapassada';
     const icon = isWarning ? '⚠️' : '🚨';
-    const message = isWarning 
-        ? `Você atingiu 80% do limite mensal MEI de ${formatCurrency(meiInfo.limit)}. Fique atento aos próximos freelas.`
-        : `Você ultrapassou o limite mensal de ${formatCurrency(meiInfo.limit)} para MEI. Considere não declarar os próximos freelas como MEI este mês.`;
+    const message = isWarning
+        ? `Você já declarou ${pct}% da referência mensal do MEI (${formatCurrency(meiInfo.limit)} = teto anual ÷ 12).`
+        : `Neste mês você declarou ${pct}% da referência mensal do MEI (${formatCurrency(meiInfo.limit)} = teto anual ÷ 12).`;
+    const explicacao = anoEstourou
+        ? 'Atenção: o acumulado do ano já passou do teto anual do MEI. Fale com seu contador.'
+        : 'O teto do MEI é anual: passar da referência em um mês não desenquadra, mas vale acompanhar o acumulado do ano.';
 
     const remaining = meiInfo.limit - meiInfo.total;
     const excess = meiInfo.total - meiInfo.limit;
@@ -43,14 +51,15 @@ const MeiPopup: React.FC<MeiPopupProps> = ({ status, meiInfo, onClose }) => {
                     <h3 className="text-xl font-bold">{title}</h3>
                 </div>
                 <div className="p-6 text-center">
-                    <p className="text-sm text-gray-600 mb-5 leading-relaxed">{message}</p>
+                    <p className="text-sm text-gray-600 mb-2 leading-relaxed">{message}</p>
+                    <p className={`text-xs mb-5 leading-relaxed ${anoEstourou ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{explicacao}</p>
                     <div className="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
                         <div className="flex justify-between font-medium">
-                            <span className="text-gray-500">Declarado MEI:</span>
+                            <span className="text-gray-500">Declarado no mês:</span>
                             <span className={isWarning ? 'text-yellow-600' : 'text-red-600'}>{formatCurrency(meiInfo.total)}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-500">Limite Mensal:</span>
+                            <span className="text-gray-500">Referência mensal:</span>
                             <span>{formatCurrency(meiInfo.limit)}</span>
                         </div>
                         <div className="flex justify-between font-bold pt-2 border-t mt-2">
@@ -65,6 +74,12 @@ const MeiPopup: React.FC<MeiPopupProps> = ({ status, meiInfo, onClose }) => {
                                  <span className="text-red-600">{formatCurrency(excess)}</span>
                                 </>
                             )}
+                        </div>
+                        <div className="flex justify-between pt-2 border-t mt-2">
+                            <span className="text-gray-500">No ano:</span>
+                            <span className={anoEstourou ? 'text-red-600 font-semibold' : ''}>
+                                {formatCurrency(meiInfo.totalAno)} de {formatCurrency(meiInfo.limiteAnual)} ({pctAno}%)
+                            </span>
                         </div>
                     </div>
                     <button onClick={handleClose} className={`w-full mt-5 py-2.5 rounded-lg font-semibold transition-colors ${buttonClass}`}>

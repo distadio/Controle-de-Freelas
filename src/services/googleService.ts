@@ -1,6 +1,7 @@
 import { Freela, CloudBackupInfo, Bloqueio } from '../types';
 import type { InvoiceRegistro } from './invoiceService';
 import { addDays, isMultiDay } from './bloqueioService';
+import { rotuloCategoria, rotuloTipoServico } from './rotuloService';
 
 declare global {
     interface Window {
@@ -31,99 +32,103 @@ const CALENDAR_NAME = 'Controle de Freelas';
 const CALENDAR_ID_STORAGE_KEY = 'freela_calendar_id';
 
 let tokenClient: any = null;
-let gapiInited = false;
-let gisInited = false;
+let inicializacao: Promise<void> | null = null;
+let authCallback: ((tokenResponse: any) => void) | null = null;
 
-const waitForGoogleLibs = (): Promise<void> => {
-    return new Promise((resolve) => {
-        const checkInterval = setInterval(() => {
-            if (window.gapi && window.google && window.google.accounts) {
-                clearInterval(checkInterval);
-                console.log("✅ Google libraries loaded");
-                resolve();
+const GOOGLE_SCRIPTS = ['https://apis.google.com/js/api.js', 'https://accounts.google.com/gsi/client'];
+
+// Os scripts do Google são carregados aqui (e não no index.html) para o app abrir
+// normalmente sem internet: sem rede a carga falha em silêncio e é tentada de novo
+// quando a conexão volta ou quando o usuário toca em "entrar".
+const carregarScript = (src: string): Promise<void> => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+        script.remove();
+        reject(new Error(`Falha ao carregar ${src}`));
+    };
+    document.head.appendChild(script);
+});
+
+const googleCarregado = () => !!(window.gapi && window.google?.accounts?.oauth2);
+
+const inicializar = async () => {
+    if (!googleCarregado()) {
+        await Promise.all(GOOGLE_SCRIPTS.map(carregarScript));
+    }
+    if (!googleCarregado()) throw new Error('Bibliotecas do Google indisponíveis');
+
+    await new Promise<void>((resolve, reject) => {
+        window.gapi.load('client', { callback: resolve, onerror: () => reject(new Error('Falha ao carregar o cliente do Google')) });
+    });
+
+    await window.gapi.client.init({
+        apiKey: getCheckedApiKey(),
+        discoveryDocs: DISCOVERY_DOCS,
+    });
+
+    tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        // Não herda permissões concedidas em versões antigas do app (ex: o escopo
+        // "calendar" completo, que é sensível e dispara o aviso de app não verificado).
+        include_granted_scopes: false,
+        callback: (response: any) => {
+            if (response.access_token) {
+                window.gapi.client.setToken({ access_token: response.access_token });
+                authCallback?.(response);
+            } else {
+                console.error('Erro na autenticação do Google:', response);
+                authCallback?.(null);
+                if (response.error && response.error !== 'access_denied') {
+                    alert('Não foi possível entrar com o Google. Tente de novo.');
+                }
             }
-        }, 100);
-        
-        setTimeout(() => {
-            clearInterval(checkInterval);
-            if (!window.gapi || !window.google) {
-                console.error("❌ Google libraries failed to load");
-            }
-        }, 10000);
+        },
+        // Janela fechada ou bloqueada: só volta ao estado "desconectado"
+        error_callback: () => authCallback?.(null),
     });
 };
 
-export const initGoogleClient = async (callback: (tokenResponse: any) => void) => {
-    try {
-        await waitForGoogleLibs();
-
-        await new Promise<void>((resolve) => {
-            window.gapi.load('client', () => {
-                console.log("✅ GAPI client loaded");
-                resolve();
-            });
+// Pode ser chamada várias vezes: reaproveita a inicialização em andamento e,
+// se ela falhou (sem internet), tenta de novo na próxima chamada.
+export const initGoogleClient = (callback: (tokenResponse: any) => void): Promise<void> => {
+    authCallback = callback;
+    if (!inicializacao) {
+        inicializacao = inicializar().catch((error) => {
+            inicializacao = null;
+            tokenClient = null;
+            throw error;
         });
-
-        await window.gapi.client.init({
-            apiKey: getCheckedApiKey(),
-            discoveryDocs: DISCOVERY_DOCS,
-        });
-        gapiInited = true;
-        console.log("✅ GAPI initialized");
-
-        tokenClient = window.google.accounts.oauth2.initTokenClient({
-            client_id: CLIENT_ID,
-            scope: SCOPES,
-            // Não herda permissões concedidas em versões antigas do app (ex: o escopo
-            // "calendar" completo, que é sensível e dispara o aviso de app não verificado).
-            include_granted_scopes: false,
-            callback: async (response: any) => {
-                console.log("🔐 Token response:", response);
-                
-                if (response.access_token) {
-                    window.gapi.client.setToken({
-                        access_token: response.access_token
-                    });
-                    callback(response);
-                } else if (response.error) {
-                    console.error("❌ Auth error:", response);
-                    alert('Erro na autenticação: ' + response.error);
-                }
-            },
-        });
-        gisInited = true;
-        console.log("✅ GIS initialized");
-
-    } catch (error) {
-        console.error("❌ Error initializing Google Client:", error);
-        alert("Erro ao inicializar APIs do Google. Recarregue a página.");
     }
+    return inicializacao;
 };
 
-export const signIn = () => {
-    console.log("🔐 signIn called, gisInited:", gisInited);
-    
-    if (!gisInited || !tokenClient) {
-        console.error("❌ Google Identity Services not initialized");
-        alert("Google OAuth ainda não foi inicializado. Aguarde e tente novamente.");
-        return;
-    }
-    
+const pedirToken = () => {
+    const token = window.gapi.client.getToken();
+    tokenClient.requestAccessToken({ prompt: token === null ? 'consent' : '' });
+};
+
+// Retorna false quando não deu para abrir o login (sem internet)
+export const signIn = async (): Promise<boolean> => {
     try {
-        const token = window.gapi.client.getToken();
-        if (token === null) {
-            tokenClient.requestAccessToken({ prompt: 'consent' });
-        } else {
-            tokenClient.requestAccessToken({ prompt: '' });
+        if (!tokenClient) {
+            if (!authCallback) return false;
+            await initGoogleClient(authCallback);
         }
+        pedirToken();
+        return true;
     } catch (error) {
-        console.error("❌ Error during sign in:", error);
-        alert("Erro ao fazer login: " + error);
+        console.error('Erro ao iniciar o login do Google:', error);
+        alert('Não foi possível conectar ao Google. Verifique sua internet e tente de novo.');
+        return false;
     }
 };
 
 export const signOut = () => {
-    const token = window.gapi.client.getToken();
+    const token = window.gapi?.client?.getToken?.() ?? null;
     if (token !== null) {
         window.google.accounts.oauth2.revoke(token.access_token, () => {
             console.log("✅ Token revoked");
@@ -133,18 +138,22 @@ export const signOut = () => {
     }
 };
 
+// Lança em caso de erro (rede, sessão expirada): "não achei o arquivo" e "não consegui
+// procurar" são coisas diferentes — tratar erro como "não existe" faria o app criar um
+// arquivo duplicado ou sobrescrever a nuvem com os dados locais.
 const getFileId = async (): Promise<string | null> => {
-    try {
-        const response = await window.gapi.client.drive.files.list({
-            q: `name='${BACKUP_FILENAME}' and trashed=false`,
-            fields: 'files(id, name)',
-        });
-        const file = response.result.files?.find((f: any) => f.name === BACKUP_FILENAME);
-        return file ? file.id : null;
-    } catch (error) {
-        console.error("❌ Error getting file ID:", error);
-        return null;
-    }
+    const response = await window.gapi.client.drive.files.list({
+        q: `name='${BACKUP_FILENAME}' and trashed=false`,
+        fields: 'files(id, name)',
+    });
+    const file = response.result.files?.find((f: any) => f.name === BACKUP_FILENAME);
+    return file ? file.id : null;
+};
+
+// Sessão do Google expirada ou revogada (o token de acesso dura cerca de 1 hora)
+export const isAuthError = (error: any): boolean => {
+    const code = error?.status ?? error?.result?.error?.code;
+    return code === 401 || code === 403;
 };
 
 export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = [], invoices: InvoiceRegistro[] = []) => {
@@ -193,34 +202,26 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
     }
 };
 
+// null = não existe backup na nuvem. Erros (rede, sessão expirada, arquivo ilegível) são lançados.
 export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; timestamp: string } | null> => {
-    try {
-        const fileId = await getFileId();
-        if (!fileId) {
-            console.log("ℹ️ No backup file found");
-            return null;
-        }
+    const fileId = await getFileId();
+    if (!fileId) return null;
 
-        const response = await window.gapi.client.drive.files.get({
-            fileId: fileId,
-            alt: 'media',
-        });
+    const response = await window.gapi.client.drive.files.get({
+        fileId: fileId,
+        alt: 'media',
+    });
 
-        const backupObject = JSON.parse(response.body);
-        if (backupObject && backupObject.data) {
-            console.log("✅ Backup downloaded successfully");
-            return {
-                data: backupObject.data as Freela[],
-                bloqueios: Array.isArray(backupObject.bloqueios) ? backupObject.bloqueios as Bloqueio[] : undefined,
-                invoices: Array.isArray(backupObject.invoices) ? backupObject.invoices as InvoiceRegistro[] : undefined,
-                timestamp: backupObject.timestamp,
-            };
-        }
-        return null;
-    } catch (error) {
-        console.error("❌ Error downloading backup:", error);
-        return null;
+    const backupObject = JSON.parse(response.body);
+    if (!backupObject || !Array.isArray(backupObject.data)) {
+        throw new Error('O arquivo de backup na nuvem não tem o formato esperado.');
     }
+    return {
+        data: backupObject.data as Freela[],
+        bloqueios: Array.isArray(backupObject.bloqueios) ? backupObject.bloqueios as Bloqueio[] : undefined,
+        invoices: Array.isArray(backupObject.invoices) ? backupObject.invoices as InvoiceRegistro[] : undefined,
+        timestamp: backupObject.timestamp || '',
+    };
 };
 
 export const getBackupMetadata = async (): Promise<CloudBackupInfo | null> => {
@@ -308,10 +309,8 @@ export const syncFreelaToCalendar = async (calendarId: string, freela: Freela): 
             start = { 'date': freela.data_evento };
             end = { 'date': addDays(freela.data_fim!, 1) };
         } else if (isAllDay) {
-            const endDate = new Date(freela.data_evento + 'T00:00:00');
-            endDate.setDate(endDate.getDate() + 1);
             start = { 'date': freela.data_evento };
-            end = { 'date': endDate.toISOString().split('T')[0] };
+            end = { 'date': addDays(freela.data_evento, 1) };
         } else {
             const startTime = freela.horario_inicio!; // neste ramo o freela tem horário (isAllDay é falso)
             let endTime = freela.horario_fim;
@@ -322,9 +321,7 @@ export const syncFreelaToCalendar = async (calendarId: string, freela: Freela): 
             }
             let endDateStr = freela.data_evento;
             if (endTime <= startTime) {
-                const nextDay = new Date(freela.data_evento + 'T00:00:00');
-                nextDay.setDate(nextDay.getDate() + 1);
-                endDateStr = nextDay.toISOString().split('T')[0];
+                endDateStr = addDays(freela.data_evento, 1);
             }
 
             start = { 'dateTime': `${freela.data_evento}T${startTime}:00`, 'timeZone': 'America/Sao_Paulo' };
@@ -334,7 +331,7 @@ export const syncFreelaToCalendar = async (calendarId: string, freela: Freela): 
         const eventResource = {
             'summary': `${freela.sub ? `🔁 SUB ${freela.sub.nome} — ` : ''}${entrega ? (entrega.entregue ? '✅ ENTREGUE: ' : '📦 ENTREGA: ') : ''}${freela.descricao}`,
             'location': freela.local || '',
-            'description': `${entrega ? `Prazo de entrega: ${freela.data_evento.split('-').reverse().join('/')}${entrega.hora ? ` até ${entrega.hora}` : ''}${entrega.entregue ? ' (entregue)' : ''}\n` : ''}${multiDay ? `Festival / cachê único${freela.horario_inicio ? `\nHorário diário: ${freela.horario_inicio}${freela.horario_fim ? ` às ${freela.horario_fim}` : ''}` : ''}\n` : ''}Contratante: ${freela.contratante || 'N/A'}\nTipo: ${freela.tipo_servico.replace(/_/g, ' ')}\nFunção: ${freela.categoria.replace(/_/g, ' ')}${freela.sub ? `\nSub no meu lugar: ${freela.sub.nome}${freela.sub.contato ? ` (${freela.sub.contato})` : ''}` : ''}\n\nObservações: ${freela.observacoes || ''}\n\nGerado por Controle de Freelas`,
+            'description': `${entrega ? `Prazo de entrega: ${freela.data_evento.split('-').reverse().join('/')}${entrega.hora ? ` até ${entrega.hora}` : ''}${entrega.entregue ? ' (entregue)' : ''}\n` : ''}${multiDay ? `Festival / cachê único${freela.horario_inicio ? `\nHorário diário: ${freela.horario_inicio}${freela.horario_fim ? ` às ${freela.horario_fim}` : ''}` : ''}\n` : ''}Contratante: ${freela.contratante || 'N/A'}\nTipo: ${rotuloTipoServico(freela.tipo_servico)}\nFunção: ${rotuloCategoria(freela.categoria, freela.categoria_customizada)}${freela.sub ? `\nSub no meu lugar: ${freela.sub.nome}${freela.sub.contato ? ` (${freela.sub.contato})` : ''}` : ''}\n\nObservações: ${freela.observacoes || ''}\n\nGerado por Controle de Freelas`,
             'start': start,
             'end': end,
             'reminders': {

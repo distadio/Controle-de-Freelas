@@ -20,7 +20,7 @@ const CategoriaIcons: Record<string, string> = {
     'som': '🔊', 'iluminacao': '💡', 'video': '📹', 'producao': '🎬', 
     'performance': '🎭', 'bombeiro_civil': '⛑️', 'seguranca_patrimonial': '🛡️',
     'fotografia': '📸', 'videomaker': '🎥', 'edicao_audiovisual': '✂️',
-    'mixagem_masterizacao': '🎚️', 'outro': '⚙️'
+    'mixagem_masterizacao': '🎚️', 'garcom': '🤵', 'outro': '⚙️'
 };
 
 const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, onDayClick }) => {
