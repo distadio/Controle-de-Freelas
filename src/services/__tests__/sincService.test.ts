@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { Freela } from '../../types';
+import { aoSubstituir, estaExcluido, mesclarDados, mesclarExcluidos, DadosSinc } from '../sincService';
+
+const f = (id: string, updated = '2026-11-01T10:00:00.000Z', extra: Partial<Freela> = {}): Freela => ({
+    id, descricao: id, valor: 100, data_evento: '2026-12-01', tipo_servico: 'show', categoria: 'som',
+    status: 'pendente', declara_mei: false, created_at: '2026-11-01T10:00:00.000Z', updated_at: updated, ...extra,
+});
+const dados = (extra: Partial<DadosSinc> = {}): DadosSinc => ({
+    freelas: [], bloqueios: [], invoices: [], compromissos: [], perfil: null, excluidos: {}, ...extra,
+});
+const AGORA = new Date('2026-11-30T12:00:00.000Z');
+
+describe('registro de exclusões', () => {
+    it('anota o que saiu e o que voltou', () => {
+        const ex = aoSubstituir({}, [f('a'), f('b')], [f('a')], '2026-11-10T00:00:00.000Z');
+        expect(ex).toEqual({ b: '2026-11-10T00:00:00.000Z' });
+        expect(estaExcluido(ex, 'b')).toBe(true);
+        const depois = aoSubstituir(ex, [f('a')], [f('a'), f('b')], '2026-11-11T00:00:00.000Z');
+        expect(estaExcluido(depois, 'b')).toBe(false);
+    });
+    it('sem mudança devolve o mesmo objeto', () => {
+        const ex = {};
+        expect(aoSubstituir(ex, [f('a')], [f('a')])).toBe(ex);
+    });
+    it('item alterado depois da exclusão continua valendo', () => {
+        const ex = { a: '2026-11-10T00:00:00.000Z' };
+        expect(estaExcluido(ex, 'a', '2026-11-09T00:00:00.000Z')).toBe(true);
+        expect(estaExcluido(ex, 'a', '2026-11-12T00:00:00.000Z')).toBe(false);
+    });
+    it('junta os dois lados pela anotação mais recente e esquece as antigas', () => {
+        const r = mesclarExcluidos(
+            { a: '2026-11-10T00:00:00.000Z', velho: '2024-01-01T00:00:00.000Z' },
+            { a: 'r:2026-11-12T00:00:00.000Z', b: '2026-11-05T00:00:00.000Z' }, AGORA);
+        expect(r).toEqual({ a: 'r:2026-11-12T00:00:00.000Z', b: '2026-11-05T00:00:00.000Z' });
+    });
+});
+
+describe('mesclarDados', () => {
+    it('junta o que foi lançado em cada lado', () => {
+        const r = mesclarDados(dados({ freelas: [f('a')] }), dados({ freelas: [f('b')] }), AGORA);
+        expect(r.dados.freelas.map(x => x.id).sort()).toEqual(['a', 'b']);
+        expect(r.mudouNoAparelho).toBe(true);
+        expect(r.mudouNaNuvem).toBe(true);
+        expect(r.recebidos).toBe(1);
+    });
+    it('freela apagado no aparelho não volta da nuvem (mesmo a nuvem tendo mais)', () => {
+        const r = mesclarDados(
+            dados({ freelas: [f('a')], excluidos: { b: '2026-11-20T00:00:00.000Z' } }),
+            dados({ freelas: [f('a'), f('b')] }), AGORA);
+        expect(r.dados.freelas.map(x => x.id)).toEqual(['a']);
+        expect(r.mudouNoAparelho).toBe(false);
+        expect(r.mudouNaNuvem).toBe(true);
+    });
+    it('freela apagado em outro aparelho sai deste', () => {
+        const r = mesclarDados(
+            dados({ freelas: [f('a'), f('b')] }),
+            dados({ freelas: [f('a')], excluidos: { b: '2026-11-20T00:00:00.000Z' } }), AGORA);
+        expect(r.dados.freelas.map(x => x.id)).toEqual(['a']);
+        expect(r.removidos).toBe(1);
+    });
+    it('no mesmo freela vale a alteração mais recente', () => {
+        const r = mesclarDados(
+            dados({ freelas: [f('a', '2026-11-02T00:00:00.000Z', { valor: 200 })] }),
+            dados({ freelas: [f('a', '2026-11-05T00:00:00.000Z', { valor: 300 })] }), AGORA);
+        expect(r.dados.freelas[0].valor).toBe(300);
+        expect(r.recebidos).toBe(1);
+    });
+    it('lados iguais: nada a fazer', () => {
+        const r = mesclarDados(dados({ freelas: [f('a'), f('b')] }), dados({ freelas: [f('b'), f('a')] }), AGORA);
+        expect(r.mudouNoAparelho).toBe(false);
+        expect(r.mudouNaNuvem).toBe(false);
+    });
+    it('desfaz conflito que apontava para freela excluído', () => {
+        const r = mesclarDados(
+            dados({ freelas: [f('a', undefined, { conflictWith: 'b' }), f('b')] }),
+            dados({ excluidos: { b: '2026-11-20T00:00:00.000Z' } }), AGORA);
+        expect(r.dados.freelas).toHaveLength(1);
+        expect(r.dados.freelas[0].conflictWith).toBeUndefined();
+    });
+});

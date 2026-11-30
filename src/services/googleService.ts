@@ -185,6 +185,7 @@ export const isAuthError = (error: any): boolean => {
 export interface BackupExtras {
     compromissos?: Compromisso[];
     perfil?: Perfil | null;
+    excluidos?: Record<string, string>; // registro de exclusões (sincService)
 }
 
 export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = [], invoices: InvoiceRegistro[] = [], extras: BackupExtras = {}) => {
@@ -196,6 +197,7 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
             invoices,
             compromissos: extras.compromissos || [],
             perfil: extras.perfil || null,
+            excluidos: extras.excluidos || {},
             timestamp: new Date().toISOString()
         });
         
@@ -236,7 +238,7 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
 };
 
 // null = não existe backup na nuvem. Erros (rede, sessão expirada, arquivo ilegível) são lançados.
-export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; timestamp: string } | null> => {
+export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; excluidos?: Record<string, string>; timestamp: string } | null> => {
     const fileId = await getFileId();
     if (!fileId) return null;
 
@@ -255,6 +257,7 @@ export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bl
         invoices: Array.isArray(backupObject.invoices) ? backupObject.invoices as InvoiceRegistro[] : undefined,
         compromissos: Array.isArray(backupObject.compromissos) ? backupObject.compromissos as Compromisso[] : undefined,
         perfil: backupObject.perfil && Array.isArray(backupObject.perfil.areas) ? backupObject.perfil as Perfil : undefined,
+        excluidos: backupObject.excluidos && typeof backupObject.excluidos === 'object' && !Array.isArray(backupObject.excluidos) ? backupObject.excluidos : undefined,
         timestamp: backupObject.timestamp || '',
     };
 };

@@ -9,6 +9,7 @@ import { hojeLocal, comStatusAtual } from './services/statusService';
 import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
 import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
+import { Excluidos, aoSubstituir, mesclarDados } from './services/sincService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -52,6 +53,19 @@ const App: React.FC = () => {
     const [freelas, setFreelas] = useLocalStorage<Freela[]>('controle_freelas_data_v2', []);
     const [bloqueios, setBloqueios] = useLocalStorage<Bloqueio[]>('controle_freelas_bloqueios', []);
     const [invoices, setInvoices] = useLocalStorage<InvoiceRegistro[]>('controle_freelas_invoices', []);
+    // Registro de exclusões: o que foi apagado aqui não volta ao juntar com o Google Drive
+    const [excluidos, setExcluidos] = useLocalStorage<Excluidos>('controle_freelas_excluidos', {});
+    const registrarTroca = useCallback((antes: { id: string }[], depois: { id: string }[]) => {
+        setExcluidos(prev => aoSubstituir(prev, antes, depois));
+    }, [setExcluidos]);
+    // Restaurar ou importar um backup troca a lista inteira: o que sai entra no registro de exclusões
+    // e o que volta deixa de constar como excluído.
+    const trocarLista = <T extends { id: string }>(atual: T[], definir: React.Dispatch<React.SetStateAction<T[]>>): React.Dispatch<React.SetStateAction<T[]>> =>
+        (valor) => {
+            const novos = typeof valor === 'function' ? valor(atual) : valor;
+            registrarTroca(atual, novos);
+            definir(novos);
+        };
     const [abaRelatorio, setAbaRelatorio] = useState<'relatorio' | 'invoices'>('relatorio');
     const [selectedBloqueio, setSelectedBloqueio] = useState<Bloqueio | null>(null);
     const [isCloudAutoBackupEnabled, setCloudAutoBackupEnabled] = useLocalStorage('controle_freelas_auto_cloud_backup', false);
@@ -233,12 +247,14 @@ const App: React.FC = () => {
 
     const handleRemoverAgenda = (post: PostMural) => {
         apagarEventoDoCompromisso(compromissos.find(c => c.post_id === post.id));
+        registrarTroca(compromissos, compromissos.filter(c => c.post_id !== post.id));
         setCompromissos(prev => prev.filter(c => c.post_id !== post.id));
         showToast('Removido da agenda.');
     };
 
     const handleRemoverCompromisso = (id: string) => {
         apagarEventoDoCompromisso(compromissos.find(c => c.id === id));
+        registrarTroca(compromissos, compromissos.filter(c => c.id !== id));
         setCompromissos(prev => prev.filter(c => c.id !== id));
         showToast('Compromisso removido da agenda.');
     };
@@ -324,7 +340,7 @@ const App: React.FC = () => {
             debounceTimeoutRef.current = setTimeout(async () => {
                 console.log("Auto-saving to cloud...");
                 try {
-                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
+                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
                 } catch (error) {
                     console.error("Auto cloud backup failed:", error);
                     showToast(isAuthError(error)
@@ -338,11 +354,11 @@ const App: React.FC = () => {
                 clearTimeout(debounceTimeoutRef.current);
             }
         };
-    }, [freelas, bloqueios, invoices, compromissos, perfil, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
+    }, [freelas, bloqueios, invoices, compromissos, perfil, excluidos, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
 
-    // On connecting to Google, reconcile local data with whatever is in the cloud:
-    // whichever has more freelas (or, if tied, is more recently updated) wins, and
-    // the result is saved back to Drive so both sides stay in sync.
+    // Ao conectar ao Google, JUNTA o aparelho com o que está no Drive (sincService): vale a versão
+    // mais recente de cada freela, o que foi lançado só de um lado passa para o outro, e o que foi
+    // apagado não volta. O resultado é gravado dos dois lados.
     useEffect(() => {
         if (!isLoggedIn) {
             hasReconciledCloudRef.current = false;
@@ -358,33 +374,44 @@ const App: React.FC = () => {
 
                 if (!cloudBackup) {
                     if (freelas.length > 0 || bloqueios.length > 0) {
-                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
+                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
                         showToast('Backup inicial salvo no Google Drive.', 'success');
                     }
                     setCloudReconciled(true);
                     return;
                 }
 
-                const localLatest = freelas.reduce((max, f) => {
-                    const t = f.updated_at || f.created_at || '';
-                    return t > max ? t : max;
-                }, '');
-
-                const cloudIsWinner =
-                    cloudBackup.data.length > freelas.length ||
-                    (cloudBackup.data.length === freelas.length && cloudBackup.timestamp > localLatest);
-
-                if (cloudIsWinner) {
-                    setFreelas(cloudBackup.data);
-                    // Backups antigos não têm bloqueios: nesse caso mantém os locais
-                    if (cloudBackup.bloqueios) setBloqueios(cloudBackup.bloqueios);
-                    if (cloudBackup.invoices) setInvoices(cloudBackup.invoices);
-                    if (cloudBackup.compromissos) setCompromissos(cloudBackup.compromissos);
-                    if (cloudBackup.perfil) setPerfil(cloudBackup.perfil);
-                    showToast('Dados mais recentes do Google Drive foram restaurados.', 'success');
-                } else if (freelas.length > 0 || bloqueios.length > 0) {
-                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
-                    showToast('Seus dados locais (mais recentes) foram salvos no Google Drive.', 'success');
+                const r = mesclarDados(
+                    { freelas, bloqueios, invoices, compromissos, perfil, excluidos },
+                    {
+                        freelas: cloudBackup.data,
+                        bloqueios: cloudBackup.bloqueios || [],
+                        invoices: cloudBackup.invoices || [],
+                        compromissos: cloudBackup.compromissos || [],
+                        perfil: cloudBackup.perfil || null,
+                        excluidos: cloudBackup.excluidos || {},
+                    },
+                );
+                setExcluidos(r.dados.excluidos);
+                if (r.mudouNoAparelho) {
+                    setFreelas(r.dados.freelas);
+                    setBloqueios(r.dados.bloqueios);
+                    setInvoices(r.dados.invoices);
+                    setCompromissos(r.dados.compromissos);
+                    if (r.dados.perfil) setPerfil(r.dados.perfil);
+                }
+                if (r.mudouNaNuvem) {
+                    await uploadBackup(r.dados.freelas, r.dados.bloqueios, r.dados.invoices,
+                        { compromissos: r.dados.compromissos, perfil: r.dados.perfil, excluidos: r.dados.excluidos });
+                }
+                if (r.mudouNoAparelho) {
+                    const partes = [
+                        r.recebidos > 0 ? `${r.recebidos} freela${r.recebidos > 1 ? 's' : ''} atualizado${r.recebidos > 1 ? 's' : ''} pelo Google Drive` : '',
+                        r.removidos > 0 ? `${r.removidos} excluído${r.removidos > 1 ? 's' : ''} em outro aparelho` : '',
+                    ].filter(Boolean);
+                    showToast(partes.length > 0 ? `Sincronizado: ${partes.join(' e ')}.` : 'Dados sincronizados com o Google Drive.', 'success', 5000);
+                } else if (r.mudouNaNuvem) {
+                    showToast('Suas alterações foram salvas no Google Drive.', 'success');
                 }
                 setCloudReconciled(true);
             } catch (error) {
@@ -440,12 +467,15 @@ const App: React.FC = () => {
         if (date < bloqueio.data_fim) {
             partes.push({ ...bloqueio, id: `bloqueio_${Date.now()}`, data_inicio: addDays(date, 1) });
         }
-        setBloqueios([...bloqueios.filter(b => b.id !== bloqueio.id), ...partes]);
+        const novos = [...bloqueios.filter(b => b.id !== bloqueio.id), ...partes];
+        registrarTroca(bloqueios, novos);
+        setBloqueios(novos);
         showToast(`${formatShortBR(date)} desbloqueado!`);
         setActiveModal(null);
     };
 
     const handleDesbloquearTudo = (bloqueio: Bloqueio) => {
+        registrarTroca(bloqueios, bloqueios.filter(b => b.id !== bloqueio.id));
         setBloqueios(bloqueios.filter(b => b.id !== bloqueio.id));
         showToast('Desbloqueado!');
         setActiveModal(null);
@@ -543,11 +573,13 @@ const App: React.FC = () => {
         ).filter(f => f.id !== id);
 
 
+        registrarTroca(freelas, updatedFreelas);
         setFreelas(updatedFreelas);
         // Excluir tem "Desfazer" por alguns segundos (o evento do Google Agenda, se havia, é recriado na próxima sincronização)
         showToast('Freela excluído.', 'success', 7000, freelaToDelete ? {
             rotulo: 'Desfazer',
             onClick: () => {
+                registrarTroca([], [freelaToDelete]);
                 setFreelas(prev => (prev.some(f => f.id === freelaToDelete.id)
                     ? prev
                     : [...prev, { ...freelaToDelete, google_calendar_event_id: null, conflictWith: undefined }]));
@@ -555,7 +587,7 @@ const App: React.FC = () => {
             },
         } : undefined);
         setActiveModal(null);
-    }, [freelas, setFreelas, showToast, isLoggedIn]);
+    }, [freelas, setFreelas, showToast, isLoggedIn, registrarTroca]);
 
 
     // ---- Invoices emitidas ----
@@ -597,6 +629,7 @@ const App: React.FC = () => {
             showToast('Invoice cancelada.');
         },
         excluir: (id) => {
+            registrarTroca(invoices, invoices.filter(i => i.id !== id));
             setInvoices(invoices.filter(i => i.id !== id));
             showToast('Invoice excluída.');
         },
@@ -766,13 +799,14 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={() => setActiveModal(null)}
                 freelas={freelas}
-                setFreelas={setFreelas}
+                setFreelas={trocarLista(freelas, setFreelas)}
                 bloqueios={bloqueios}
-                setBloqueios={setBloqueios}
+                setBloqueios={trocarLista(bloqueios, setBloqueios)}
                 invoices={invoices}
-                setInvoices={setInvoices}
+                setInvoices={trocarLista(invoices, setInvoices)}
                 compromissos={compromissos}
-                setCompromissos={setCompromissos}
+                setCompromissos={trocarLista(compromissos, setCompromissos)}
+                excluidos={excluidos}
                 perfil={perfil}
                 setPerfil={setPerfil}
                 showToast={showToast}
