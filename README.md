@@ -52,6 +52,7 @@ na aba **Actions** do repositório.
 | `scripts/testar-api.mjs` | Testes do servidor |
 | `docs/PRD-MURAL-DO-FREELA.md` | Parecer, decisões, fases e o que já foi feito |
 | `docs/MURAL-COMO-PUBLICAR.md` | Como publicar um post no Mural |
+| `docs/PATROCINIO.md` | Espaços de patrocínio, como publicar uma marca e como tirar o relatório |
 | `docs/SERVIDOR-DAS-CONTAS.md` | Como o servidor funciona, cópia de segurança e o que olhar se der erro |
 
 ## Chave do Google

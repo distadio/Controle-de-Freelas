@@ -12,7 +12,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/apple-touch-icon.png', 'politica-privacidade.html', 'termos-servico.html'],
+      includeAssets: ['icons/apple-touch-icon.png', 'politica-privacidade.html', 'termos-servico.html', 'anuncie.html'],
       manifest: {
         name: 'Controle de Freelas',
         short_name: 'Freelas',

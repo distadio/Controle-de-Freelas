@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import ReactDOM from 'react-dom';
 import { Freela } from '../types';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { nameKey } from '../services/textService';
@@ -6,16 +7,17 @@ import { periodoFreelaTexto } from '../services/bloqueioService';
 import { Marca, MARCA_PADRAO } from '../services/marcaService';
 import {
     InvoiceOps, InvoiceRegistro, InvoiceData, SituacaoInvoice, SITUACAO_INVOICE,
-    situacaoInvoice, gerarInvoicePdf, nomeArquivoInvoice,
+    situacaoInvoice, gerarInvoicePdf, nomeArquivoInvoice, prazoInvoice,
 } from '../services/invoiceService';
+import DadosCobrancaModal, { CHAVE_MARCA } from './modals/DadosCobrancaModal';
 
 interface InvoicesTabProps {
     freelas: Freela[];
     ops: InvoiceOps;
-    onIrParaRelatorio: () => void;
+    onNova: () => void; // abre a criação de uma invoice
 }
 
-type Filtro = 'todas' | 'abertas' | 'pagas' | 'canceladas';
+type Filtro = 'todas' | 'abertas' | 'vencidas' | 'pagas' | 'canceladas';
 
 const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
@@ -25,17 +27,26 @@ const hojeStr = () => {
 };
 const emAberto = (s: SituacaoInvoice) => s === 'aberta' || s === 'vencida' || s === 'parcial';
 
+const DICA_SITUACAO: Record<SituacaoInvoice, string> = {
+    paga: 'O pagamento desta invoice já entrou.',
+    parcial: 'Parte dos freelas desta invoice já foi marcada como paga, um a um.',
+    vencida: 'Passou do vencimento e ainda não foi paga.',
+    aberta: 'Enviada e aguardando o pagamento, dentro do prazo.',
+    cancelada: 'Invoice cancelada: não conta nos totais.',
+};
+
 const STATUS_FREELA: Record<string, { texto: string; cor: string }> = {
     pago: { texto: 'Pago', cor: 'text-green-700' },
     pendente: { texto: 'Pendente', cor: 'text-amber-700' },
     atrasada: { texto: 'Atrasado', cor: 'text-red-600' },
 };
 
-const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onIrParaRelatorio }) => {
+const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onNova }) => {
     const hoje = hojeStr();
     const [filtro, setFiltro] = useState<Filtro>('todas');
     const [busca, setBusca] = useState('');
     const [expandida, setExpandida] = useState<string | null>(null);
+    const [dadosAbertos, setDadosAbertos] = useState(false);
 
     const lista = useMemo(() => ops.lista
         .map(inv => ({ inv, ...situacaoInvoice(inv, freelas, hoje) }))
@@ -43,51 +54,95 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onIrParaRelator
     [ops.lista, freelas, hoje]);
 
     const abertas = lista.filter(x => emAberto(x.situacao));
+    const vencidas = lista.filter(x => x.situacao === 'vencida');
     const pagas = lista.filter(x => x.situacao === 'paga');
+    const soma = (xs: typeof lista) => xs.reduce((s, x) => s + x.inv.total, 0);
     const termo = nameKey(busca);
     const visiveis = lista
         .filter(x => filtro === 'todas'
             || (filtro === 'abertas' && emAberto(x.situacao))
+            || (filtro === 'vencidas' && x.situacao === 'vencida')
             || (filtro === 'pagas' && x.situacao === 'paga')
             || (filtro === 'canceladas' && x.situacao === 'cancelada'))
         .filter(x => !termo || nameKey(x.inv.contratante).includes(termo) || x.inv.numero.includes(termo));
 
+    // Ações que valem sempre: criar uma invoice e ajustar os dados que entram em todas
+    const acoes = (
+        <div className="grid grid-cols-5 gap-2">
+            <button
+                onClick={onNova}
+                className="col-span-3 bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl text-sm font-semibold shadow flex items-center justify-center gap-2"
+                data-dica="Monta uma cobrança em 3 etapas: escolher os serviços, definir vencimento e pagamento, conferir e enviar."
+            >
+                <span className="text-lg leading-none">+</span> Nova invoice
+            </button>
+            <button
+                onClick={() => setDadosAbertos(true)}
+                className="col-span-2 bg-white text-gray-800 border border-gray-300 py-3 rounded-xl text-sm font-semibold"
+                data-dica="Seu nome, CPF ou CNPJ, chave PIX, logo e cor. Preenche uma vez e vale para todas as invoices."
+            >
+                ⚙️ Meus dados
+            </button>
+        </div>
+    );
+    const janelaDeDados = dadosAbertos && ReactDOM.createPortal(
+        <DadosCobrancaModal isOpen={true} onClose={() => setDadosAbertos(false)} />,
+        document.getElementById('modal-root') || document.body,
+    );
+
     if (ops.lista.length === 0) {
         return (
-            <div className="bg-white rounded-xl shadow-sm p-6 text-center space-y-3">
-                <p className="text-4xl">🧾</p>
-                <p className="text-sm font-bold text-gray-900">Nenhuma invoice emitida ainda</p>
-                <p className="text-xs text-gray-600">
-                    Gere uma invoice na aba Relatório. Ela aparece aqui assim que for enviada ou baixada, para você dar baixa quando for paga e tirar a 2ª via.
-                </p>
-                <button onClick={onIrParaRelatorio} className="bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
-                    📊 Ir para o relatório
-                </button>
+            <div className="space-y-3">
+                <div className="bg-white rounded-xl shadow-sm p-6 text-center space-y-3">
+                    <p className="text-4xl">🧾</p>
+                    <p className="text-sm font-bold text-gray-900">Nenhuma invoice emitida ainda</p>
+                    <p className="text-xs text-gray-600">
+                        A invoice é a cobrança que você manda ao contratante: um PDF com os serviços, o total, o vencimento e o PIX.
+                        Depois de enviada, ela fica aqui para você dar baixa quando for paga e tirar a 2ª via.
+                    </p>
+                </div>
+                {acoes}
+                {janelaDeDados}
             </div>
         );
     }
 
-    const chips: { id: Filtro; texto: string }[] = [
-        { id: 'todas', texto: `Todas (${lista.length})` },
-        { id: 'abertas', texto: `Em aberto (${abertas.length})` },
-        { id: 'pagas', texto: `Pagas (${pagas.length})` },
-        { id: 'canceladas', texto: 'Canceladas' },
+    const chips: { id: Filtro; texto: string; dica: string }[] = [
+        { id: 'todas', texto: `Todas (${lista.length})`, dica: 'Mostra todas as invoices emitidas.' },
+        { id: 'abertas', texto: `Em aberto (${abertas.length})`, dica: 'Mostra só as que ainda não foram pagas.' },
+        ...(vencidas.length > 0 ? [{ id: 'vencidas' as Filtro, texto: `Vencidas (${vencidas.length})`, dica: 'Mostra só as que passaram do vencimento sem pagamento.' }] : []),
+        { id: 'pagas', texto: `Pagas (${pagas.length})`, dica: 'Mostra só as que já foram pagas.' },
+        { id: 'canceladas', texto: 'Canceladas', dica: 'Mostra só as invoices canceladas.' },
     ];
 
     return (
         <div className="space-y-3">
+            {acoes}
+
             <div className="grid grid-cols-2 gap-3">
-                <div className="bg-gradient-to-br from-amber-400 to-orange-500 text-white rounded-xl p-3 shadow">
-                    <p className="text-[10px] font-semibold uppercase opacity-90">A receber</p>
-                    <p className="text-lg font-bold">{brl(abertas.reduce((s, x) => s + x.inv.total, 0))}</p>
-                    <p className="text-[10px] opacity-90">{abertas.length} invoice{abertas.length !== 1 ? 's' : ''} em aberto</p>
+                <div className="bg-white rounded-xl shadow-sm p-3 border-l-4 border-amber-400" data-dica="Soma das invoices enviadas que ainda não foram pagas.">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">A receber</p>
+                    <p className="text-lg font-black text-gray-900 leading-tight">{brl(soma(abertas))}</p>
+                    <p className="text-[11px] text-gray-500">{abertas.length} invoice{abertas.length !== 1 ? 's' : ''} em aberto</p>
                 </div>
-                <div className="bg-gradient-to-br from-emerald-500 to-green-600 text-white rounded-xl p-3 shadow">
-                    <p className="text-[10px] font-semibold uppercase opacity-90">Recebido</p>
-                    <p className="text-lg font-bold">{brl(pagas.reduce((s, x) => s + x.inv.total, 0))}</p>
-                    <p className="text-[10px] opacity-90">{pagas.length} invoice{pagas.length !== 1 ? 's' : ''} paga{pagas.length !== 1 ? 's' : ''}</p>
+                <div className="bg-white rounded-xl shadow-sm p-3 border-l-4 border-green-500" data-dica="Soma das invoices que já foram pagas.">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Recebido</p>
+                    <p className="text-lg font-black text-gray-900 leading-tight">{brl(soma(pagas))}</p>
+                    <p className="text-[11px] text-gray-500">{pagas.length} invoice{pagas.length !== 1 ? 's' : ''} paga{pagas.length !== 1 ? 's' : ''}</p>
                 </div>
             </div>
+            {vencidas.length > 0 && (
+                <button
+                    onClick={() => setFiltro('vencidas')}
+                    className="w-full text-left bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2"
+                    data-dica="Mostra só as invoices vencidas, para você cobrar o contratante."
+                >
+                    <span className="text-xs font-semibold text-red-800">
+                        {vencidas.length} invoice{vencidas.length !== 1 ? 's' : ''} vencida{vencidas.length !== 1 ? 's' : ''}: {brl(soma(vencidas))}
+                    </span>
+                    <span className="text-xs font-bold text-red-700 flex-shrink-0">Ver</span>
+                </button>
+            )}
 
             <div className="bg-white rounded-xl shadow-sm p-3 space-y-2">
                 <div className="flex flex-wrap gap-1.5">
@@ -95,7 +150,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onIrParaRelator
                         <button
                             key={c.id}
                             onClick={() => setFiltro(c.id)}
+                            aria-pressed={filtro === c.id}
                             className={`text-xs font-semibold px-2.5 py-1.5 rounded-full ${filtro === c.id ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+                            data-dica={c.dica}
                         >
                             {c.texto}
                         </button>
@@ -106,7 +163,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onIrParaRelator
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Buscar por contratante ou nº"
                     aria-label="Buscar invoice"
-                    className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg text-sm"
+                    data-dica="Digite o nome do contratante ou o número da invoice para achar rápido."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                 />
             </div>
 
@@ -129,6 +187,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onIrParaRelator
                     ))}
                 </div>
             )}
+            {janelaDeDados}
         </div>
     );
 };
@@ -143,7 +202,7 @@ const CartaoInvoice: React.FC<{
     aberto: boolean;
     onAlternar: () => void;
 }> = ({ inv, situacao, pagaEm, freelas, ops, hoje, aberto, onAlternar }) => {
-    const [marca] = useLocalStorage<Marca>('controle_freelas_marca', MARCA_PADRAO);
+    const [marca] = useLocalStorage<Marca>(CHAVE_MARCA, MARCA_PADRAO);
     const [confirmar, setConfirmar] = useState<'pagar' | 'cancelar' | 'excluir' | null>(null);
     const [dataPagamento, setDataPagamento] = useState(hoje);
     const [gerando, setGerando] = useState(false);
@@ -164,6 +223,7 @@ const CartaoInvoice: React.FC<{
                 vencimento: inv.vencimento,
                 prestador: inv.prestador,
                 contratante: inv.contratante,
+                cliente: inv.cliente || null,
                 itens: inv.itens,
                 observacoes: inv.observacoes || undefined,
                 pix: inv.pix,
@@ -220,23 +280,32 @@ const CartaoInvoice: React.FC<{
         }
     };
 
+    const prazo = prazoInvoice(inv.vencimento, hoje);
+    const quando = situacao === 'paga'
+        ? (pagaEm ? `paga em ${dataBR(pagaEm)}` : 'paga')
+        : situacao === 'cancelada'
+            ? `emitida em ${dataBR(inv.emissao)}`
+            : `${prazo.texto} (${dataBR(inv.vencimento)})`;
+    const emCobranca = situacao !== 'cancelada' && situacao !== 'paga';
+    const botaoMenor = 'py-2.5 rounded-lg text-sm font-semibold';
+
     return (
         <div className={`bg-white rounded-xl shadow-sm overflow-hidden ${situacao === 'cancelada' ? 'opacity-70' : ''}`}>
-            <button onClick={onAlternar} className="w-full text-left p-3" aria-expanded={aberto}>
+            <button
+                onClick={onAlternar}
+                className="w-full text-left p-3"
+                aria-expanded={aberto}
+                data-dica={aberto ? 'Fecha os detalhes desta invoice.' : 'Abre os serviços desta invoice e as ações: dar baixa, 2ª via e cancelar.'}
+            >
                 <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <p className="text-sm font-bold text-gray-900">Nº {inv.numero}</p>
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${estilo.selo}`}>{estilo.texto}</span>
-                        </div>
-                        <p className="text-xs text-gray-700 truncate mt-0.5">{inv.contratante} • {n} serviço{n !== 1 ? 's' : ''}</p>
-                        <p className="text-[11px] text-gray-500">
-                            Emitida {dataBR(inv.emissao)} • {situacao === 'paga' && pagaEm ? `paga ${dataBR(pagaEm)}` : `vence ${dataBR(inv.vencimento)}`}
-                        </p>
+                        <p className="text-sm font-bold text-gray-900 truncate">{inv.contratante}</p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">Nº {inv.numero} • {n} serviço{n !== 1 ? 's' : ''}</p>
+                        <p className={`text-[11px] mt-0.5 ${emCobranca && prazo.vencida ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{quando}</p>
                     </div>
                     <div className="text-right flex-shrink-0">
                         <p className="text-base font-black text-gray-900 whitespace-nowrap">{brl(inv.total)}</p>
-                        <span className="text-[11px] text-gray-400">{aberto ? '▲' : '▼'}</span>
+                        <span className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${estilo.selo}`} data-dica={DICA_SITUACAO[situacao]}>{estilo.texto}</span>
                     </div>
                 </div>
             </button>
@@ -253,7 +322,7 @@ const CartaoInvoice: React.FC<{
                                         <p className="text-gray-800 font-semibold truncate">{item.descricao}</p>
                                         <p className="text-gray-500">
                                             {periodoFreelaTexto(item)}
-                                            {st ? <span className={`font-semibold ${st.cor}`}> • {st.texto}</span> : <span className="text-gray-400"> • freela excluído</span>}
+                                            {st ? <span className={`font-semibold ${st.cor}`} data-dica="Situação de hoje deste freela na sua agenda."> • {st.texto}</span> : <span className="text-gray-400" data-dica="Este freela foi apagado da agenda depois da emissão. A invoice guarda os dados dele."> • freela excluído</span>}
                                         </p>
                                     </div>
                                     <span className="font-bold text-gray-900 whitespace-nowrap">{brl(item.valor)}</span>
@@ -262,72 +331,76 @@ const CartaoInvoice: React.FC<{
                         })}
                     </ul>
 
-                    {/* Pagamento */}
-                    {situacao !== 'cancelada' && situacao !== 'paga' && (
-                        confirmar === 'pagar' ? (
-                            <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 space-y-2">
-                                <p className="text-xs text-green-900 font-semibold">
-                                    Os {n} freela{n !== 1 ? 's' : ''} desta invoice {n !== 1 ? 'serão marcados' : 'será marcado'} como pago{n !== 1 ? 's' : ''}.
-                                </p>
-                                <label className="block text-xs text-green-900">
-                                    Data do pagamento
-                                    <input type="date" value={dataPagamento} max={hoje} onChange={(e) => setDataPagamento(e.target.value)} className="w-full mt-1 p-2 border border-green-300 rounded-lg text-sm" />
-                                </label>
-                                <div className="grid grid-cols-2 gap-2">
-                                    <button onClick={() => { ops.pagar(inv.id, dataPagamento || hoje); setConfirmar(null); setSegundaVia(null); }} className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
-                                        Confirmar pagamento
-                                    </button>
-                                    <button onClick={() => setConfirmar(null)} className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
-                                </div>
+                    {/* Baixa do pagamento */}
+                    {emCobranca && confirmar === 'pagar' && (
+                        <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 space-y-2">
+                            <p className="text-xs text-green-900 font-semibold">
+                                Os {n} freela{n !== 1 ? 's' : ''} desta invoice {n !== 1 ? 'serão marcados' : 'será marcado'} como pago{n !== 1 ? 's' : ''}.
+                            </p>
+                            <label className="block text-xs text-green-900" data-dica="O dia em que o dinheiro entrou. Vale para todos os freelas desta invoice.">
+                                Data do pagamento
+                                <input type="date" value={dataPagamento} max={hoje} onChange={(e) => setDataPagamento(e.target.value)} className="w-full mt-1 p-2 border border-green-300 rounded-lg text-sm" />
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button onClick={() => { ops.pagar(inv.id, dataPagamento || hoje); setConfirmar(null); setSegundaVia(null); }} className={`bg-green-600 hover:bg-green-700 text-white ${botaoMenor}`} data-dica="Marca a invoice e os freelas dela como pagos nesta data.">
+                                    Confirmar
+                                </button>
+                                <button onClick={() => setConfirmar(null)} className={`bg-gray-100 text-gray-700 ${botaoMenor}`} data-dica="Volta sem dar baixa.">Voltar</button>
                             </div>
-                        ) : (
-                            <button onClick={() => setConfirmar('pagar')} className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-lg text-sm font-semibold">
-                                ✅ Marcar invoice como paga
-                            </button>
-                        )
+                        </div>
                     )}
                     {situacao === 'paga' && (
                         <div className="flex items-center justify-between gap-2 bg-green-50 border border-green-200 rounded-lg p-2.5">
                             <p className="text-xs text-green-900 font-semibold">
-                                {inv.paga_em ? `✅ Paga em ${dataBR(inv.paga_em)}` : '✅ Todos os freelas já foram pagos'}
+                                {inv.paga_em ? `Paga em ${dataBR(inv.paga_em)}` : 'Todos os freelas já foram pagos'}
                             </p>
                             {inv.paga_em && (
-                                <button onClick={() => { ops.desfazerPagamento(inv.id); setSegundaVia(null); }} className="text-xs font-semibold text-green-800 underline">
+                                <button onClick={() => { ops.desfazerPagamento(inv.id); setSegundaVia(null); }} className="text-xs font-semibold text-green-800 underline" data-dica="Desfaz a baixa: a invoice volta a ficar em aberto e os freelas que ela marcou voltam a pendentes.">
                                     Desfazer
                                 </button>
                             )}
                         </div>
                     )}
 
-                    {/* 2ª via */}
-                    {segundaVia ? (
+                    {/* 2ª via pronta: o que fazer com ela */}
+                    {segundaVia && (
                         <div className="bg-gray-50 rounded-lg p-2.5 space-y-2">
-                            <p className="text-xs font-bold text-gray-800 text-center">🖨️ 2ª via pronta{situacao === 'paga' ? ' (recibo, com "PAGO")' : ''}</p>
+                            <p className="text-xs font-bold text-gray-800 text-center">{situacao === 'paga' ? 'Recibo pronto (2ª via com "PAGO")' : '2ª via pronta'}</p>
                             <div className="grid grid-cols-3 gap-2">
-                                <button onClick={enviar} className="bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-semibold">📤 Enviar</button>
-                                <button onClick={abrir} className="bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg text-xs font-semibold">🖨️ Imprimir</button>
-                                <button onClick={baixar} className="bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 rounded-lg text-xs font-semibold">⬇️ Baixar</button>
+                                <button onClick={enviar} className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-xs font-semibold" data-dica="Abre o WhatsApp, o e-mail ou outro app com o PDF anexado.">📤 Enviar</button>
+                                <button onClick={abrir} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-xs font-semibold" data-dica="Abre o PDF numa nova aba, para ver ou imprimir.">👁️ Ver</button>
+                                <button onClick={baixar} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-xs font-semibold" data-dica="Salva o PDF no aparelho.">⬇️ Baixar</button>
                             </div>
                         </div>
-                    ) : (
-                        <button onClick={gerarSegundaVia} disabled={gerando} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60">
-                            {gerando ? 'Gerando 2ª via...' : '🖨️ Gerar 2ª via'}
-                        </button>
+                    )}
+
+                    {/* Ações */}
+                    {confirmar !== 'pagar' && !segundaVia && (
+                        <div className={`grid gap-2 ${emCobranca ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                            {emCobranca && (
+                                <button onClick={() => setConfirmar('pagar')} className={`bg-green-600 hover:bg-green-700 text-white ${botaoMenor}`} data-dica="Dá baixa: informa a data do pagamento e marca os freelas desta invoice como pagos.">
+                                    ✅ Recebi
+                                </button>
+                            )}
+                            <button onClick={gerarSegundaVia} disabled={gerando} className={`bg-white border border-gray-300 text-gray-800 disabled:opacity-60 ${botaoMenor}`} data-dica={situacao === 'paga' ? 'Monta o recibo: o mesmo PDF com o selo de pago, sem o PIX.' : 'Monta de novo o PDF desta invoice, igual ao que foi enviado.'}>
+                                {gerando ? 'Montando…' : situacao === 'paga' ? '📄 Recibo' : '📄 2ª via'}
+                            </button>
+                        </div>
                     )}
                     {aviso && <p className="text-xs text-amber-700 font-semibold" role="status">{aviso}</p>}
 
                     {/* Cancelar / excluir */}
-                    {situacao !== 'cancelada' && situacao !== 'paga' && (
+                    {emCobranca && (
                         confirmar === 'cancelar' ? (
                             <div className="bg-red-50 border-2 border-red-200 rounded-lg p-3 space-y-2">
                                 <p className="text-xs text-red-900 font-semibold">Cancelar a invoice {inv.numero}? Ela continua na lista como cancelada e os freelas não mudam.</p>
                                 <div className="grid grid-cols-2 gap-2">
-                                    <button onClick={() => { ops.cancelar(inv.id); setConfirmar(null); }} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Cancelar invoice</button>
-                                    <button onClick={() => setConfirmar(null)} className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
+                                    <button onClick={() => { ops.cancelar(inv.id); setConfirmar(null); }} className={`bg-red-600 hover:bg-red-700 text-white ${botaoMenor}`} data-dica="Confirma o cancelamento. Os freelas ficam livres para entrar em outra invoice.">Cancelar invoice</button>
+                                    <button onClick={() => setConfirmar(null)} className={`bg-gray-100 text-gray-700 ${botaoMenor}`} data-dica="Volta sem cancelar.">Voltar</button>
                                 </div>
                             </div>
-                        ) : (
-                            <button onClick={() => setConfirmar('cancelar')} className="w-full text-xs font-semibold text-red-600 py-1">Cancelar esta invoice</button>
+                        ) : confirmar !== 'pagar' && (
+                            <button onClick={() => setConfirmar('cancelar')} className="w-full text-xs font-semibold text-red-600 py-1" data-dica="Use quando a cobrança não vale mais (erro, serviço desmarcado). Pede confirmação antes.">Cancelar esta invoice</button>
                         )
                     )}
                     {situacao === 'cancelada' && (
@@ -335,12 +408,12 @@ const CartaoInvoice: React.FC<{
                             <div className="bg-red-50 border-2 border-red-200 rounded-lg p-3 space-y-2">
                                 <p className="text-xs text-red-900 font-semibold">Excluir de vez a invoice {inv.numero}? Isso não pode ser desfeito.</p>
                                 <div className="grid grid-cols-2 gap-2">
-                                    <button onClick={() => ops.excluir(inv.id)} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Excluir</button>
-                                    <button onClick={() => setConfirmar(null)} className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
+                                    <button onClick={() => ops.excluir(inv.id)} className={`bg-red-600 hover:bg-red-700 text-white ${botaoMenor}`} data-dica="Apaga esta invoice da lista para sempre.">Excluir</button>
+                                    <button onClick={() => setConfirmar(null)} className={`bg-gray-100 text-gray-700 ${botaoMenor}`} data-dica="Volta sem excluir.">Voltar</button>
                                 </div>
                             </div>
                         ) : (
-                            <button onClick={() => setConfirmar('excluir')} className="w-full text-xs font-semibold text-red-600 py-1">Excluir invoice cancelada</button>
+                            <button onClick={() => setConfirmar('excluir')} className="w-full text-xs font-semibold text-red-600 py-1" data-dica="Tira esta invoice cancelada da lista. Pede confirmação antes.">Excluir invoice cancelada</button>
                         )
                     )}
                 </div>

@@ -83,26 +83,26 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
         >
             <div className="flex justify-between items-center text-sm mb-2">
                 <div>
-                    <div className="text-green-400 font-semibold">Total: <span>{formatCurrency(monthData.total)}</span></div>
-                    <div className="text-yellow-400 font-semibold">A receber: <span>{formatCurrency(monthData.pending)}</span></div>
+                    <div data-dica="Soma de todos os freelas deste mês, pagos ou não." className="text-green-400 font-semibold">Total: <span>{formatCurrency(monthData.total)}</span></div>
+                    <div data-dica="Quanto ainda falta você receber dos freelas deste mês." className="text-yellow-400 font-semibold">A receber: <span>{formatCurrency(monthData.pending)}</span></div>
                 </div>
                 <div className="text-right">
-                    <div className="text-gray-300">Pagos: <span>{monthData.paidCount}</span></div>
-                    <div className="text-gray-300">Pendentes: <span>{monthData.pendingCount}</span></div>
+                    <div data-dica="Quantidade de freelas do mês que já foram pagos." className="text-gray-300">Pagos: <span>{monthData.paidCount}</span></div>
+                    <div data-dica="Quantidade de freelas do mês que ainda não foram pagos." className="text-gray-300">Pendentes: <span>{monthData.pendingCount}</span></div>
                 </div>
             </div>
             <div
                 className="border-t border-white/20 pt-2 cursor-pointer hover:bg-white/5 -mx-2 px-2 rounded transition-colors"
                 onClick={onOpenMeiConfig}
-                title="Toque para configurar o limite MEI"
+                data-dica="Mostra quanto você já declarou de MEI. Toque para mudar o limite."
             >
                 <div className="flex justify-between items-center text-xs font-semibold text-gray-300">
-                    <span>
+                    <span data-dica="Total declarado no MEI neste mês, comparado com o limite mensal.">
                         MEI mês: <span className={meiColorClass}>{formatCurrency(monthData.totalMei)}</span> / <span className="text-blue-300">{formatCurrency(limiteMensal)}</span>
                     </span>
-                    <span className="opacity-60">⚙️</span>
+                    <span data-dica="Abre a configuração do limite MEI." className="opacity-60">⚙️</span>
                 </div>
-                <div className="text-xs font-semibold text-gray-300 mt-0.5">
+                <div data-dica="Total declarado no MEI neste ano, comparado com o limite anual." className="text-xs font-semibold text-gray-300 mt-0.5">
                     MEI ano: <span className={meiAnoColorClass}>{formatCurrency(monthData.totalMeiAno)}</span> / <span className="text-blue-300">{formatCurrency(limiteAnual)}</span>
                 </div>
             </div>

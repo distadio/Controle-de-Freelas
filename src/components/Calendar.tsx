@@ -107,18 +107,19 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, co
                 className={cellClasses}
                 onClick={() => onDayClick(dateString)}
                 data-holiday-name={holiday?.name}
-                title={titulo}
+                data-dica={titulo ? `${titulo}.` : holiday ? `${holiday.name}. Toque para ver ou adicionar freelas neste dia.` : 'Toque para ver ou adicionar freelas neste dia.'}
             >
                 {holiday && (
                     <span
+                        data-dica={`Feriado ${holiday.type === 'nacional' ? 'nacional' : 'local'}: ${holiday.name}.`}
                         className={`absolute top-1 right-1 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold text-white ${holiday.type === 'nacional' ? 'bg-orange-500' : 'bg-blue-500'}`}
                     >!</span>
                 )}
                 {festival && (
-                    <span className={`absolute top-1 left-1 w-2 h-2 rounded-full border border-white/70 ${statusDot[festival.status] || statusDot.pendente}`} />
+                    <span data-dica={`Situação do pagamento do festival: ${festival.status}.`} className={`absolute top-1 left-1 w-2 h-2 rounded-full border border-white/70 ${statusDot[festival.status] || statusDot.pendente}`} />
                 )}
                 {compromisso && (
-                    <span className={`absolute top-0.5 ${festival ? 'left-4' : 'left-1'} text-[10px] leading-none`} aria-label="Compromisso do Mural">📌</span>
+                    <span className={`absolute top-0.5 ${festival ? 'left-4' : 'left-1'} text-[10px] leading-none`} aria-label="Compromisso do Mural" data-dica="Compromisso sem cachê que veio do Mural, como curso ou workshop.">📌</span>
                 )}
                 <span>{day}</span>
                 {rotulo ? (
@@ -128,7 +129,7 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, co
                 ) : dailyFreelas.length > 0 && (
                     <div className="absolute bottom-1 left-0 right-0 flex flex-wrap gap-px justify-center items-center max-h-4 overflow-hidden">
                         {dailyFreelas.slice(0, 4).map(f => (
-                             <span key={f.id} className="text-[10px] leading-none opacity-90" title={f.sub ? `${f.descricao} — sub: ${f.sub.nome}` : f.entrega ? `Entrega: ${f.descricao}` : f.descricao}>
+                             <span key={f.id} className="text-[10px] leading-none opacity-90" data-dica={f.sub ? `${f.descricao} — sub: ${f.sub.nome}.` : f.entrega ? `Entrega: ${f.descricao}.` : `${f.descricao}.`}>
                                 {f.sub ? '🔁' : f.entrega ? (f.entrega.entregue ? '✅' : '📦') : (CategoriaIcons[f.categoria] || CategoriaIcons['outro'])}
                             </span>
                         ))}

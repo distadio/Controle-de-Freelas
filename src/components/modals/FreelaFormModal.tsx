@@ -26,10 +26,10 @@ interface FreelaFormModalProps {
 
 type Justificativa = 'ferias' | 'festival' | 'outros';
 
-const JUSTIFICATIVAS: { id: Justificativa; icon: string; titulo: string; desc: string }[] = [
-    { id: 'ferias', icon: '🏖️', titulo: 'Férias', desc: 'Data fica indisponível' },
-    { id: 'festival', icon: '🎪', titulo: 'Festival ou cachê único', desc: 'Vários dias, valor único' },
-    { id: 'outros', icon: '📌', titulo: 'Outros', desc: 'Doença, pessoal...' },
+const JUSTIFICATIVAS: { id: Justificativa; icon: string; titulo: string; desc: string; dica: string }[] = [
+    { id: 'ferias', icon: '🏖️', titulo: 'Férias', desc: 'Data fica indisponível', dica: 'Bloqueia o período como férias; nenhum freela novo entra nessas datas.' },
+    { id: 'festival', icon: '🎪', titulo: 'Festival ou cachê único', desc: 'Vários dias, valor único', dica: 'Cadastra um festival de vários dias com um cachê só para todo o período.' },
+    { id: 'outros', icon: '📌', titulo: 'Outros', desc: 'Doença, pessoal...', dica: 'Bloqueia o período por outro motivo, como doença ou compromisso pessoal.' },
 ];
 
 const MAX_DIAS = 366;
@@ -422,6 +422,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                     <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl">
                         <button
                             type="button"
+                            data-dica="Cadastra um freela, um trabalho com valor para receber."
                             onClick={() => setModo('freela')}
                             className={`py-2 rounded-lg text-sm font-bold transition-colors ${modo === 'freela' ? 'bg-blue-600 text-white shadow' : 'text-gray-600'}`}
                         >
@@ -429,6 +430,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         </button>
                         <button
                             type="button"
+                            data-dica="Marca dias em que você não pode trabalhar, como férias ou doença."
                             onClick={() => setModo('bloqueio')}
                             className={`py-2 rounded-lg text-sm font-bold transition-colors ${modo === 'bloqueio' ? 'bg-gray-700 text-white shadow' : 'text-gray-600'}`}
                         >
@@ -438,13 +440,14 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                 )}
 
                 {modo === 'bloqueio' && (
-                    <div>
+                    <div data-dica="Escolha por que você está bloqueando esta data.">
                         <span className={labelClass}>Justificativa *</span>
                         <div className="grid grid-cols-3 gap-2">
                             {JUSTIFICATIVAS.map(j => (
                                 <button
                                     key={j.id}
                                     type="button"
+                                    data-dica={j.dica}
                                     onClick={() => escolherJustificativa(j.id)}
                                     className={`p-2 rounded-xl border-2 text-center transition-colors ${justificativa === j.id ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white'}`}
                                 >
@@ -459,16 +462,16 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
 
                 {modo === 'bloqueio' && !festivalMode && (
                     <>
-                        <div>
+                        <div data-dica="Primeiro dia que ficará bloqueado.">
                             <label htmlFor="dataInicioBloqueio" className={labelClass}>Data de início *</label>
                             <input type="date" id="dataInicioBloqueio" name="data_evento" value={inicio} onChange={handleChange} required className={inputClass} />
                         </div>
                         <div className="space-y-2">
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label data-dica="O bloqueio vale só para a data de início." className="flex items-center gap-3 cursor-pointer">
                                 <input type="radio" name="periodo" checked={periodo === 'dia'} onChange={() => setPeriodo('dia')} className="w-5 h-5" />
                                 <span className="text-sm font-medium text-gray-800">Bloquear apenas este dia</span>
                             </label>
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label data-dica="O bloqueio vale do dia de início até uma data de término que você escolher." className="flex items-center gap-3 cursor-pointer">
                                 <input
                                     type="radio"
                                     name="periodo"
@@ -479,7 +482,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 <span className="text-sm font-medium text-gray-800">Bloquear até uma data</span>
                             </label>
                             {periodo === 'intervalo' && (
-                                <div>
+                                <div data-dica="Último dia do bloqueio, que continua valendo até essa data.">
                                     <label htmlFor="dataFimBloqueio" className={labelClass}>Data de término *</label>
                                     <input type="date" id="dataFimBloqueio" value={dataFim} min={inicio} onChange={(e) => setDataFim(e.target.value)} required className={inputClass} />
                                     {diasPeriodo > 1 && <p className="text-xs text-gray-600 mt-1">{diasPeriodo} dias bloqueados</p>}
@@ -487,7 +490,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                             )}
                         </div>
                         {justificativa === 'outros' && (
-                            <div>
+                            <div data-dica="Se quiser, escreva o motivo do bloqueio só para você lembrar.">
                                 <label htmlFor="motivoBloqueio" className={labelClass}>Motivo (opcional)</label>
                                 <input
                                     type="text"
@@ -513,26 +516,26 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                 {mostraCamposFreela && (
                     <>
                         {festivalMode && (
-                            <div className="bg-violet-50 border-2 border-violet-200 rounded-lg p-3 text-xs text-gray-700">
+                            <div data-dica="Festival tem um cachê único para vários dias e as datas ficam bloqueadas." className="bg-violet-50 border-2 border-violet-200 rounded-lg p-3 text-xs text-gray-700">
                                 🎪 Todos os campos são obrigatórios. O <strong>cachê é único</strong> para todo o período e as datas ficam bloqueadas no calendário.
                             </div>
                         )}
-                        <div>
+                        <div data-dica="Nome do freela para você reconhecer na agenda.">
                             <label htmlFor="descricao" className={labelClass}>{festivalMode ? 'Nome do festival *' : 'Descrição *'}</label>
                             <input type="text" id="descricao" name="descricao" value={formData.descricao || ''} onChange={handleChange} maxLength={100} required className={inputClass} placeholder={festivalMode ? 'Ex: Rock in Rio' : 'Ex: Show no Bar do João'} />
                         </div>
-                        <div>
+                        <div data-dica="Quanto você vai receber por este freela.">
                             <label htmlFor="valor" className={labelClass}>{festivalMode ? 'Cachê único do período (R$) *' : 'Valor (R$) *'}</label>
                             <input type="number" inputMode="decimal" id="valor" name="valor" value={formData.valor || ''} onChange={handleValorChange} step="0.01" min="0.01" required className={inputClass} placeholder="0,00" />
                         </div>
                         {festivalMode ? (
                             <div>
                                 <div className="grid grid-cols-2 gap-3">
-                                    <div>
+                                    <div data-dica="Primeiro dia do festival.">
                                         <label htmlFor="dataEvento" className={labelClass}>Data de início *</label>
                                         <input type="date" id="dataEvento" name="data_evento" value={inicio} onChange={handleChange} required className={inputClass} />
                                     </div>
-                                    <div>
+                                    <div data-dica="Último dia do festival; o cachê vale para todo o período.">
                                         <label htmlFor="dataFimFestival" className={labelClass}>Data de término *</label>
                                         <input type="date" id="dataFimFestival" value={dataFim} min={inicio ? addDays(inicio, 1) : undefined} onChange={(e) => setDataFim(e.target.value)} required className={inputClass} />
                                     </div>
@@ -544,6 +547,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl">
                                     <button
                                         type="button"
+                                        data-dica="Freela com dia e horário marcados para estar presente."
                                         onClick={() => escolherModoAgenda(false)}
                                         className={`py-2 rounded-lg text-sm font-bold transition-colors ${!modoEntrega ? 'bg-blue-600 text-white shadow' : 'text-gray-600'}`}
                                     >
@@ -551,20 +555,21 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                     </button>
                                     <button
                                         type="button"
+                                        data-dica="Trabalho com data limite para entregar, sem horário fixo."
                                         onClick={() => escolherModoAgenda(true)}
                                         className={`py-2 rounded-lg text-sm font-bold transition-colors ${modoEntrega ? 'bg-orange-500 text-white shadow' : 'text-gray-600'}`}
                                     >
                                         📦 Prazo de entrega
                                     </button>
                                 </div>
-                                <div>
+                                <div data-dica={modoEntrega ? 'Dia limite para entregar o trabalho.' : 'Dia em que o freela acontece.'}>
                                     <label htmlFor="dataEvento" className={labelClass}>{modoEntrega ? 'Data de entrega (deadline) *' : 'Data do Evento *'}</label>
                                     <input type="date" id="dataEvento" name="data_evento" value={inicio} onChange={handleChange} required className={inputClass} />
                                 </div>
                             </>
                         )}
                         {modoEntrega ? (
-                            <div>
+                            <div data-dica="Hora limite para entregar o trabalho; pode deixar em branco.">
                                 <label htmlFor="entregaHora" className={labelClass}>Entregar até (hora, opcional)</label>
                                 <input
                                     type="time"
@@ -579,64 +584,64 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                             </div>
                         ) : (
                         <div className="grid grid-cols-2 gap-3">
-                            <div>
+                            <div data-dica="Hora em que o trabalho começa.">
                                 <label htmlFor="horarioInicio" className={labelClass}>Horário Início{ast}</label>
                                 <input type="time" id="horarioInicio" name="horario_inicio" value={formData.horario_inicio || ''} onChange={handleChange} required={req} className={inputClass} />
                             </div>
-                            <div>
+                            <div data-dica="Hora em que o trabalho termina; se passar da meia-noite, o app entende.">
                                 <label htmlFor="horarioFim" className={labelClass}>Horário Fim{ast}</label>
                                 <input type="time" id="horarioFim" name="horario_fim" value={formData.horario_fim || ''} onChange={handleChange} required={req} className={inputClass} />
                             </div>
                         </div>
                         )}
                         {cargaHoraria && !modoEntrega && (
-                            <div className="text-center text-sm font-medium text-gray-700 bg-gray-100 p-2 rounded-lg -mt-2 border border-gray-200">
+                            <div data-dica="Tempo total de trabalho, calculado pelo horário de início e fim." className="text-center text-sm font-medium text-gray-700 bg-gray-100 p-2 rounded-lg -mt-2 border border-gray-200">
                                 {cargaHoraria}
                             </div>
                         )}
-                        <div>
+                        <div data-dica="Dia combinado para o contratante pagar você.">
                             <label htmlFor="dataVencimento" className={labelClass}>Vencimento do pagamento{ast}</label>
                             <input type="date" id="dataVencimento" name="data_vencimento" value={formData.data_vencimento || ''} onChange={handleChange} required={req} className={inputClass} />
                         </div>
-                        <div>
+                        <div data-dica="Que tipo de trabalho é, como show, evento ou gravação.">
                             <label htmlFor="tipoServico" className={labelClass}>Tipo de Serviço{ast}</label>
                             <select id="tipoServico" name="tipo_servico" value={formData.tipo_servico || ''} onChange={handleChange} required={req} className={inputClass}>
                                 {Object.values(TipoServico).map(v => <option key={v} value={v}>{rotuloTipoServico(v)}</option>)}
                             </select>
                         </div>
-                        <div>
+                        <div data-dica="Sua função neste freela, como som, luz ou vídeo.">
                             <label htmlFor="categoria" className={labelClass}>Categoria{ast}</label>
                             <select id="categoria" name="categoria" value={formData.categoria || ''} onChange={handleChange} required={req} className={inputClass}>
                                 {Object.values(Categoria).map(v => <option key={v} value={v}>{rotuloCategoria(v)}</option>)}
                             </select>
                         </div>
                         {formData.categoria === 'outro' && (
-                            <div>
+                            <div data-dica="Escreva o nome da sua função, já que não está na lista.">
                                 <label htmlFor="categoria_customizada" className={labelClass}>Especifique a Categoria *</label>
                                 <input type="text" id="categoria_customizada" name="categoria_customizada" value={formData.categoria_customizada || ''} onChange={handleChange} required className={inputClass} placeholder="Ex: Roadie" />
                             </div>
                         )}
-                        <div>
+                        <div data-dica="Onde o freela acontece. Locais já usados aparecem como sugestão.">
                             <label htmlFor="local" className={labelClass}>Local{ast}</label>
                             <input type="text" id="local" name="local" list="locais-sugeridos" value={formData.local || ''} onChange={handleChange} required={req} className={inputClass} placeholder="Ex: Teatro Municipal" />
                             <datalist id="locais-sugeridos">
                                 {locais.map(l => <option key={l} value={l} />)}
                             </datalist>
                         </div>
-                        <div>
+                        <div data-dica="Quem contratou você. Nomes já usados aparecem como sugestão.">
                             <label htmlFor="contratante" className={labelClass}>Contratante{ast}</label>
                             <input type="text" id="contratante" name="contratante" list="contratantes-sugeridos" value={formData.contratante || ''} onChange={handleChange} required={req} className={inputClass} placeholder="Ex: João Silva" />
                             <datalist id="contratantes-sugeridos">
                                 {contratantes.map(c => <option key={c} value={c} />)}
                             </datalist>
                         </div>
-                        <div>
+                        <div data-dica="Espaço livre para anotar detalhes do freela.">
                             <label htmlFor="observacoes" className={labelClass}>Observações</label>
                             <textarea id="observacoes" name="observacoes" value={formData.observacoes || ''} onChange={handleChange} rows={3} className={inputClass} placeholder="Informações adicionais..."></textarea>
                         </div>
                         <div className="bg-teal-50 border-2 border-teal-200 rounded-lg p-4 space-y-3">
                             {!sub ? (
-                                <button type="button" onClick={() => alterarSub({})} className="w-full flex items-center gap-3 text-left">
+                                <button type="button" data-dica="Coloca alguém no seu lugar neste freela; você paga o sub e a data fica livre." onClick={() => alterarSub({})} className="w-full flex items-center gap-3 text-left">
                                     <span className="text-2xl">🔁</span>
                                     <div>
                                         <div className="font-semibold text-gray-900">➕ Adicionar sub</div>
@@ -646,27 +651,28 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                             ) : (
                                 <>
                                     <div className="flex items-center justify-between">
-                                        <span className="font-semibold text-gray-900">🔁 Sub no meu lugar</span>
-                                        <button type="button" onClick={() => setFormData(prev => ({ ...prev, sub: null }))} className="text-xs font-semibold text-red-600 underline">
+                                        <span data-dica="Este freela será feito por um sub no seu lugar." className="font-semibold text-gray-900">🔁 Sub no meu lugar</span>
+                                        <button type="button" data-dica="Tira o sub; você volta a ser quem faz este freela." onClick={() => setFormData(prev => ({ ...prev, sub: null }))} className="text-xs font-semibold text-red-600 underline">
                                             Remover sub
                                         </button>
                                     </div>
-                                    <div>
+                                    <div data-dica="Nome de quem vai no seu lugar. Nomes já usados aparecem como sugestão.">
                                         <label htmlFor="subNome" className={labelClass}>Nome do sub *</label>
                                         <input type="text" id="subNome" list="subs-sugeridos" value={sub.nome} onChange={(e) => alterarNomeSub(e.target.value)} required maxLength={60} className={inputClass} placeholder="Quem vai no seu lugar" />
                                         <datalist id="subs-sugeridos">
                                             {subsSugeridos.map(s => <option key={s.nome} value={s.nome} />)}
                                         </datalist>
                                     </div>
-                                    <div>
+                                    <div data-dica="WhatsApp do sub, para você falar com ele depois.">
                                         <label htmlFor="subContato" className={labelClass}>WhatsApp do sub</label>
                                         <input type="tel" id="subContato" value={sub.contato || ''} onChange={(e) => alterarSub({ contato: e.target.value })} className={inputClass} placeholder="(11) 99999-9999" />
                                     </div>
-                                    <div>
+                                    <div data-dica="Defina quanto do cachê você repassa ao sub.">
                                         <span className={labelClass}>Quanto vai para o sub? *</span>
                                         <div className="grid grid-cols-2 gap-2">
                                             <button
                                                 type="button"
+                                                data-dica="Repassa todo o valor do freela ao sub."
                                                 onClick={() => alterarSub({ integral: true })}
                                                 className={`p-2 rounded-lg border-2 text-sm font-semibold bg-white text-gray-900 ${sub.integral ? 'border-teal-600' : 'border-gray-200'}`}
                                             >
@@ -675,6 +681,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                             </button>
                                             <button
                                                 type="button"
+                                                data-dica="Repassa ao sub só uma parte do valor, que você digita."
                                                 onClick={() => alterarSub({ integral: false })}
                                                 className={`p-2 rounded-lg border-2 text-sm font-semibold bg-white text-gray-900 ${!sub.integral ? 'border-teal-600' : 'border-gray-200'}`}
                                             >
@@ -683,7 +690,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                             </button>
                                         </div>
                                         {!sub.integral && (
-                                            <div className="mt-2">
+                                            <div data-dica="Quanto você vai pagar ao sub por este freela." className="mt-2">
                                                 <label htmlFor="subValor" className={labelClass}>Valor do repasse (R$) *</label>
                                                 <input
                                                     type="number"
@@ -704,7 +711,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                             const repasse = sub.integral ? valor : (sub.valor || 0);
                                             const sobra = valor - repasse;
                                             return (
-                                                <p className="text-xs text-gray-700 mt-2">
+                                                <p data-dica="Conta rápida: o que você recebe, o que repassa ao sub e o que sobra para você." className="text-xs text-gray-700 mt-2">
                                                     Você recebe {brl(valor)} do contratante, repassa {brl(repasse)} e{' '}
                                                     {sobra >= 0
                                                         ? <>fica com <strong className="text-teal-700">{brl(sobra)}</strong>.</>
@@ -713,7 +720,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                             );
                                         })()}
                                     </div>
-                                    <label className="flex items-center gap-3 cursor-pointer">
+                                    <label data-dica="Marque quando você já tiver pago o sub por este freela." className="flex items-center gap-3 cursor-pointer">
                                         <input type="checkbox" checked={sub.pago} onChange={(e) => alterarSub({ pago: e.target.checked, data_pagamento: null })} className="w-5 h-5" />
                                         <span className="text-sm font-medium text-gray-800">Já paguei o sub</span>
                                     </label>
@@ -721,7 +728,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                             )}
                         </div>
                         <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4">
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label data-dica="Marque se este freela entra na sua conta do limite anual do MEI." className="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" id="declaraMei" name="declara_mei" checked={formData.declara_mei || false} onChange={handleChange} className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500" />
                                 <div>
                                     <div className="font-semibold text-gray-900">Declarar como MEI</div>
@@ -731,7 +738,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         </div>
                         {!isEditing && !festivalMode && (
                             <div className="bg-purple-50 border-2 border-purple-200 rounded-lg p-4">
-                                <label htmlFor="repetirSemanas" className="block font-semibold text-gray-900 mb-1">🔁 Repetir semanalmente</label>
+                                <label htmlFor="repetirSemanas" data-dica="Cria cópias deste freela nas próximas semanas, no mesmo dia da semana." className="block font-semibold text-gray-900 mb-1">🔁 Repetir semanalmente</label>
                                 <select
                                     id="repetirSemanas"
                                     value={repetirSemanas}
@@ -751,15 +758,15 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
 
                 <div ref={mensagemRef} className="space-y-4 empty:hidden">
                 {erro && (
-                    <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">
+                    <div data-dica="Algo precisa ser corrigido antes de salvar." className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">
                         🚫 {erro}
                     </div>
                 )}
 
                 {aviso && (
                     <div className="bg-amber-50 border-2 border-amber-300 rounded-lg p-3 space-y-3" role="alert">
-                        <p className="text-sm text-amber-900 font-medium">⚠️ {aviso}</p>
-                        <button type="button" onClick={confirmarAviso} className="w-full bg-amber-500 text-white py-2.5 rounded-lg hover:bg-amber-600 transition-colors font-semibold">
+                        <p data-dica="Aviso do app: leia antes de decidir se continua." className="text-sm text-amber-900 font-medium">⚠️ {aviso}</p>
+                        <button type="button" data-dica="Confirma e salva mesmo com o aviso acima." onClick={confirmarAviso} className="w-full bg-amber-500 text-white py-2.5 rounded-lg hover:bg-amber-600 transition-colors font-semibold">
                             Continuar mesmo assim
                         </button>
                     </div>
@@ -768,6 +775,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
 
                 <button
                     type="submit"
+                    data-dica={festivalMode ? 'Grava este festival na sua agenda.' : modo === 'bloqueio' ? 'Bloqueia as datas escolhidas na sua agenda.' : 'Grava este freela na sua agenda.'}
                     className={`w-full text-white py-3 rounded-lg transition-colors font-medium ${modo === 'bloqueio' && !festivalMode ? 'bg-gray-700 hover:bg-gray-800' : festivalMode ? 'bg-violet-600 hover:bg-violet-700' : 'bg-blue-600 hover:bg-blue-700'}`}
                 >
                     {textoBotao}

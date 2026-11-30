@@ -36,7 +36,7 @@ interface MuralModalProps {
 const MOTIVOS_DENUNCIA = ['Golpe ou propaganda enganosa', 'Não é do setor de eventos', 'Área errada', 'Ofensivo', 'Repetido'];
 
 const Selo: React.FC<{ n: number }> = ({ n }) => (n > 0
-    ? <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{n > 9 ? '9+' : n}</span>
+    ? <span data-dica="Quantidade de novidades esperando por você aqui." className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{n > 9 ? '9+' : n}</span>
     : null);
 
 type Filtro = 'todos' | 'salvos' | TipoPost;
@@ -86,7 +86,7 @@ const MuralModal: React.FC<MuralModalProps> = ({
         <BaseModal isOpen={isOpen} onClose={onClose} title="Mural do Freela" titleIcon="📣" headerGradient="from-purple-600 to-indigo-600" maxWidth="sm:max-w-xl" applyPhoneAspectRatio={false}>
             <div className="p-4 space-y-3 bg-gray-50 min-h-full">
                 {perfil ? (
-                    <button type="button" onClick={onAbrirPerfil} className="w-full text-left bg-white rounded-xl shadow-sm p-3 flex items-center gap-3">
+                    <button type="button" onClick={onAbrirPerfil} data-dica="Abre o seu perfil para mudar as áreas de trabalho que filtram o Mural." className="w-full text-left bg-white rounded-xl shadow-sm p-3 flex items-center gap-3">
                         <span className="text-xl">🎯</span>
                         <span className="flex-1 min-w-0">
                             <span className="block text-xs text-gray-500">Mostrando só a sua área</span>
@@ -99,7 +99,7 @@ const MuralModal: React.FC<MuralModalProps> = ({
                         <p className="flex-1 text-xs text-gray-700">
                             Você está vendo posts de todas as áreas. Preencha o perfil para ver só o que é da sua.
                         </p>
-                        <button type="button" onClick={onAbrirPerfil} className="flex-shrink-0 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
+                        <button type="button" onClick={onAbrirPerfil} data-dica="Abre o formulário do perfil para o Mural mostrar só posts da sua área." className="flex-shrink-0 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
                             Criar perfil
                         </button>
                     </div>
@@ -107,19 +107,19 @@ const MuralModal: React.FC<MuralModalProps> = ({
 
                 {conta.disponivel && (
                     <div className={`grid gap-2 ${conta.usuario?.admin ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                        <button type="button" onClick={onPublicar} className="relative bg-purple-600 hover:bg-purple-700 text-white rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                        <button type="button" onClick={onPublicar} data-dica="Abre o formulário para você publicar um curso, vaga ou freela. O post passa por revisão." className="relative bg-purple-600 hover:bg-purple-700 text-white rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
                             <span className="block text-lg leading-none mb-1">✍️</span>Publicar
                         </button>
-                        <button type="button" onClick={onMeusPosts} className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                        <button type="button" onClick={onMeusPosts} data-dica="Mostra os posts que você publicou e quem tem interesse neles." className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
                             <span className="block text-lg leading-none mb-1">📋</span>Meus posts
                             <Selo n={avisos.interessados} />
                         </button>
-                        <button type="button" onClick={onRede} className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                        <button type="button" onClick={onRede} data-dica="Abre a Rede de contatos para buscar pessoas, pedir contato e ver seus contatos." className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
                             <span className="block text-lg leading-none mb-1">🤝</span>Rede
                             <Selo n={avisos.pedidos} />
                         </button>
                         {conta.usuario?.admin && (
-                            <button type="button" onClick={onAdmin} className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
+                            <button type="button" onClick={onAdmin} data-dica="Abre o painel do administrador para revisar posts, denúncias e contas." className="relative bg-white shadow-sm text-gray-800 rounded-xl py-2.5 px-1 text-xs font-bold leading-tight">
                                 <span className="block text-lg leading-none mb-1">🛡️</span>Admin
                                 <Selo n={avisos.admin} />
                             </button>
@@ -128,18 +128,18 @@ const MuralModal: React.FC<MuralModalProps> = ({
                 )}
 
                 <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-                    <button type="button" onClick={() => setFiltro('todos')} className={chip(filtro === 'todos')}>Tudo ({posts.length})</button>
+                    <button type="button" onClick={() => setFiltro('todos')} data-dica="Mostra todos os posts da sua área, sem filtro de tipo." className={chip(filtro === 'todos')}>Tudo ({posts.length})</button>
                     {temRegiao && (
-                        <button type="button" onClick={() => setSoRegiao(v => !v)} aria-pressed={soRegiao} className={chip(soRegiao)} title={`Só posts de ${lugarDe(perfil!)}, de todo o Brasil ou online`}>
+                        <button type="button" onClick={() => setSoRegiao(v => !v)} aria-pressed={soRegiao} className={chip(soRegiao)} data-dica={soRegiao ? `Mostrando só posts de ${lugarDe(perfil!)}, de todo o Brasil ou online. Toque para ver todos.` : `Mostra só posts de ${lugarDe(perfil!)}, de todo o Brasil ou online.`}>
                             📍 Minha região
                         </button>
                     )}
                     {tiposPresentes.map(t => (
-                        <button key={t} type="button" onClick={() => setFiltro(t)} className={chip(filtro === t)}>
+                        <button key={t} type="button" onClick={() => setFiltro(t)} data-dica={`Mostra só os posts do tipo ${TIPOS_POST[t].rotulo.toLowerCase()}.`} className={chip(filtro === t)}>
                             {TIPOS_POST[t].icone} {TIPOS_POST[t].rotulo}s
                         </button>
                     ))}
-                    <button type="button" onClick={() => setFiltro('salvos')} className={chip(filtro === 'salvos')}>🔖 Salvos ({salvos.filter(id => posts.some(p => p.id === id)).length})</button>
+                    <button type="button" onClick={() => setFiltro('salvos')} data-dica="Mostra só os posts que você guardou para ver depois." className={chip(filtro === 'salvos')}>🔖 Salvos ({salvos.filter(id => posts.some(p => p.id === id)).length})</button>
                 </div>
 
                 {visiveis.length === 0 ? (
@@ -158,7 +158,7 @@ const MuralModal: React.FC<MuralModalProps> = ({
                                 : 'Quando sair um curso, vaga ou freela da sua área, ele aparece aqui.'}
                         </p>
                         {!carregando && filtro !== 'salvos' && (
-                            <button type="button" onClick={onRecarregar} className="bg-gray-100 hover:bg-gray-200 text-gray-800 text-sm font-semibold px-4 py-2 rounded-lg">
+                            <button type="button" onClick={onRecarregar} data-dica="Busca de novo os posts mais recentes do Mural." className="bg-gray-100 hover:bg-gray-200 text-gray-800 text-sm font-semibold px-4 py-2 rounded-lg">
                                 Atualizar
                             </button>
                         )}
@@ -193,11 +193,11 @@ const MuralModal: React.FC<MuralModalProps> = ({
                 <p className="text-[11px] text-gray-500 text-center pt-1">
                     {mural.origem === 'aparelho' && 'Sem internet: mostrando a última versão baixada. '}
                     {mural.atualizado_em && `Mural atualizado em ${mural.atualizado_em.slice(8, 10)}/${mural.atualizado_em.slice(5, 7)}/${mural.atualizado_em.slice(0, 4)}. `}
-                    <button type="button" onClick={onRecarregar} className="underline font-semibold">Atualizar</button>
+                    <button type="button" onClick={onRecarregar} data-dica="Busca de novo os posts mais recentes do Mural." className="underline font-semibold">Atualizar</button>
                     {ocultos.length > 0 && (
                         <>
                             {' • '}
-                            <button type="button" onClick={() => setOcultos([])} className="underline font-semibold">
+                            <button type="button" onClick={() => setOcultos([])} data-dica="Volta a mostrar os posts dos autores que você tinha escondido." className="underline font-semibold">
                                 Voltar a ver {ocultos.length === 1 ? 'o autor oculto' : `os ${ocultos.length} autores ocultos`}
                             </button>
                         </>
@@ -312,10 +312,10 @@ const CartaoPost: React.FC<{
             {post.imagem && <img src={post.imagem} alt="" className="w-full max-h-56 object-cover" loading="lazy" />}
             <div className="p-3 space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${tipo.selo}`}>{tipo.icone} {tipo.rotulo}</span>
-                    {post.patrocinado && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Patrocinado</span>}
-                    {post.exemplo && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">Exemplo</span>}
-                    <span className="text-[11px] text-gray-500 truncate">
+                    <span data-dica={`Tipo do post: ${tipo.rotulo.toLowerCase()}.`} className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${tipo.selo}`}>{tipo.icone} {tipo.rotulo}</span>
+                    {post.patrocinado && <span data-dica="Post de um patrocinador do app, destacado no Mural." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Patrocinado</span>}
+                    {post.exemplo && <span data-dica="Post de exemplo para mostrar como o Mural funciona. Não é uma oportunidade real." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">Exemplo</span>}
+                    <span data-dica={post.autor.verificado ? 'Quem publicou. O ✓ indica que o administrador confirmou este parceiro.' : 'Quem publicou este post.'} className="text-[11px] text-gray-500 truncate">
                         {post.autor.nome}{post.autor.verificado ? ' ✓' : ''}
                     </span>
                 </div>
@@ -332,27 +332,27 @@ const CartaoPost: React.FC<{
 
                 <p className={`text-sm text-gray-700 whitespace-pre-line ${!aberto && longo ? 'line-clamp-3' : ''}`}>{post.texto}</p>
                 {longo && (
-                    <button type="button" onClick={() => setAberto(v => !v)} className="text-xs font-semibold text-purple-600">
+                    <button type="button" onClick={() => setAberto(v => !v)} data-dica={aberto ? 'Esconde o resto do texto do post.' : 'Mostra o texto completo do post.'} className="text-xs font-semibold text-purple-600">
                         {aberto ? 'Ver menos' : 'Ver mais'}
                     </button>
                 )}
 
-                <p className="text-[11px] text-gray-500">{areasDoPost(post)}{post.regiao ? ` • ${post.regiao}` : ''}</p>
+                <p data-dica="Áreas de trabalho e região a que este post se destina." className="text-[11px] text-gray-500">{areasDoPost(post)}{post.regiao ? ` • ${post.regiao}` : ''}</p>
 
                 {(post.link || post.instagram) && (
                     <div className="flex gap-2 flex-wrap">
                         {post.link && (
-                            <a href={post.link} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-600 underline">
+                            <a href={post.link} target="_blank" rel="noopener noreferrer" data-dica="Abre o link do post em outra página." className="text-xs font-semibold text-blue-600 underline">
                                 {post.link_rotulo || 'Saiba mais'}
                             </a>
                         )}
                         {post.instagram && embed && (
-                            <button type="button" onClick={() => setVerInstagram(v => !v)} aria-expanded={verInstagram} className="text-xs font-semibold text-blue-600 underline">
+                            <button type="button" onClick={() => setVerInstagram(v => !v)} aria-expanded={verInstagram} data-dica={verInstagram ? 'Esconde o post do Instagram aqui dentro.' : 'Mostra o post do Instagram aqui mesmo, sem sair do app.'} className="text-xs font-semibold text-blue-600 underline">
                                 {verInstagram ? 'Fechar o post do Instagram' : '▶ Ver o post do Instagram aqui'}
                             </button>
                         )}
                         {post.instagram && (
-                            <a href={post.instagram} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-600 underline">
+                            <a href={post.instagram} target="_blank" rel="noopener noreferrer" data-dica="Abre o post no Instagram em outra página." className="text-xs font-semibold text-blue-600 underline">
                                 {embed ? 'Abrir no Instagram' : 'Ver no Instagram'}
                             </a>
                         )}
@@ -384,6 +384,7 @@ const CartaoPost: React.FC<{
                                 rows={4}
                                 maxLength={500}
                                 aria-label="Mensagem de interesse"
+                                data-dica="Texto que será enviado a quem publicou. Você pode editar antes de enviar."
                                 className="w-full p-2 border border-green-300 rounded-lg text-sm"
                             />
                         )}
@@ -391,28 +392,28 @@ const CartaoPost: React.FC<{
                             <div className="space-y-1.5">
                                 <p className="text-[11px] text-green-900">Seu nome e a mensagem entram na lista de interessados do anunciante. Quer deixar um contato?</p>
                                 {perfil?.whatsapp && (
-                                    <label className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
+                                    <label data-dica="Marcado, o anunciante vê o WhatsApp do seu perfil para falar com você." className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
                                         <input type="checkbox" checked={comWhats} onChange={(e) => setComWhats(e.target.checked)} className="h-4 w-4 rounded text-green-600" />
                                         Incluir meu WhatsApp
                                     </label>
                                 )}
-                                <label className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
+                                <label data-dica="Marcado, o anunciante vê o e-mail da sua conta para responder você." className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
                                     <input type="checkbox" checked={comEmail} onChange={(e) => setComEmail(e.target.checked)} className="h-4 w-4 rounded text-green-600" />
                                     Incluir o e-mail da minha conta
                                 </label>
                             </div>
                         )}
                         <div className="grid grid-cols-2 gap-2">
-                            <button type="button" onClick={enviarInteresse} className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
+                            <button type="button" onClick={enviarInteresse} data-dica="Envia o seu interesse a quem publicou, pelo canal indicado no botão." className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
                                 {canal?.rotulo || 'Enviar interesse'}
                             </button>
-                            <button type="button" onClick={() => setConfirmando(false)} className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
+                            <button type="button" onClick={() => setConfirmando(false)} data-dica="Fecha esta janelinha sem enviar nada." className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
                         </div>
                     </div>
                 ) : (
                     <div className="flex items-center gap-2 pt-1">
                         {meuPost && (
-                            <button type="button" onClick={onMeusPosts} className="flex-[1.5] py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap bg-purple-100 text-purple-800">
+                            <button type="button" onClick={onMeusPosts} data-dica="Este post é seu. Abre a lista de quem demonstrou interesse." className="flex-[1.5] py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap bg-purple-100 text-purple-800">
                                 Seu post • interessados
                             </button>
                         )}
@@ -420,6 +421,7 @@ const CartaoPost: React.FC<{
                             <button
                                 type="button"
                                 onClick={abrirInteresse}
+                                data-dica={interessado ? 'Você já avisou. Toque para enviar outra mensagem a quem publicou.' : 'Avisa quem publicou que você quer participar e abre a conversa.'}
                                 className={`flex-[1.5] py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap transition-colors ${interessado ? 'bg-green-100 text-green-800' : 'bg-green-600 hover:bg-green-700 text-white'}`}
                             >
                                 {interessado ? '✓ Enviado' : 'Tenho interesse'}
@@ -429,16 +431,17 @@ const CartaoPost: React.FC<{
                             <button
                                 type="button"
                                 onClick={onAgenda}
+                                data-dica={naAgenda ? 'Tira a data deste post da sua agenda de compromissos.' : 'Põe a data deste post na sua agenda de compromissos.'}
                                 aria-pressed={naAgenda}
                                 className={`flex-1 py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap transition-colors ${naAgenda ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}`}
                             >
                                 {naAgenda ? '✓ Na agenda' : '📅 Agenda'}
                             </button>
                         )}
-                        <button type="button" onClick={onSalvar} aria-pressed={salvo} aria-label={salvo ? 'Tirar dos salvos' : 'Salvar post'} className={`w-10 h-10 flex-shrink-0 rounded-lg text-lg ${salvo ? 'bg-purple-100' : 'bg-gray-100 hover:bg-gray-200'}`}>
+                        <button type="button" onClick={onSalvar} data-dica={salvo ? 'Tira este post dos seus salvos.' : 'Guarda este post para ver depois, na aba Salvos.'} aria-pressed={salvo} aria-label={salvo ? 'Tirar dos salvos' : 'Salvar post'} className={`w-10 h-10 flex-shrink-0 rounded-lg text-lg ${salvo ? 'bg-purple-100' : 'bg-gray-100 hover:bg-gray-200'}`}>
                             {salvo ? '🔖' : '📑'}
                         </button>
-                        <button type="button" onClick={compartilhar} aria-label="Compartilhar post" className="w-10 h-10 flex-shrink-0 rounded-lg text-lg bg-gray-100 hover:bg-gray-200">
+                        <button type="button" onClick={compartilhar} data-dica="Envia este post por outro aplicativo ou copia o texto para você colar." aria-label="Compartilhar post" className="w-10 h-10 flex-shrink-0 rounded-lg text-lg bg-gray-100 hover:bg-gray-200">
                             📤
                         </button>
                     </div>
@@ -449,20 +452,20 @@ const CartaoPost: React.FC<{
                         <p className="text-xs font-semibold text-red-900">O que há de errado com este post?</p>
                         <div className="flex flex-wrap gap-1.5">
                             {MOTIVOS_DENUNCIA.map(m => (
-                                <button key={m} type="button" onClick={() => setMotivo(m)} aria-pressed={motivo === m} className={chip(motivo === m)}>{m}</button>
+                                <button key={m} type="button" onClick={() => setMotivo(m)} data-dica={`Escolhe este motivo para a denúncia: ${m.toLowerCase()}.`} aria-pressed={motivo === m} className={chip(motivo === m)}>{m}</button>
                             ))}
                         </div>
-                        <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} aria-label="Motivo da denúncia" placeholder="Ou escreva o motivo" className="w-full p-2 border border-red-300 rounded-lg text-sm" />
+                        <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} aria-label="Motivo da denúncia" data-dica="Escreva com suas palavras o que há de errado, se nenhum motivo acima servir." placeholder="Ou escreva o motivo" className="w-full p-2 border border-red-300 rounded-lg text-sm" />
                         <div className="grid grid-cols-2 gap-2">
-                            <button type="button" onClick={enviarDenuncia} disabled={!motivo.trim()} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold disabled:opacity-50">Denunciar</button>
-                            <button type="button" onClick={() => setDenunciando(false)} className="bg-white border border-gray-300 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
+                            <button type="button" onClick={enviarDenuncia} data-dica="Envia a denúncia para o administrador analisar este post." disabled={!motivo.trim()} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold disabled:opacity-50">Denunciar</button>
+                            <button type="button" onClick={() => setDenunciando(false)} data-dica="Fecha a denúncia sem enviar." className="bg-white border border-gray-300 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
                         </div>
                     </div>
                 ) : (
                     <p className="text-[11px] text-gray-400 text-right">
-                        <button type="button" onClick={abrirDenuncia} className="underline">Denunciar</button>
+                        <button type="button" onClick={abrirDenuncia} data-dica="Avisa o administrador de que este post tem algum problema." className="underline">Denunciar</button>
                         {' • '}
-                        <button type="button" onClick={onOcultarAutor} className="underline">Não ver mais este autor</button>
+                        <button type="button" onClick={onOcultarAutor} data-dica="Esconde de você todos os posts de quem publicou este." className="underline">Não ver mais este autor</button>
                     </p>
                 ))}
             </div>

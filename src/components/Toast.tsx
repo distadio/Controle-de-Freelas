@@ -28,7 +28,7 @@ const Toast: React.FC<ToastProps> = ({ message, type, duracao = 3000, acao }) =>
         >
             {message}
             {acao && (
-                <button type="button" onClick={acao.onClick} className="ml-3 underline font-bold">
+                <button type="button" onClick={acao.onClick} data-dica="Volta atrás no que você acabou de fazer, enquanto este aviso estiver na tela." className="ml-3 underline font-bold">
                     {acao.rotulo}
                 </button>
             )}

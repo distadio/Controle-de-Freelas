@@ -136,20 +136,68 @@ html.dark { color-scheme: dark; }
     --tw-shadow-color: rgba(0, 0, 0, 0.6);
 }
 
-.calendar-cell[data-holiday-name]:hover::before {
-    content: attr(data-holiday-name);
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(0, 0, 0, 0.9);
-    color: white;
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 11px;
-    white-space: nowrap;
-    z-index: 1000;
-    margin-bottom: 5px;
+/* ===== Dicas (explicação de cada função) =====
+   Parar o mouse ou segurar o dedo num elemento com data-dica mostra o texto (components/Dicas.tsx). */
+.dica-bolha {
+    position: fixed;
+    z-index: 10000;
+    max-width: min(18rem, calc(100vw - 16px));
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: rgba(17, 24, 39, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 12.5px;
+    line-height: 1.38;
+    font-weight: 500;
+    text-align: left;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    animation: dica-entra 0.12s ease-out;
+}
+@keyframes dica-entra {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+/* No celular, segurar o dedo é para ler a dica: não seleciona o texto nem abre o menu do sistema */
+@media (pointer: coarse) {
+    [data-dica], [data-dica] * {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+    input, textarea, select, [contenteditable="true"] {
+        -webkit-user-select: text !important;
+        user-select: text !important;
+    }
+}
+
+/* ===== Tela de abertura: luzes de palco ===== */
+.abertura-feixe {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    mix-blend-mode: screen;
+    animation: abertura-balanco 12s ease-in-out infinite alternate;
+}
+@keyframes abertura-balanco {
+    from { transform: rotate(calc(var(--giro, 6deg) * -1)); opacity: 0.75; }
+    to { transform: rotate(var(--giro, 6deg)); opacity: 1; }
+}
+.abertura-poeira {
+    opacity: 0.28;
+    filter: blur(1px);
+    animation: abertura-pisca 5s ease-in-out infinite alternate;
+}
+@keyframes abertura-pisca {
+    from { opacity: 0.08; transform: translateY(0); }
+    to { opacity: 0.4; transform: translateY(-10px); }
+}
+.abertura-cartao { animation: abertura-chega 0.45s ease-out both; }
+/* Só desliza: a marca do patrocinador nunca fica invisível à espera de uma animação */
+@keyframes abertura-chega {
+    from { transform: translateY(10px); }
+    to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .abertura-feixe, .abertura-poeira, .abertura-cartao { animation: none; }
 }

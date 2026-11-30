@@ -5,11 +5,12 @@ interface MarcaEditorProps {
     marca: Marca;
     onChange: (marca: Marca) => void;
     numero?: string; // nº exibido na prévia
+    nome?: string;   // sem logo, o cabeçalho mostra o nome de quem emite
 }
 
 const mesmaCor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero }) => {
+const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero, nome }) => {
     const inputRef = useRef<HTMLInputElement>(null);
     const [processando, setProcessando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
@@ -64,7 +65,7 @@ const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero }) =>
         <button
             type="button"
             onClick={() => onChange({ ...marca, cor })}
-            title={nome}
+            data-dica={`Usa a cor ${nome} no cabeçalho e nos destaques da invoice.`}
             aria-label={`Cor ${nome}`}
             aria-pressed={mesmaCor(cor, marca.cor)}
             className={`w-9 h-9 rounded-full border-2 transition-transform ${mesmaCor(cor, marca.cor) ? 'border-white ring-2 ring-gray-800 scale-110' : 'border-white shadow'}`}
@@ -75,31 +76,27 @@ const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero }) =>
     return (
         <div className="space-y-4">
             {/* Prévia do cabeçalho da invoice (fundo branco como no PDF) */}
-            <div className="rounded-lg overflow-hidden border border-gray-200 shadow-sm" style={{ background: '#ffffff' }}>
-                <div className="flex items-center gap-2 px-3 py-3 min-h-[68px]" style={{ background: marca.cor, color: texto }}>
-                    <div className="w-[30%]">
-                        <p className="font-black text-base leading-none">INVOICE</p>
-                        <p className="text-[9px] opacity-90 mt-1">Fatura de Serviços</p>
-                    </div>
-                    <div className="flex-1 flex justify-center min-w-0">
+            <div className="rounded-lg overflow-hidden border border-gray-200 shadow-sm" style={{ background: '#ffffff' }} data-dica="Prévia do topo do PDF: seu logo (ou nome) à esquerda e o número da invoice à direita.">
+                <div className="flex items-center justify-between gap-3 px-3 py-3 min-h-[64px]" style={{ background: marca.cor, color: texto }}>
+                    <div className="min-w-0 flex-1">
                         {marca.logo ? (
                             <img
                                 src={marca.logo}
                                 alt="Logo da empresa"
-                                className="max-h-11 max-w-full object-contain"
+                                className="max-h-10 max-w-[70%] object-contain"
                                 style={fundo ? { background: rgbParaHex(fundo), padding: 4, borderRadius: 4 } : undefined}
                             />
                         ) : (
-                            <span className="text-[10px] border border-dashed rounded px-2 py-1 opacity-80" style={{ borderColor: texto }}>seu logo aqui</span>
+                            <p className="font-bold text-sm truncate">{(nome || '').trim() || 'Seu nome ou logo'}</p>
                         )}
                     </div>
-                    <div className="w-[30%] text-right text-[9px] leading-tight">
-                        <p className="font-bold text-[11px] whitespace-nowrap">Nº {numero || '0001'}</p>
-                        <p className="opacity-90">Vencimento</p>
+                    <div className="text-right flex-shrink-0 leading-tight">
+                        <p className="font-black text-base tracking-wider">INVOICE</p>
+                        <p className="text-[10px] opacity-90 whitespace-nowrap">Nº {numero || '2026-0001'}</p>
                     </div>
                 </div>
                 <div className="p-2 space-y-1">
-                    <div className="h-2.5 rounded-sm" style={{ background: marca.cor }} />
+                    <div className="h-2.5 rounded-sm" style={{ background: marca.cor, opacity: 0.14 }} />
                     <div className="h-1.5 rounded-sm" style={{ background: '#e5e7eb' }} />
                     <div className="h-1.5 w-2/3 rounded-sm" style={{ background: '#e5e7eb' }} />
                 </div>
@@ -113,11 +110,12 @@ const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero }) =>
                         onClick={() => inputRef.current?.click()}
                         disabled={processando}
                         className="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60"
+                        data-dica={marca.logo ? 'Escolhe outra imagem para ser o logo das suas invoices.' : 'Escolhe a imagem do seu logo (PNG ou JPG). Ela sai no topo de toda invoice.'}
                     >
                         {processando ? 'Processando logo...' : marca.logo ? '🔄 Trocar logo' : '📤 Enviar logo'}
                     </button>
                     {marca.logo && (
-                        <button type="button" onClick={removerLogo} className="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-semibold">
+                        <button type="button" onClick={removerLogo} data-dica="Tira o logo. O cabeçalho da invoice volta a mostrar o seu nome." className="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-semibold">
                             Remover
                         </button>
                     )}
@@ -134,12 +132,12 @@ const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero }) =>
                         <p className="text-[11px] text-gray-600">
                             {marca.semFundo ? '✂️ O fundo da imagem foi removido: fica só o logo.' : 'Usando a imagem original, com fundo.'}
                         </p>
-                        <button type="button" onClick={trocarFundo} disabled={processando} className="flex-shrink-0 text-xs font-semibold text-purple-700 underline disabled:opacity-60">
+                        <button type="button" onClick={trocarFundo} disabled={processando} data-dica={marca.semFundo ? 'Volta a usar a imagem como você enviou, com o fundo.' : 'Recorta o fundo da imagem e deixa só o logo.'} className="flex-shrink-0 text-xs font-semibold text-purple-700 underline disabled:opacity-60">
                             {marca.semFundo ? 'Usar original' : 'Remover fundo'}
                         </button>
                     </div>
                 )}
-                <p className="text-[11px] text-gray-500 mt-1.5">PNG ou JPG/JPEG. Se a imagem tiver fundo (cor lisa ou degradê), o app remove e deixa só o logo, centralizado no cabeçalho.</p>
+                <p className="text-[11px] text-gray-500 mt-1.5">PNG ou JPG/JPEG. Se a imagem tiver fundo (cor lisa ou degradê), o app remove e deixa só o logo, no topo da invoice.</p>
                 {erro && <p className="text-xs text-red-600 font-semibold mt-1.5" role="alert">🚫 {erro}</p>}
             </div>
 
@@ -157,7 +155,7 @@ const MarcaEditor: React.FC<MarcaEditorProps> = ({ marca, onChange, numero }) =>
                 <div className="flex flex-wrap gap-2.5 items-center">
                     {CORES_PADRAO.map(c => <Amostra key={c.cor} cor={c.cor} nome={c.nome} />)}
                     <label
-                        title="Escolher qualquer cor"
+                        data-dica="Abre o seletor para escolher qualquer outra cor."
                         className={`relative w-9 h-9 rounded-full border-2 flex items-center justify-center cursor-pointer overflow-hidden ${personalizada ? 'border-white ring-2 ring-gray-800 scale-110' : 'border-dashed border-gray-400'}`}
                         style={personalizada ? { background: marca.cor } : undefined}
                     >

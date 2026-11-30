@@ -31,7 +31,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                         Políticas de Privacidade e Uso
                     </h3>
                     {mode === 'viewer' && (
-                        <button onClick={handleClose} className="text-white hover:bg-white/20 p-1 rounded-full focus:outline-none focus:ring-2 focus:ring-white/50">
+                        <button onClick={handleClose} data-dica="Fecha as políticas e volta para o app." className="text-white hover:bg-white/20 p-1 rounded-full focus:outline-none focus:ring-2 focus:ring-white/50">
                             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
                         </button>
                     )}
@@ -48,12 +48,14 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                 <div className="flex border-b flex-shrink-0">
                     <button
                         onClick={() => setActiveTab('privacy')}
+                        data-dica="Mostra como o app trata os seus dados."
                         className={`flex-1 py-3 text-sm font-semibold transition-colors ${activeTab === 'privacy' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         Privacidade
                     </button>
                     <button
                         onClick={() => setActiveTab('terms')}
+                        data-dica="Mostra as regras para usar o app."
                         className={`flex-1 py-3 text-sm font-semibold transition-colors ${activeTab === 'terms' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         Termos de Uso
@@ -108,6 +110,11 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
                                 Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, interesses e contatos são apagados do servidor na hora.
+                            </p>
+
+                            <h3 className="text-base font-semibold mt-4 mb-2">1.4 Patrocinadores na tela de abertura</h3>
+                            <p className="text-sm text-gray-700 mb-2">
+                                Os patrocinadores que aparecem na tela de abertura são escolhidos no seu próprio aparelho: os de nicho aparecem conforme a área de atuação do seu perfil, sem que o perfil seja enviado para isso. Não usamos redes de anúncios nem rastreadores de terceiros. Para o relatório do patrocinador, contamos apenas quantas vezes a marca foi exibida e quantas vezes foi tocada, sem registrar quem viu ou tocou. Ao tocar em um patrocinador você é levado ao site dele, que tem política de privacidade própria.
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">2. Como Utilizamos Suas Informações</h2>
@@ -327,6 +334,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                         {mode === 'gate' ? (
                             <button
                                 onClick={onAccept}
+                                data-dica="Confirma que você leu e concorda com a política e os termos, e entra no app."
                                 className="bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 w-full max-w-xs"
                             >
                                 Aceito
@@ -334,6 +342,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                         ) : (
                             <button
                                 onClick={handleClose}
+                                data-dica="Fecha as políticas e volta para o app."
                                 className="bg-gray-100 text-gray-700 font-bold py-3 px-8 rounded-lg hover:bg-gray-200 transition-all duration-200 w-full max-w-xs"
                             >
                                 Fechar

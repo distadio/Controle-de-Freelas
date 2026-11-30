@@ -40,14 +40,14 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                  <div className="absolute top-6 right-8 w-1 h-1 bg-white/30 rounded-full animate-pulse" style={{animationDelay: '0.5s'}}></div>
                  <div className="absolute bottom-3 left-12 w-1.5 h-1.5 bg-white/25 rounded-full animate-pulse" style={{animationDelay: '1s'}}></div>
             </div>
-            <button onClick={onPrevMonth} aria-label="Mês anterior" className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
+            <button onClick={onPrevMonth} aria-label="Mês anterior" data-dica="Mostra o mês anterior no calendário." className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
                 <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
             </button>
             <div className="flex-1 text-center">
                  <h1
                     className="relative z-10 text-xl font-bold text-center cursor-pointer select-none"
                     onClick={onGoToday}
-                    title="Voltar para o mês atual"
+                    data-dica="Volta o calendário para o mês de hoje."
                 >
                     {formattedMonth} {year}
                 </h1>
@@ -56,14 +56,14 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                 <button
                     onClick={onOpenMural}
                     className="relative p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50"
-                    title="Mural do Freela"
+                    data-dica={muralNovos > 0 ? `Abre o Mural do Freela, com ${muralNovos} ${muralNovos === 1 ? 'novidade' : 'novidades'} para você ver.` : 'Abre o Mural do Freela, onde aparecem vagas e avisos de trabalho.'}
                     aria-label={muralNovos > 0 ? `Mural do Freela: ${muralNovos} ${muralNovos === 1 ? 'novidade' : 'novidades'}` : 'Mural do Freela'}
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                         <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z" />
                     </svg>
                     {muralNovos > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-4 text-center">
+                        <span data-dica="Quantidade de novidades que você ainda não viu no Mural." className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-4 text-center">
                             {muralNovos > 9 ? '9+' : muralNovos}
                         </span>
                     )}
@@ -71,18 +71,18 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                 <button
                     onClick={onToggleTheme}
                     className="p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50 text-lg leading-none"
-                    title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+                    data-dica={theme === 'dark' ? 'Deixa o aplicativo com fundo claro.' : 'Deixa o aplicativo com fundo escuro.'}
                     aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
                 >
                     {theme === 'dark' ? '☀️' : '🌙'}
                 </button>
-                <button onClick={onOpenReport} className="p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50" title="Relatório do Mês">
+                <button onClick={onOpenReport} className="p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50" data-dica="Abre o relatório com os ganhos e freelas do mês.">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                         <path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v6.167a1.5 1.5 0 01-3 0V10.333a1.5 1.5 0 013 0zM10 3.5a1.5 1.5 0 013 0v13a1.5 1.5 0 01-3 0v-13zM14 8.5a1.5 1.5 0 013 0v8a1.5 1.5 0 01-3 0v-8z" />
                     </svg>
                 </button>
                  <div className="relative">
-                    <button onClick={handleProfileClick} onBlur={() => setTimeout(() => setShowLogout(false), 200)} className="p-1 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-white/50" title={isLoggedIn ? user?.name : 'Login com Google'}>
+                    <button onClick={handleProfileClick} onBlur={() => setTimeout(() => setShowLogout(false), 200)} className="p-1 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-white/50" data-dica={isLoggedIn ? 'Mostra sua conta e a opção de sair.' : 'Entra com sua conta Google para guardar seus dados.'}>
                        {isLoggedIn && user ? (
                            <img src={user.picture} alt={user.name} className="w-7 h-7 rounded-full" />
                        ) : (
@@ -99,14 +99,14 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                                 <p className="font-semibold truncate">{user?.name}</p>
                                 <p className="text-xs text-gray-500 truncate">{user?.email}</p>
                             </div>
-                            <a href="#" onClick={(e) => { e.preventDefault(); onLogoutClick(); setShowLogout(false); }} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                            <a href="#" data-dica="Sai da sua conta neste aparelho." onClick={(e) => { e.preventDefault(); onLogoutClick(); setShowLogout(false); }} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                                 Sair
                             </a>
                         </div>
                     )}
                 </div>
             </div>
-            <button onClick={onNextMonth} aria-label="Próximo mês" className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
+            <button onClick={onNextMonth} aria-label="Próximo mês" data-dica="Mostra o próximo mês no calendário." className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-white/50">
                 <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" /></svg>
             </button>
         </header>

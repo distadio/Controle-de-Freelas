@@ -54,15 +54,15 @@ const MeiPopup: React.FC<MeiPopupProps> = ({ status, meiInfo, onClose }) => {
                     <p className="text-sm text-gray-600 mb-2 leading-relaxed">{message}</p>
                     <p className={`text-xs mb-5 leading-relaxed ${anoEstourou ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{explicacao}</p>
                     <div className="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
-                        <div className="flex justify-between font-medium">
+                        <div data-dica="Total que você declarou no MEI neste mês." className="flex justify-between font-medium">
                             <span className="text-gray-500">Declarado no mês:</span>
                             <span className={isWarning ? 'text-yellow-600' : 'text-red-600'}>{formatCurrency(meiInfo.total)}</span>
                         </div>
-                        <div className="flex justify-between">
+                        <div data-dica="Limite anual do MEI dividido por 12, para acompanhar o ritmo do mês." className="flex justify-between">
                             <span className="text-gray-500">Referência mensal:</span>
                             <span>{formatCurrency(meiInfo.limit)}</span>
                         </div>
-                        <div className="flex justify-between font-bold pt-2 border-t mt-2">
+                        <div data-dica={isWarning ? 'Quanto ainda falta para chegar na referência do mês.' : 'Quanto você passou da referência do mês.'} className="flex justify-between font-bold pt-2 border-t mt-2">
                              {isWarning ? (
                                 <>
                                  <span className="text-gray-500">Disponível:</span>
@@ -75,14 +75,14 @@ const MeiPopup: React.FC<MeiPopupProps> = ({ status, meiInfo, onClose }) => {
                                 </>
                             )}
                         </div>
-                        <div className="flex justify-between pt-2 border-t mt-2">
+                        <div data-dica="Total declarado no ano comparado com o limite anual do MEI." className="flex justify-between pt-2 border-t mt-2">
                             <span className="text-gray-500">No ano:</span>
                             <span className={anoEstourou ? 'text-red-600 font-semibold' : ''}>
                                 {formatCurrency(meiInfo.totalAno)} de {formatCurrency(meiInfo.limiteAnual)} ({pctAno}%)
                             </span>
                         </div>
                     </div>
-                    <button onClick={handleClose} className={`w-full mt-5 py-2.5 rounded-lg font-semibold transition-colors ${buttonClass}`}>
+                    <button onClick={handleClose} data-dica="Fecha este aviso." className={`w-full mt-5 py-2.5 rounded-lg font-semibold transition-colors ${buttonClass}`}>
                         Entendi
                     </button>
                 </div>

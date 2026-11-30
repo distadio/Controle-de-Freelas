@@ -1,13 +1,19 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
 import { Freela } from '../../types';
 import BaseModal from './BaseModal';
+import DadosCobrancaModal, {
+    CamposPix, CHAVE_MARCA, CHAVE_PIX_PADRAO, CHAVE_PRESTADOR, PRESTADOR_VAZIO, erroDoPix, pixVazio, resumoDoPix,
+} from './DadosCobrancaModal';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { normalizeName, nameKey } from '../../services/textService';
 import { periodoFreelaTexto, addDays } from '../../services/bloqueioService';
-import { PixConfig, TIPOS_CHAVE_PIX, validarChavePix } from '../../services/pixService';
-import { Prestador, InvoiceData, InvoiceOps, gerarInvoicePdf, nomeArquivoInvoice, periodoInvoice, totalInvoice } from '../../services/invoiceService';
-import { Marca, MARCA_PADRAO } from '../../services/marcaService';
-import MarcaEditor from '../MarcaEditor';
+import { PixConfig } from '../../services/pixService';
+import {
+    Prestador, InvoiceData, InvoiceOps, ClienteCobranca, clienteLimpo, detalheDoItem, gerarInvoicePdf, mensagemDeEnvio,
+    nomeArquivoInvoice, prazoInvoice, proximoNumero, totalInvoice,
+} from '../../services/invoiceService';
+import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, textoSobre } from '../../services/marcaService';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -18,6 +24,8 @@ interface InvoiceModalProps {
     invoiceOps?: InvoiceOps; // registra a invoice emitida
 }
 
+type Passo = 1 | 2 | 3;
+
 const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const hoje = () => {
     const d = new Date();
@@ -27,20 +35,36 @@ const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-B
 
 const inputClass = 'w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm';
 const labelClass = 'block text-xs font-medium text-gray-700 mb-1';
+const cartao = 'bg-white rounded-xl shadow-sm p-4';
+const tituloCartao = 'text-sm font-bold text-gray-900';
 
-const statusInfo: Record<string, { badge: string; text: string }> = {
-    pago: { badge: 'bg-green-100 text-green-800', text: 'Pago' },
-    pendente: { badge: 'bg-yellow-100 text-yellow-800', text: 'Pendente' },
-    atrasada: { badge: 'bg-red-100 text-red-800', text: 'Atrasado' },
+const statusInfo: Record<string, { badge: string; text: string; dica: string }> = {
+    pago: { badge: 'bg-green-100 text-green-800', text: 'Pago', dica: 'Este freela já foi pago.' },
+    pendente: { badge: 'bg-yellow-100 text-yellow-800', text: 'Pendente', dica: 'Este freela ainda não foi pago.' },
+    atrasada: { badge: 'bg-red-100 text-red-800', text: 'Atrasado', dica: 'O pagamento deste freela já passou do vencimento.' },
 };
 
+const PASSOS: { n: Passo; titulo: string; dica: string }[] = [
+    { n: 1, titulo: 'Serviços', dica: 'Etapa 1: escolher o contratante e os serviços que entram na cobrança.' },
+    { n: 2, titulo: 'Cobrança', dica: 'Etapa 2: vencimento, forma de pagamento e dados do contratante.' },
+    { n: 3, titulo: 'Enviar', dica: 'Etapa 3: conferir como ficou e enviar o PDF.' },
+];
+
+const PRAZOS: { dias: number; texto: string }[] = [
+    { dias: 0, texto: 'À vista' },
+    { dias: 7, texto: '7 dias' },
+    { dias: 15, texto: '15 dias' },
+    { dias: 30, texto: '30 dias' },
+];
+
 const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, contratanteInicial, periodoInicial, invoiceOps }) => {
-    const [prestadorSalvo, setPrestadorSalvo] = useLocalStorage<Prestador>('controle_freelas_prestador', { nome: '', documento: '', contato: '' });
-    const [pixPadrao, setPixPadrao] = useLocalStorage<PixConfig | null>('controle_freelas_pix_padrao', null);
+    // Dados que valem para todas as invoices: editados em "Meus dados de cobrança"
+    const [prestador] = useLocalStorage<Prestador>(CHAVE_PRESTADOR, PRESTADOR_VAZIO);
+    const [pixPadrao, setPixPadrao] = useLocalStorage<PixConfig | null>(CHAVE_PIX_PADRAO, null);
+    const [marca] = useLocalStorage<Marca>(CHAVE_MARCA, MARCA_PADRAO);
     const [sequencia, setSequencia] = useLocalStorage<{ ano: number; n: number }>('controle_freelas_invoice_seq', { ano: 0, n: 0 });
-    // Logo e cor são salvos na hora (valem para as próximas invoices)
-    const [marca, setMarca] = useLocalStorage<Marca>('controle_freelas_marca', MARCA_PADRAO);
-    const [marcaAberta] = useState(() => !marca.logo);
+    // CNPJ, responsável e contato de cada contratante: lembrados para a próxima invoice dele
+    const [clientes, setClientes] = useLocalStorage<Record<string, ClienteCobranca>>('controle_freelas_clientes_cobranca', {});
 
     // Contratantes com totais em aberto (nomes normalizados, sem duplicatas)
     const contratantes = useMemo(() => {
@@ -55,6 +79,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
         return [...mapa.values()].sort((a, b) => b.aberto - a.aberto || a.nome.localeCompare(b.nome, 'pt-BR'));
     }, [freelas]);
 
+    const [passo, setPasso] = useState<Passo>(1);
     const [contratante, setContratante] = useState('');
     const [de, setDe] = useState('');
     const [ate, setAte] = useState('');
@@ -62,14 +87,18 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
     const [vencimento, setVencimento] = useState(addDays(hoje(), 7));
     const [observacoes, setObservacoes] = useState('');
-    const [prestador, setPrestador] = useState<Prestador>(prestadorSalvo);
+    const [cliente, setCliente] = useState<ClienteCobranca>({});
     const [incluirPix, setIncluirPix] = useState(true);
-    const [pix, setPix] = useState<PixConfig>(pixPadrao || { tipo: 'telefone', chave: '', nome: prestadorSalvo.nome, cidade: 'São Paulo' });
-    const [salvarPadrao, setSalvarPadrao] = useState(!pixPadrao);
+    const [pixDaVez, setPixDaVez] = useState<PixConfig | null>(null); // chave digitada nesta invoice
+    const [trocandoPix, setTrocandoPix] = useState(false);
+    const [guardarPix, setGuardarPix] = useState(true);
+    const [dados, setDados] = useState<{ aviso: string | null } | null>(null); // "Meus dados de cobrança" aberto
     const [gerando, setGerando] = useState(false);
-    const [erro, setErro] = useState<string | null>(null);
+    const [erro, setErro] = useState<string | null>(null);       // o que falta preencher
+    const [erroPdf, setErroPdf] = useState(false);                // o PDF não pôde ser montado
     const [aviso, setAviso] = useState<string | null>(null);
     const [pronto, setPronto] = useState<{ blob: Blob; arquivo: string; dados: InvoiceData; emitida: boolean } | null>(null);
+    const versao = useRef(0);
 
     // Freelas que já estão em outra invoice (não cancelada): evita cobrar duas vezes
     const jaFaturado = useMemo(() => {
@@ -81,20 +110,30 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     useEffect(() => {
         if (!isOpen) return;
         const inicial = contratanteInicial && contratantes.find(c => nameKey(c.nome) === nameKey(contratanteInicial));
+        setPasso(1);
         setContratante(inicial ? inicial.nome : (contratantes[0]?.nome || ''));
         setDe(periodoInicial?.start || '');
         setAte(periodoInicial?.end || '');
         setSomenteAbertos(true);
         setVencimento(addDays(hoje(), 7));
         setObservacoes('');
-        setPrestador(prestadorSalvo);
-        setPix(pixPadrao || { tipo: 'telefone', chave: '', nome: prestadorSalvo.nome, cidade: 'São Paulo' });
-        setSalvarPadrao(!pixPadrao);
+        setIncluirPix(true);
+        setPixDaVez(null);
+        setTrocandoPix(false);
+        setGuardarPix(true);
+        setDados(null);
         setPronto(null);
         setErro(null);
+        setErroPdf(false);
         setAviso(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
+
+    // Trocou o contratante: carrega os dados de cobrança guardados dele
+    useEffect(() => {
+        setCliente(clientes[nameKey(contratante)] || {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [contratante, isOpen]);
 
     const candidatos = useMemo(() => freelas
         .filter(f => nameKey(f.contratante) === nameKey(contratante))
@@ -109,19 +148,25 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [candidatos]);
 
-    // Qualquer alteração invalida o PDF já gerado
+    const pixEmUso = pixDaVez || pixPadrao;
+    const editandoPix = incluirPix && (trocandoPix || !pixPadrao);
+    const emitida = !!pronto?.emitida;
+
+    // Qualquer alteração invalida o PDF já gerado (depois de emitida, a invoice não muda mais)
     useEffect(() => {
+        if (emitida) return;
+        versao.current += 1;
         setPronto(null);
-        setErro(null);
-    }, [contratante, de, ate, somenteAbertos, selecionados, vencimento, observacoes, prestador, incluirPix, pix, marca]);
+        setErroPdf(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [contratante, de, ate, somenteAbertos, selecionados, vencimento, observacoes, prestador, incluirPix, pixDaVez, pixPadrao, marca, cliente]);
 
     const itens = candidatos.filter(f => selecionados.has(f.id));
     const total = totalInvoice(itens);
-    const periodo = periodoInvoice(itens);
 
     // O número só é "consumido" quando a invoice é enviada ou baixada
     const ano = new Date().getFullYear();
-    const numero = `${ano}-${String((sequencia.ano === ano ? sequencia.n : 0) + 1).padStart(4, '0')}`;
+    const numero = pronto?.dados.numero || proximoNumero(sequencia, ano);
 
     const alternar = (id: string) => {
         setSelecionados(prev => {
@@ -131,53 +176,87 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
         });
     };
 
-    const gerar = async () => {
+    const iniciarTrocaDoPix = () => {
+        setPixDaVez(pixEmUso ? { ...pixEmUso } : pixVazio(prestador.nome));
+        setGuardarPix(!pixPadrao);
+        setTrocandoPix(true);
+    };
+    // Sem chave guardada, os campos já aparecem abertos
+    useEffect(() => {
+        if (isOpen && passo === 2 && incluirPix && !pixPadrao && !pixDaVez) setPixDaVez(pixVazio(prestador.nome));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, passo, incluirPix, pixPadrao]);
+
+    const irPara = (alvo: Passo) => {
         setErro(null);
         setAviso(null);
-        if (itens.length === 0) return setErro('Selecione pelo menos um serviço.');
-        if (!prestador.nome.trim()) return setErro('Informe seu nome em "Seus dados".');
-        if (incluirPix) {
-            const erroChave = validarChavePix(pix.tipo, pix.chave);
-            if (erroChave) return setErro(erroChave);
-            if (!pix.nome.trim()) return setErro('Informe o nome do favorecido do PIX.');
-            if (!pix.cidade.trim()) return setErro('Informe a cidade do favorecido do PIX.');
+        if (alvo >= 2 && itens.length === 0) {
+            setPasso(1);
+            return setErro('Marque pelo menos um serviço para cobrar.');
         }
+        if (alvo === 3) {
+            if (!vencimento) { setPasso(2); return setErro('Escolha a data de vencimento.'); }
+            if (incluirPix) {
+                const e = pixEmUso ? erroDoPix(pixEmUso) : 'Informe a chave PIX, ou desligue o pagamento por PIX.';
+                if (e) { setPasso(2); if (pixPadrao) iniciarTrocaDoPix(); return setErro(e); }
+            }
+            if (!prestador.nome.trim()) {
+                setPasso(2);
+                return setDados({ aviso: 'Para emitir a invoice falta o seu nome (ou o da sua empresa). Preencha abaixo e salve.' });
+            }
+        }
+        setPasso(alvo);
+    };
+
+    const gerar = async () => {
+        const v = versao.current;
         setGerando(true);
         try {
-            const dados: InvoiceData = {
+            const d: InvoiceData = {
                 numero,
                 emissao: hoje(),
                 vencimento,
                 prestador,
                 contratante,
+                cliente: clienteLimpo(cliente),
                 itens,
                 observacoes,
-                pix: incluirPix ? pix : null,
+                pix: incluirPix ? pixEmUso : null,
                 marca,
             };
-            const blob = await gerarInvoicePdf(dados);
-            setPronto({ blob, arquivo: nomeArquivoInvoice(dados), dados, emitida: false });
+            const blob = await gerarInvoicePdf(d);
+            if (v === versao.current) setPronto({ blob, arquivo: nomeArquivoInvoice(d), dados: d, emitida: false });
         } catch (e) {
             console.error('Falha ao gerar invoice:', e);
-            setErro('Não foi possível gerar o PDF. Verifique sua conexão e tente novamente.');
+            if (v === versao.current) setErroPdf(true);
         } finally {
             setGerando(false);
         }
     };
 
-    // Na primeira vez que a invoice sai (envio ou download): consome o número e registra na aba Invoices
+    // Na última etapa o PDF é montado sozinho, para já sair pronto para enviar
+    useEffect(() => {
+        if (isOpen && passo === 3 && !pronto && !gerando && !erroPdf) gerar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, passo, pronto, gerando, erroPdf]);
+
+    // Na primeira vez que a invoice sai (envio ou download): consome o número e registra em Invoices
     const confirmarEmissao = () => {
         if (!pronto || pronto.emitida) return;
         const d = pronto.dados;
         setSequencia({ ano, n: (sequencia.ano === ano ? sequencia.n : 0) + 1 });
-        setPrestadorSalvo(prestador);
-        if (incluirPix && salvarPadrao) setPixPadrao(pix);
+        if (d.pix && pixDaVez && guardarPix) setPixPadrao(d.pix);
+        const k = nameKey(d.contratante);
+        const semK = { ...clientes };
+        delete semK[k];
+        setClientes(d.cliente ? { ...semK, [k]: d.cliente } : semK);
         invoiceOps?.registrar({
             id: `inv_${Date.now()}`,
             numero: d.numero,
             emissao: d.emissao,
             vencimento: d.vencimento,
             contratante: d.contratante,
+            cliente: d.cliente || null,
             itens: d.itens,
             total: totalInvoice(d.itens),
             observacoes: d.observacoes || null,
@@ -202,19 +281,25 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
         confirmarEmissao();
     };
 
+    // Só olhar o PDF não emite: o número continua livre até enviar ou baixar
+    const ver = () => {
+        if (!pronto) return;
+        const url = URL.createObjectURL(pronto.blob);
+        if (!window.open(url, '_blank')) setAviso('O navegador bloqueou a nova aba. Use "Baixar PDF" para ver o arquivo.');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
+
     const enviar = async () => {
         if (!pronto) return;
+        setAviso(null);
         const arquivo = new File([pronto.blob], pronto.arquivo, { type: 'application/pdf' });
-        const texto = `Olá, ${contratante}! Segue a invoice nº ${pronto.dados.numero} referente a ${itens.length} serviço${itens.length !== 1 ? 's' : ''}` +
-            `${periodo ? ` de ${dataBR(periodo.inicio)} a ${dataBR(periodo.fim)}` : ''}. Total: ${brl(total)}.` +
-            `${incluirPix ? ' O pagamento pode ser feito via PIX pelo QR Code ou copia e cola que estão no PDF.' : ''} Obrigado!`;
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
         if (nav.canShare && nav.canShare({ files: [arquivo] })) {
             try {
-                await nav.share({ files: [arquivo], title: `Invoice ${pronto.dados.numero}`, text: texto });
+                await nav.share({ files: [arquivo], title: `Invoice ${pronto.dados.numero}`, text: mensagemDeEnvio(pronto.dados) });
                 confirmarEmissao();
             } catch (e) {
-                if ((e as Error).name !== 'AbortError') setErro('Não foi possível abrir o compartilhamento. Use "Baixar PDF".');
+                if ((e as Error).name !== 'AbortError') setAviso('Não foi possível abrir o compartilhamento. Use "Baixar PDF".');
             }
         } else {
             baixar();
@@ -223,219 +308,418 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     };
 
     const todosMarcados = candidatos.length > 0 && candidatos.every(f => selecionados.has(f.id));
+    const abertoDoContratante = contratantes.find(c => nameKey(c.nome) === nameKey(contratante))?.aberto || 0;
+    const prazo = vencimento ? prazoInvoice(vencimento, hoje()) : null;
+    const temDadosDoCliente = !!clienteLimpo(cliente);
+
+    // ---- Etapa 1: quem e o quê ----
+    const etapaServicos = (
+        <>
+            <div className={`${cartao} space-y-3`}>
+                <div data-dica="Quem vai receber a cobrança. A lista mostra quanto cada contratante ainda deve a você.">
+                    <label htmlFor="invContratante" className={labelClass}>Contratante</label>
+                    <select id="invContratante" value={contratante} onChange={(e) => setContratante(e.target.value)} className={inputClass}>
+                        {contratantes.map(c => (
+                            <option key={c.nome} value={c.nome}>
+                                {c.nome}{c.aberto > 0 ? ` — ${brl(c.aberto)} em aberto` : ''}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-lg">
+                    <button
+                        type="button"
+                        onClick={() => setSomenteAbertos(true)}
+                        aria-pressed={somenteAbertos}
+                        className={`py-2 rounded-md text-xs font-bold ${somenteAbertos ? 'bg-white text-purple-700 shadow-sm' : 'text-gray-600'}`}
+                        data-dica="Mostra só os freelas deste contratante que ainda não foram pagos."
+                    >
+                        Só em aberto
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setSomenteAbertos(false)}
+                        aria-pressed={!somenteAbertos}
+                        className={`py-2 rounded-md text-xs font-bold ${!somenteAbertos ? 'bg-white text-purple-700 shadow-sm' : 'text-gray-600'}`}
+                        data-dica="Mostra todos os freelas deste contratante, inclusive os já pagos."
+                    >
+                        Todos
+                    </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <div data-dica="Mostra só os freelas a partir desta data. Deixe vazio para não limitar.">
+                        <label htmlFor="invDe" className={labelClass}>De</label>
+                        <input id="invDe" type="date" value={de} onChange={(e) => setDe(e.target.value)} className={inputClass} />
+                    </div>
+                    <div data-dica="Mostra só os freelas até esta data. Deixe vazio para não limitar.">
+                        <label htmlFor="invAte" className={labelClass}>Até</label>
+                        <input id="invAte" type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} className={inputClass} />
+                    </div>
+                </div>
+                {(de || ate) && (
+                    <button type="button" onClick={() => { setDe(''); setAte(''); }} className="text-xs font-semibold text-purple-600" data-dica="Tira o filtro de datas e mostra os freelas de qualquer período.">
+                        Limpar período
+                    </button>
+                )}
+            </div>
+
+            <div className={cartao}>
+                <div className="flex items-center justify-between mb-3">
+                    <h4 className={tituloCartao} data-dica="Cada freela marcado vira uma linha da invoice. Os que já estão em outra invoice vêm desmarcados.">Serviços a cobrar</h4>
+                    {candidatos.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setSelecionados(todosMarcados ? new Set() : new Set(candidatos.map(f => f.id)))}
+                            className="text-xs font-semibold text-purple-600"
+                            data-dica={todosMarcados ? 'Desmarca todos os serviços da lista.' : 'Marca todos os serviços da lista.'}
+                        >
+                            {todosMarcados ? 'Desmarcar todos' : 'Marcar todos'}
+                        </button>
+                    )}
+                </div>
+                {candidatos.length === 0 ? (
+                    <p className="text-center py-4 text-gray-500 text-sm">
+                        Nenhum freela {somenteAbertos ? 'em aberto ' : ''}deste contratante{de || ate ? ' no período' : ''}.
+                        {somenteAbertos && abertoDoContratante === 0 ? ' Toque em "Todos" para ver os já pagos.' : ''}
+                    </p>
+                ) : (
+                    <div className="space-y-2">
+                        {candidatos.map(f => {
+                            const st = statusInfo[f.status] || statusInfo.pendente;
+                            const marcado = selecionados.has(f.id);
+                            return (
+                                <label
+                                    key={f.id}
+                                    className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer ${marcado ? 'border-purple-300 bg-purple-50' : 'border-gray-200'}`}
+                                    data-dica={marcado ? 'Este serviço entra na invoice. Toque para tirar.' : 'Este serviço está fora da invoice. Toque para incluir.'}
+                                >
+                                    <input type="checkbox" checked={marcado} onChange={() => alternar(f.id)} className="w-5 h-5 flex-shrink-0" />
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{f.descricao}</p>
+                                        <p className="text-xs text-gray-500 truncate">
+                                            {periodoFreelaTexto(f)}{f.horario_inicio ? ` • ${f.horario_inicio}${f.horario_fim ? `–${f.horario_fim}` : ''}` : ''}
+                                        </p>
+                                        {jaFaturado.has(f.id) && (
+                                            <p className="text-[11px] font-semibold text-amber-700" data-dica="Este freela já foi cobrado em outra invoice. Marque só se quiser cobrar de novo.">
+                                                Já está na invoice {jaFaturado.get(f.id)}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div className="text-right flex-shrink-0">
+                                        <p className="text-sm font-bold text-gray-900">{brl(f.valor)}</p>
+                                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${st.badge}`} data-dica={st.dica}>{st.text}</span>
+                                    </div>
+                                </label>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        </>
+    );
+
+    // ---- Etapa 2: condições da cobrança ----
+    const etapaCobranca = (
+        <>
+            <div className={`${cartao} space-y-3`}>
+                <h4 className={tituloCartao} data-dica="Até quando o contratante deve pagar. A data sai em destaque no PDF.">Vencimento</h4>
+                <div className="grid grid-cols-4 gap-1.5">
+                    {PRAZOS.map(p => {
+                        const data = addDays(hoje(), p.dias);
+                        const ativo = vencimento === data;
+                        return (
+                            <button
+                                key={p.dias}
+                                type="button"
+                                onClick={() => setVencimento(data)}
+                                aria-pressed={ativo}
+                                className={`py-2 rounded-lg text-xs font-bold border ${ativo ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-700 border-gray-300'}`}
+                                data-dica={p.dias === 0 ? 'Vencimento hoje: pagamento à vista.' : `Vencimento daqui a ${p.dias} dias, em ${dataBR(data)}.`}
+                            >
+                                {p.texto}
+                            </button>
+                        );
+                    })}
+                </div>
+                <div data-dica="Escolha outra data de vencimento, se nenhum dos prazos acima servir.">
+                    <label htmlFor="invVenc" className={labelClass}>Data{prazo ? ` (${prazo.texto})` : ''}</label>
+                    <input id="invVenc" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} className={inputClass} />
+                </div>
+            </div>
+
+            <div className={`${cartao} space-y-3`}>
+                <h4 className={tituloCartao} data-dica="Como o contratante paga. Com PIX, o PDF leva um QR Code já no valor da invoice.">Pagamento</h4>
+                <label className="flex items-center gap-3 cursor-pointer" data-dica="Ligado, o PDF sai com o QR Code e o copia e cola do PIX no valor total.">
+                    <input type="checkbox" checked={incluirPix} onChange={(e) => setIncluirPix(e.target.checked)} className="w-5 h-5" />
+                    <span className="text-sm text-gray-800">Receber por PIX (QR Code no PDF)</span>
+                </label>
+                {incluirPix && !editandoPix && pixEmUso && (
+                    <div className="flex items-center justify-between gap-3 bg-gray-50 rounded-lg px-3 py-2.5">
+                        <div className="min-w-0" data-dica="A chave PIX que vai no QR Code desta invoice.">
+                            <p className="text-sm font-semibold text-gray-900 truncate">{resumoDoPix(pixEmUso)}</p>
+                            <p className="text-xs text-gray-500 truncate">Favorecido: {pixEmUso.nome}{pixDaVez ? ' • só nesta invoice' : ''}</p>
+                        </div>
+                        <button type="button" onClick={iniciarTrocaDoPix} className="flex-shrink-0 text-xs font-bold text-purple-700 border border-purple-300 rounded-lg px-3 py-1.5" data-dica="Usa outra chave PIX nesta invoice. Você escolhe se ela vira a sua chave de sempre.">
+                            Trocar
+                        </button>
+                    </div>
+                )}
+                {editandoPix && pixDaVez && (
+                    <div className="space-y-3">
+                        <CamposPix pix={pixDaVez} onChange={setPixDaVez} prefixo="invPix" />
+                        <label className="flex items-center gap-3 cursor-pointer" data-dica="Marcado, esta chave passa a entrar sozinha nas próximas invoices. Desmarcado, vale só nesta.">
+                            <input type="checkbox" checked={guardarPix} onChange={(e) => setGuardarPix(e.target.checked)} className="w-5 h-5" />
+                            <span className="text-sm text-gray-800">Usar esta chave também nas próximas invoices</span>
+                        </label>
+                        {pixPadrao && (
+                            <button type="button" onClick={() => { setPixDaVez(null); setTrocandoPix(false); setErro(null); }} className="text-xs font-semibold text-purple-600" data-dica="Desiste da troca e volta para a sua chave PIX guardada.">
+                                Voltar para a chave guardada
+                            </button>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            <details className={cartao} open={temDadosDoCliente || undefined}>
+                <summary className={`${tituloCartao} cursor-pointer`} data-dica="CNPJ, responsável e contato do contratante. Opcional: ficam guardados para as próximas invoices dele.">
+                    Dados de {contratante || 'contratante'} <span className="font-normal text-xs text-gray-500">(opcional)</span>
+                </summary>
+                <div className="space-y-3 mt-3">
+                    <div data-dica="CNPJ ou CPF de quem vai pagar. Muitas empresas só lançam o pagamento com esse dado na cobrança.">
+                        <label htmlFor="invCliDoc" className={labelClass}>CNPJ / CPF</label>
+                        <input id="invCliDoc" value={cliente.documento || ''} onChange={(e) => setCliente({ ...cliente, documento: e.target.value })} className={inputClass} placeholder="00.000.000/0001-00" inputMode="numeric" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div data-dica="A pessoa que recebe a cobrança dentro da empresa. Sai no PDF como A/C.">
+                            <label htmlFor="invCliResp" className={labelClass}>Aos cuidados de</label>
+                            <input id="invCliResp" value={cliente.responsavel || ''} onChange={(e) => setCliente({ ...cliente, responsavel: e.target.value })} className={inputClass} placeholder="Nome do responsável" />
+                        </div>
+                        <div data-dica="E-mail ou telefone do contratante, para constar na invoice.">
+                            <label htmlFor="invCliContato" className={labelClass}>Contato</label>
+                            <input id="invCliContato" value={cliente.contato || ''} onChange={(e) => setCliente({ ...cliente, contato: e.target.value })} className={inputClass} placeholder="E-mail ou telefone" />
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <div className={cartao} data-dica="Um recado que sai no fim do PDF, como pedir o comprovante ou informar outra forma de pagamento.">
+                <label htmlFor="invObs" className={`${tituloCartao} block mb-2`}>Observações <span className="font-normal text-xs text-gray-500">(opcional)</span></label>
+                <textarea id="invObs" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} maxLength={400} className={inputClass} placeholder="Ex: favor enviar o comprovante após o pagamento." />
+            </div>
+
+            <div className={`${cartao} flex items-center justify-between gap-3`}>
+                <div className="flex items-center gap-3 min-w-0" data-dica="Quem emite a invoice: seu nome, documento, logo e cor. Valem para todas as invoices.">
+                    <span className="w-9 h-9 rounded-lg flex-shrink-0 flex items-center justify-center overflow-hidden border border-gray-200" style={{ background: marca.cor }}>
+                        {marca.logo && <img src={marca.logo} alt="" className="max-w-full max-h-full object-contain" />}
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-xs text-gray-500">Emitida por</p>
+                        <p className={`text-sm font-semibold truncate ${prestador.nome ? 'text-gray-900' : 'text-amber-700'}`}>{prestador.nome || 'Falta preencher seu nome'}</p>
+                    </div>
+                </div>
+                <button type="button" onClick={() => setDados({ aviso: null })} className="flex-shrink-0 text-xs font-bold text-purple-700 border border-purple-300 rounded-lg px-3 py-1.5" data-dica="Abre os seus dados de cobrança: nome, CPF ou CNPJ, chave PIX guardada, logo e cor.">
+                    {prestador.nome ? 'Alterar' : 'Preencher'}
+                </button>
+            </div>
+        </>
+    );
+
+    // ---- Etapa 3: conferir e enviar ----
+    const textoDoCabecalho = rgbParaHex(textoSobre(marca.cor));
+    const fundoSuave = rgbParaHex(clarear(marca.cor, 0.91));
+    const corDestaque = rgbParaHex(corDeTexto(marca.cor));
+    const fundoLogo = fundoDoLogo(marca);
+    const cli = clienteLimpo(cliente);
+    const rotuloPapel: React.CSSProperties = { fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#6b7280' };
+
+    const etapaEnviar = (
+        <>
+            {/* Como a invoice vai sair (papel sempre claro, igual ao PDF) */}
+            <div className="rounded-xl overflow-hidden shadow-sm border border-gray-200" style={{ background: '#ffffff', color: '#374151' }} data-dica="Resumo do que vai no PDF. Para corrigir algo, volte às etapas anteriores.">
+                <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ background: marca.cor, color: textoDoCabecalho }}>
+                    <div className="min-w-0 flex-1">
+                        {marca.logo ? (
+                            <img src={marca.logo} alt="Seu logo" className="max-h-9 max-w-[65%] object-contain" style={fundoLogo ? { background: rgbParaHex(fundoLogo), padding: 3, borderRadius: 4 } : undefined} />
+                        ) : (
+                            <p className="font-bold text-sm truncate">{prestador.nome}</p>
+                        )}
+                    </div>
+                    <div className="text-right flex-shrink-0 leading-tight">
+                        <p className="font-black text-base tracking-wider">INVOICE</p>
+                        <p className="text-[11px] opacity-90">Nº {numero}</p>
+                    </div>
+                </div>
+                <div className="p-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-3 text-[11px] leading-snug">
+                        <div className="min-w-0">
+                            <p style={rotuloPapel}>PRESTADOR</p>
+                            <p className="font-bold text-xs truncate" style={{ color: '#1f2937' }}>{prestador.nome}</p>
+                            {prestador.documento && <p className="truncate">CPF/CNPJ: {prestador.documento}</p>}
+                            {prestador.contato && <p className="truncate">{prestador.contato}</p>}
+                        </div>
+                        <div className="min-w-0">
+                            <p style={rotuloPapel}>CONTRATANTE</p>
+                            <p className="font-bold text-xs truncate" style={{ color: '#1f2937' }}>{contratante}</p>
+                            {cli?.documento && <p className="truncate">CNPJ/CPF: {cli.documento}</p>}
+                            {cli?.responsavel && <p className="truncate">A/C: {cli.responsavel}</p>}
+                            {cli?.contato && <p className="truncate">{cli.contato}</p>}
+                        </div>
+                    </div>
+                    <div className="flex items-end justify-between gap-3 rounded-lg px-3 py-2" style={{ background: fundoSuave }}>
+                        <div>
+                            <p style={{ ...rotuloPapel, color: corDestaque }}>TOTAL A PAGAR</p>
+                            <p className="text-xl font-black leading-tight" style={{ color: '#1f2937' }}>{brl(total)}</p>
+                        </div>
+                        <div className="text-right">
+                            <p style={{ ...rotuloPapel, color: corDestaque }}>VENCIMENTO</p>
+                            <p className="text-sm font-bold" style={{ color: '#1f2937' }}>{vencimento ? dataBR(vencimento) : '—'}</p>
+                        </div>
+                    </div>
+                    <div>
+                        {itens.map(f => (
+                            <div key={f.id} className="flex items-start justify-between gap-3 py-1.5" style={{ borderBottom: '1px solid #e5e7eb' }}>
+                                <div className="min-w-0">
+                                    <p className="text-xs truncate" style={{ color: '#1f2937' }}>{f.descricao}</p>
+                                    <p className="text-[10px] truncate" style={{ color: '#6b7280' }}>{periodoFreelaTexto(f)} · {detalheDoItem(f)}</p>
+                                </div>
+                                <p className="text-xs font-bold whitespace-nowrap" style={{ color: '#1f2937' }}>{brl(f.valor)}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="text-[11px]">
+                        <span style={rotuloPapel}>PAGAMENTO </span>
+                        {incluirPix && pixEmUso ? `PIX com QR Code · ${resumoDoPix(pixEmUso)}` : 'Sem PIX no PDF'}
+                    </p>
+                    {observacoes.trim() && (
+                        <p className="text-[11px]"><span style={rotuloPapel}>OBSERVAÇÕES </span>{observacoes.trim()}</p>
+                    )}
+                </div>
+            </div>
+
+            {erroPdf ? (
+                <div className="bg-red-50 border-2 border-red-300 rounded-lg p-3 space-y-2" role="alert">
+                    <p className="text-sm font-medium text-red-800">Não foi possível montar o PDF. Verifique sua conexão e tente de novo.</p>
+                    <button type="button" onClick={() => setErroPdf(false)} className="w-full bg-purple-600 text-white py-2.5 rounded-lg font-semibold text-sm" data-dica="Tenta montar o PDF outra vez.">
+                        Tentar de novo
+                    </button>
+                </div>
+            ) : !pronto ? (
+                <p className="text-center text-sm text-gray-500 py-3" role="status">Montando o PDF…</p>
+            ) : (
+                <div className={`${cartao} space-y-2.5 border-2 ${emitida ? 'border-green-400' : 'border-transparent'}`}>
+                    <p className="text-sm font-bold text-gray-900 text-center">
+                        {emitida ? `Invoice nº ${pronto.dados.numero} emitida` : 'PDF pronto'}
+                    </p>
+                    {emitida && invoiceOps && (
+                        <p className="text-xs text-green-700 text-center font-semibold">
+                            Ficou guardada em Invoices. Quando o pagamento entrar, dê baixa por lá.
+                        </p>
+                    )}
+                    <button type="button" onClick={enviar} className="w-full bg-green-600 text-white py-3 rounded-xl hover:bg-green-700 transition font-semibold flex items-center justify-center gap-2 shadow" data-dica="Abre o WhatsApp, o e-mail ou outro app com o PDF anexado e uma mensagem pronta.">
+                        📤 {emitida ? 'Enviar de novo' : `Enviar para ${contratante}`}
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={ver} className="bg-gray-100 text-gray-800 py-2.5 rounded-xl hover:bg-gray-200 transition font-semibold text-sm" data-dica="Abre o PDF para conferir como ficou. Só olhar não emite a invoice.">
+                            👁️ Ver PDF
+                        </button>
+                        <button type="button" onClick={baixar} className="bg-gray-100 text-gray-800 py-2.5 rounded-xl hover:bg-gray-200 transition font-semibold text-sm" data-dica="Salva o PDF no aparelho e registra a invoice como emitida.">
+                            ⬇️ Baixar PDF
+                        </button>
+                    </div>
+                    {!emitida && (
+                        <p className="text-[11px] text-gray-500 text-center">O número {pronto.dados.numero} só é usado quando você envia ou baixa.</p>
+                    )}
+                </div>
+            )}
+        </>
+    );
 
     return (
-        <BaseModal isOpen={isOpen} onClose={onClose} title="Gerar Invoice" titleIcon="🧾" maxWidth="sm:max-w-xl" applyPhoneAspectRatio={false}>
-            <div className="p-4 space-y-4 bg-gray-50">
-                {contratantes.length === 0 ? (
-                    <p className="text-center py-8 text-gray-500 text-sm">Cadastre o contratante nos seus freelas para poder gerar uma invoice.</p>
-                ) : (
-                    <>
-                        {/* Contratante e período */}
-                        <div className="bg-white rounded-xl shadow-sm p-4 space-y-3">
-                            <div>
-                                <label htmlFor="invContratante" className={labelClass}>Contratante *</label>
-                                <select id="invContratante" value={contratante} onChange={(e) => setContratante(e.target.value)} className={inputClass}>
-                                    {contratantes.map(c => (
-                                        <option key={c.nome} value={c.nome}>
-                                            {c.nome}{c.aberto > 0 ? ` — ${brl(c.aberto)} em aberto` : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label htmlFor="invDe" className={labelClass}>De</label>
-                                    <input id="invDe" type="date" value={de} onChange={(e) => setDe(e.target.value)} className={inputClass} />
-                                </div>
-                                <div>
-                                    <label htmlFor="invAte" className={labelClass}>Até</label>
-                                    <input id="invAte" type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} className={inputClass} />
-                                </div>
-                            </div>
-                            <label className="flex items-center gap-3 cursor-pointer">
-                                <input type="checkbox" checked={somenteAbertos} onChange={(e) => setSomenteAbertos(e.target.checked)} className="w-5 h-5" />
-                                <span className="text-sm text-gray-800">Somente em aberto (pendentes e atrasados)</span>
-                            </label>
-                        </div>
+        <BaseModal isOpen={isOpen} onClose={onClose} title="Nova invoice" titleIcon="🧾" maxWidth="sm:max-w-xl" applyPhoneAspectRatio={false}>
+            {contratantes.length === 0 ? (
+                <div className="p-6 text-center space-y-2 bg-gray-50 min-h-full">
+                    <p className="text-4xl">🧾</p>
+                    <p className="text-sm font-bold text-gray-900">Ainda não há quem cobrar</p>
+                    <p className="text-sm text-gray-600">A invoice é montada a partir dos seus freelas. Cadastre um freela com o nome do contratante e volte aqui.</p>
+                </div>
+            ) : (
+                <div className="min-h-full flex flex-col bg-gray-50">
+                    {/* Etapas */}
+                    <ol className="flex items-center gap-1 px-4 pt-4" aria-label="Etapas da invoice">
+                        {PASSOS.map((p, i) => {
+                            const atual = passo === p.n;
+                            const feito = passo > p.n;
+                            return (
+                                <React.Fragment key={p.n}>
+                                    {i > 0 && <li aria-hidden="true" className={`flex-1 h-0.5 rounded ${passo >= p.n ? 'bg-purple-500' : 'bg-gray-300'}`} />}
+                                    <li>
+                                        <button
+                                            type="button"
+                                            onClick={() => irPara(p.n)}
+                                            disabled={emitida}
+                                            aria-current={atual ? 'step' : undefined}
+                                            className="flex items-center gap-1.5 disabled:cursor-default"
+                                            data-dica={p.dica}
+                                        >
+                                            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${atual ? 'bg-purple-600 text-white' : feito ? 'bg-purple-100 text-purple-700' : 'bg-gray-200 text-gray-500'}`}>
+                                                {feito ? '✓' : p.n}
+                                            </span>
+                                            <span className={`text-xs font-bold ${atual ? 'text-gray-900' : 'text-gray-500'}`}>{p.titulo}</span>
+                                        </button>
+                                    </li>
+                                </React.Fragment>
+                            );
+                        })}
+                    </ol>
 
-                        {/* Serviços */}
-                        <div className="bg-white rounded-xl shadow-sm p-4">
-                            <div className="flex items-center justify-between mb-3">
-                                <h4 className="text-sm font-bold text-gray-900">📋 Serviços na invoice</h4>
-                                {candidatos.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelecionados(todosMarcados ? new Set() : new Set(candidatos.map(f => f.id)))}
-                                        className="text-xs font-semibold text-purple-600"
-                                    >
-                                        {todosMarcados ? 'Desmarcar todos' : 'Marcar todos'}
-                                    </button>
-                                )}
-                            </div>
-                            {candidatos.length === 0 ? (
-                                <p className="text-center py-4 text-gray-500 text-sm">Nenhum freela {somenteAbertos ? 'em aberto ' : ''}deste contratante no período.</p>
-                            ) : (
-                                <div className="space-y-2">
-                                    {candidatos.map(f => {
-                                        const st = statusInfo[f.status] || statusInfo.pendente;
-                                        return (
-                                            <label key={f.id} className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer ${selecionados.has(f.id) ? 'border-purple-300 bg-purple-50' : 'border-gray-200'}`}>
-                                                <input type="checkbox" checked={selecionados.has(f.id)} onChange={() => alternar(f.id)} className="w-5 h-5 flex-shrink-0" />
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="text-sm font-semibold text-gray-900 truncate">{f.descricao}</p>
-                                                    <p className="text-xs text-gray-500">
-                                                        {periodoFreelaTexto(f)}{f.horario_inicio ? ` • ${f.horario_inicio}${f.horario_fim ? `–${f.horario_fim}` : ''}` : ''}
-                                                    </p>
-                                                </div>
-                                                <div className="text-right flex-shrink-0">
-                                                    <p className="text-sm font-bold text-gray-900">{brl(f.valor)}</p>
-                                                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${st.badge}`}>{st.text}</span>
-                                                    {jaFaturado.has(f.id) && (
-                                                        <span className="block mt-1 text-[10px] font-semibold text-purple-700">na invoice {jaFaturado.get(f.id)}</span>
-                                                    )}
-                                                </div>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                            <div className="mt-3 pt-3 border-t-2 border-gray-200 flex items-center justify-between">
-                                <span className="text-sm font-bold text-gray-700">{itens.length} serviço{itens.length !== 1 ? 's' : ''} • Total</span>
-                                <span className="text-lg font-black text-gray-900">{brl(total)}</span>
-                            </div>
-                        </div>
-
-                        {/* Vencimento e observações */}
-                        <div className="bg-white rounded-xl shadow-sm p-4 space-y-3">
-                            <div>
-                                <label htmlFor="invVenc" className={labelClass}>Vencimento da invoice</label>
-                                <input id="invVenc" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} className={inputClass} />
-                            </div>
-                            <div>
-                                <label htmlFor="invObs" className={labelClass}>Observações (opcional)</label>
-                                <textarea id="invObs" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} maxLength={400} className={inputClass} placeholder="Ex: favor enviar o comprovante após o pagamento." />
-                            </div>
-                        </div>
-
-                        {/* Logo e cor */}
-                        <details className="bg-white rounded-xl shadow-sm p-4" open={marcaAberta}>
-                            <summary className="text-sm font-bold text-gray-900 cursor-pointer">
-                                🎨 Logo e cor da invoice{' '}
-                                <span className="inline-block w-3.5 h-3.5 rounded-full align-middle mx-1 border border-white shadow" style={{ background: marca.cor }} />
-                                {marca.logo
-                                    ? <img src={marca.logo} alt="" className="inline-block h-5 max-w-[70px] object-contain align-middle" />
-                                    : <span className="font-normal text-xs text-amber-600">— adicione o logo da sua empresa</span>}
-                            </summary>
-                            <div className="mt-3">
-                                <MarcaEditor marca={marca} onChange={setMarca} numero={numero} />
-                            </div>
-                        </details>
-
-                        {/* Dados do prestador */}
-                        <details className="bg-white rounded-xl shadow-sm p-4" open={!prestadorSalvo.nome}>
-                            <summary className="text-sm font-bold text-gray-900 cursor-pointer">
-                                👤 Seus dados {prestador.nome && <span className="font-normal text-gray-500">— {prestador.nome}</span>}
-                            </summary>
-                            <div className="space-y-3 mt-3">
-                                <div>
-                                    <label htmlFor="invNome" className={labelClass}>Nome *</label>
-                                    <input id="invNome" value={prestador.nome} onChange={(e) => setPrestador({ ...prestador, nome: e.target.value })} className={inputClass} placeholder="Seu nome ou nome artístico" />
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label htmlFor="invDoc" className={labelClass}>CPF / CNPJ</label>
-                                        <input id="invDoc" value={prestador.documento || ''} onChange={(e) => setPrestador({ ...prestador, documento: e.target.value })} className={inputClass} placeholder="Opcional" />
-                                    </div>
-                                    <div>
-                                        <label htmlFor="invContato" className={labelClass}>Contato</label>
-                                        <input id="invContato" value={prestador.contato || ''} onChange={(e) => setPrestador({ ...prestador, contato: e.target.value })} className={inputClass} placeholder="Telefone ou e-mail" />
-                                    </div>
-                                </div>
-                            </div>
-                        </details>
-
-                        {/* PIX */}
-                        <div className="bg-white rounded-xl shadow-sm p-4 space-y-3">
-                            <label className="flex items-center gap-3 cursor-pointer">
-                                <input type="checkbox" checked={incluirPix} onChange={(e) => setIncluirPix(e.target.checked)} className="w-5 h-5" />
-                                <span className="text-sm font-bold text-gray-900">💠 Incluir pagamento via PIX (QR Code)</span>
-                            </label>
-                            {incluirPix && (
-                                <>
-                                    {pixPadrao && (
-                                        <p className="text-xs text-gray-600 bg-blue-50 border border-blue-200 rounded-lg p-2">
-                                            Sua chave padrão foi carregada. Para usar outra chave só nesta invoice, altere abaixo e deixe "salvar como padrão" desmarcado.
-                                        </p>
-                                    )}
-                                    <div>
-                                        <label htmlFor="invTipoChave" className={labelClass}>Tipo de chave</label>
-                                        <select id="invTipoChave" value={pix.tipo} onChange={(e) => setPix({ ...pix, tipo: e.target.value as PixConfig['tipo'] })} className={inputClass}>
-                                            {TIPOS_CHAVE_PIX.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label htmlFor="invChave" className={labelClass}>Chave PIX *</label>
-                                        <input
-                                            id="invChave"
-                                            value={pix.chave}
-                                            onChange={(e) => setPix({ ...pix, chave: e.target.value })}
-                                            inputMode={pix.tipo === 'cpf_cnpj' || pix.tipo === 'telefone' ? 'numeric' : pix.tipo === 'email' ? 'email' : 'text'}
-                                            className={inputClass}
-                                            placeholder={TIPOS_CHAVE_PIX.find(t => t.id === pix.tipo)?.placeholder}
-                                        />
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label htmlFor="invFavorecido" className={labelClass}>Favorecido *</label>
-                                            <input id="invFavorecido" value={pix.nome} onChange={(e) => setPix({ ...pix, nome: e.target.value })} className={inputClass} placeholder="Titular da conta" />
-                                        </div>
-                                        <div>
-                                            <label htmlFor="invCidade" className={labelClass}>Cidade *</label>
-                                            <input id="invCidade" value={pix.cidade} onChange={(e) => setPix({ ...pix, cidade: e.target.value })} className={inputClass} />
-                                        </div>
-                                    </div>
-                                    <label className="flex items-center gap-3 cursor-pointer">
-                                        <input type="checkbox" checked={salvarPadrao} onChange={(e) => setSalvarPadrao(e.target.checked)} className="w-5 h-5" />
-                                        <span className="text-sm text-gray-800">Salvar como minha chave PIX padrão</span>
-                                    </label>
-                                </>
-                            )}
-                        </div>
+                    <div className="flex-1 p-4 space-y-4">
+                        {passo === 1 && etapaServicos}
+                        {passo === 2 && etapaCobranca}
+                        {passo === 3 && etapaEnviar}
 
                         {erro && (
-                            <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">🚫 {erro}</div>
+                            <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">{erro}</div>
                         )}
                         {aviso && (
                             <div className="bg-yellow-50 border-2 border-yellow-300 text-yellow-800 rounded-lg p-3 text-sm font-medium" role="status">{aviso}</div>
                         )}
+                    </div>
 
-                        {pronto ? (
-                            <div className="bg-white rounded-xl shadow-sm p-4 space-y-3 border-2 border-green-400">
-                                <p className="text-sm font-bold text-gray-900 text-center">✅ Invoice nº {pronto.dados.numero} pronta — {brl(total)}</p>
-                                {pronto.emitida && invoiceOps && (
-                                    <p className="text-xs text-green-700 text-center font-semibold">Registrada na aba 🧾 Invoices (menu + ou Relatório), para dar baixa quando for paga.</p>
-                                )}
-                                <button type="button" onClick={enviar} className="w-full bg-green-600 text-white py-3 rounded-xl hover:bg-green-700 transition font-semibold flex items-center justify-center gap-2 shadow">
-                                    📤 Enviar para {contratante} (WhatsApp, e-mail...)
-                                </button>
-                                <button type="button" onClick={baixar} className="w-full bg-gray-100 text-gray-800 py-3 rounded-xl hover:bg-gray-200 transition font-semibold">
-                                    ⬇️ Baixar PDF
-                                </button>
-                            </div>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={gerar}
-                                disabled={gerando || itens.length === 0}
-                                className="w-full bg-purple-600 text-white py-3 rounded-xl hover:bg-purple-700 transition font-semibold shadow disabled:opacity-50"
-                            >
-                                {gerando ? 'Gerando PDF...' : `🧾 Gerar invoice nº ${numero} — ${brl(total)}`}
+                    {/* Barra fixa: total e próximo passo */}
+                    <div className="sticky bottom-0 bg-white border-t border-gray-200 px-4 py-3 flex items-center gap-3">
+                        <div className="flex-1 min-w-0" data-dica="Soma dos serviços marcados: é o valor que será cobrado nesta invoice.">
+                            <p className="text-[11px] text-gray-500 truncate">{itens.length} serviço{itens.length !== 1 ? 's' : ''} • nº {numero}</p>
+                            <p className="text-lg font-black text-gray-900 leading-tight">{brl(total)}</p>
+                        </div>
+                        {passo > 1 && !emitida && (
+                            <button type="button" onClick={() => irPara((passo - 1) as Passo)} className="bg-gray-100 text-gray-700 px-4 py-3 rounded-xl font-semibold text-sm" data-dica="Volta para a etapa anterior, sem perder o que já foi preenchido.">
+                                Voltar
                             </button>
                         )}
-                    </>
-                )}
-            </div>
+                        {passo < 3 && (
+                            <button
+                                type="button"
+                                onClick={() => irPara((passo + 1) as Passo)}
+                                disabled={itens.length === 0}
+                                className="bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded-xl font-semibold text-sm shadow disabled:opacity-50"
+                                data-dica={passo === 1 ? 'Segue para escolher o vencimento e a forma de pagamento.' : 'Segue para conferir a invoice e enviar.'}
+                            >
+                                {passo === 1 ? 'Continuar' : 'Conferir'}
+                            </button>
+                        )}
+                        {emitida && (
+                            <button type="button" onClick={onClose} className="bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded-xl font-semibold text-sm shadow" data-dica="Fecha esta tela. A invoice já está guardada em Invoices.">
+                                Concluir
+                            </button>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {dados && ReactDOM.createPortal(
+                <DadosCobrancaModal isOpen={true} onClose={() => setDados(null)} aviso={dados.aviso} />,
+                document.getElementById('modal-root') || document.body,
+            )}
         </BaseModal>
     );
 };

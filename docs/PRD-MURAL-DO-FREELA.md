@@ -333,18 +333,33 @@ nível 3, usando um serviço gratuito de entrega.
 
 ### 8.4 Versão web
 
-**Decisão em aberto (D6).** A intenção do dono do produto é que a versão no navegador tenda
-a sair. Recomendação: **não remover cedo.**
+**Decidido em 30/11/2026 (D6): a versão web fica no ar, sempre.** Ela não é mais um estágio
+antes das lojas: é a vitrine do produto.
 
-- Os dados de quem já usa estão no navegador; o app da loja começa vazio. Antes de
-  qualquer desligamento é preciso um caminho de migração (backup e restauração).
-- O parceiro vai querer publicar pelo computador: painel de posts, lista de interessados
-  e a moderação do Admin são trabalho de teclado.
-- A web não paga taxa nem espera revisão de loja.
-- Manter custa quase nada: o app das lojas e o site saem do mesmo código.
+- A **tela de abertura** é o principal espaço comercial. Todo mundo passa por ela a cada
+  abertura do app, e ela pode ser mostrada a um patrocinador por um simples endereço.
+- O parceiro e o Admin trabalham melhor no computador (publicar, ver interessados, moderar).
+- A web não paga taxa nem espera revisão de loja, e sai do mesmo código do app das lojas.
 
-Proposta: o app das lojas é o produto do freela; a web fica como porta de entrada e
-painel do parceiro e do Admin.
+### 8.5 Patrocínio
+
+**Sem rede de anúncios.** Decidido em 30/11/2026: o app não usa AdSense, AdMob nem parecidos.
+Só aparecem patrocinadores diretos, escolhidos pelo dono do produto. Motivos: rede de anúncios
+deixa o app mais pesado e mais lento para abrir, mostra propaganda fora do setor (o contrário
+da "bolha"), exige aviso de consentimento de rastreamento e paga muito pouco com base pequena.
+
+Espaços vendáveis (detalhes e passo a passo em [PATROCINIO.md](PATROCINIO.md)):
+
+| Espaço | Quem vê |
+|---|---|
+| Oferecimento global (cartão da abertura) | Todos |
+| Oferecimento de nicho (cartão da abertura) | Só quem tem a área no perfil; opcionalmente só alguns estados |
+| Apoio (faixa de marcas da abertura) | Todos ou por área |
+| Post patrocinado no Mural | A área do post |
+
+O patrocinador recebe o relatório de exibições e toques (Admin › Patrocínio) e as visitas
+chegam marcadas no site dele. A escolha de quem vê é feita no aparelho; o servidor só soma
+totais por dia, sem saber quem viu.
 
 ---
 
@@ -421,7 +436,7 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Imagem no post do parceiro | Não feito: evita custo de armazenamento e moderação de imagem; o Admin ainda pode usar imagem pelo arquivo |
 | Contadores de visualização | Não feito: exigiria registrar cada abertura |
 | Notificações push | Não feito: depende do app nas lojas |
-| Painel web separado para o parceiro | Não feito: o parceiro usa o próprio app; decidir com a D6 |
+| Painel web separado para o parceiro | Não feito: o parceiro usa o próprio app, que continua no navegador (D6 decidida) |
 
 **Fase 3 — Rede**
 
@@ -445,7 +460,10 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Modo escuro: selos e avisos coloridos; contraste do dia pendente | Feito |
 | Área segura inferior do iPhone no rodapé e nas janelas | Feito |
 | Teclado decimal nos campos de valor | Feito |
-| Testes automáticos dos serviços, rodando antes de cada deploy | Feito (53 testes do app e 87 verificações do servidor) |
+| Testes automáticos dos serviços, rodando antes de cada deploy | Feito (76 testes do app e 93 verificações do servidor) |
+| Tela de abertura com patrocinadores (oferecimento global e de nicho, apoio), relatório de exibições e toques, página "Anuncie" | Feito em 30/11/2026 (seção 8.5) |
+| Invoice em 3 etapas, dados de cobrança separados, dados do contratante (CNPJ, responsável), PDF redesenhado | Feito em 30/11/2026 |
+| Explicação de cada função ao parar o mouse ou segurar o dedo | Feito em 30/11/2026 (`data-dica` em toda tela) |
 | App nas lojas (Capacitor), armazenamento, login e compartilhamento nativos, notificações locais | Não feito: depende das contas de desenvolvedor e de aparelho para testar |
 
 ### 9.3 Como as fases 2 e 3 funcionam na hospedagem atual
@@ -499,7 +517,7 @@ Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](
 - **D5.** Marca: **adiada** (29/11/2026). O app segue "Controle de Freelas"; decidir antes do
   lançamento nas lojas se a plataforma ganha marca própria.
 - ~~**D8.** Contas~~ — **decidido: separadas por produto**, em 29/11/2026 (seção 8.2.2).
-- **D6.** Versão web: remover, ou manter como porta de entrada e painel do parceiro (seção 8.4)?
+- ~~**D6.** Versão web~~ — **decidido: fica no ar sempre**, em 30/11/2026; a tela de abertura é o principal espaço de patrocínio (seções 8.4 e 8.5).
 - ~~**D7.** Plano da Hostinger~~ — **conferido em 29/11/2026:** Business Web Hosting com PHP e MySQL,
   pago até 2029. As fases 2 e 3 cabem sem custo novo (seção 8.2.1).
 

@@ -32,6 +32,7 @@ const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date
             <div className="p-4 space-y-4">
                 <button
                     onClick={onNewFreela}
+                    data-dica="Abre o formulário para cadastrar um freela neste dia."
                     className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transform hover:scale-[1.02] transition-all duration-200 flex items-center justify-center gap-2"
                 >
                     <span className="text-xl">📝</span>
@@ -43,7 +44,7 @@ const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date
                         <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">Compromissos</h4>
                         <div className="space-y-2">
                             {compromissos.map(c => (
-                                <div key={c.id} className="bg-indigo-50 border-2 border-indigo-200 rounded-lg p-3 flex items-start gap-3">
+                                <div key={c.id} data-dica="Compromisso que veio do Mural, sem cachê, e que não entra nos totais." className="bg-indigo-50 border-2 border-indigo-200 rounded-lg p-3 flex items-start gap-3">
                                     <span className="text-xl leading-none mt-0.5">📌</span>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold text-gray-900">{c.titulo}</p>
@@ -57,6 +58,7 @@ const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date
                                     {onRemoverCompromisso && (
                                         <button
                                             onClick={() => onRemoverCompromisso(c.id)}
+                                            data-dica="Tira este compromisso da sua agenda."
                                             className="flex-shrink-0 text-xs font-semibold text-red-600 underline py-1"
                                         >
                                             Remover
@@ -71,8 +73,8 @@ const DayFreelasModal: React.FC<DayFreelasModalProps> = ({ isOpen, onClose, date
                 {sortedFreelas.length > 0 && (
                     <div>
                         <div className="flex items-center justify-between mb-2">
-                            <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Freelas do dia</h4>
-                            <span className="text-sm text-gray-500 font-medium">{sortedFreelas.length} freela{sortedFreelas.length !== 1 ? 's' : ''}</span>
+                            <h4 data-dica="Freelas marcados para este dia, em ordem de horário." className="text-sm font-bold text-gray-700 uppercase tracking-wider">Freelas do dia</h4>
+                            <span data-dica="Quantos freelas existem neste dia." className="text-sm text-gray-500 font-medium">{sortedFreelas.length} freela{sortedFreelas.length !== 1 ? 's' : ''}</span>
                         </div>
                         <div className="space-y-3">
                             {sortedFreelas.map(freela => (

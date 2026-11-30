@@ -128,7 +128,8 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     const [filters, setFilters] = useState<Filtros>(FILTROS_VAZIOS);
     const [showFilters, setShowFilters] = useState(false);
     const [datas, setDatas] = useState({ de: '', ate: '' });
-    const [showInvoice, setShowInvoice] = useState(false);
+    // 'relatorio' = com o contratante e o período dos filtros; 'aba' = a partir da lista de invoices
+    const [showInvoice, setShowInvoice] = useState<false | 'relatorio' | 'aba'>(false);
     const [quadro, setQuadro] = useState<Quadro>('');
     const listaRef = useRef<HTMLDivElement>(null);
 
@@ -448,12 +449,12 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
         iframe.srcdoc = html;
     };
 
-    const scopes: { id: Scope; label: string }[] = [
-        { id: 'mes', label: 'Mês' },
-        { id: 'trimestre', label: '3 Meses' },
-        { id: 'ano', label: 'Ano' },
-        { id: 'tudo', label: 'Tudo' },
-        { id: 'datas', label: 'Datas' },
+    const scopes: { id: Scope; label: string; dica: string }[] = [
+        { id: 'mes', label: 'Mês', dica: 'Mostra os freelas de um mês. Use as setas para trocar de mês.' },
+        { id: 'trimestre', label: '3 Meses', dica: 'Mostra os freelas de um trimestre.' },
+        { id: 'ano', label: 'Ano', dica: 'Mostra os freelas do ano inteiro.' },
+        { id: 'tudo', label: 'Tudo', dica: 'Mostra todos os freelas, de qualquer data.' },
+        { id: 'datas', label: 'Datas', dica: 'Você escolhe o dia inicial e o final do período.' },
     ];
 
     const maxCat = categorias.length > 0 ? categorias[0].total : 0;
@@ -467,12 +468,14 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                     <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl shadow-sm">
                         <button
                             onClick={() => setAba('relatorio')}
+                            data-dica="Números do período: quanto entrou, quanto falta receber e a lista dos freelas."
                             className={`py-2 rounded-lg text-sm font-bold transition-colors ${aba === 'relatorio' ? 'bg-purple-600 text-white shadow' : 'text-gray-600'}`}
                         >
                             📊 Relatório
                         </button>
                         <button
                             onClick={() => setAba('invoices')}
+                            data-dica="Cobranças em PDF enviadas aos contratantes: criar, dar baixa e tirar 2ª via."
                             className={`py-2 rounded-lg text-sm font-bold transition-colors ${aba === 'invoices' ? 'bg-purple-600 text-white shadow' : 'text-gray-600'}`}
                         >
                             🧾 Invoices{invoiceOps.lista.length > 0 ? ` (${invoiceOps.lista.length})` : ''}
@@ -481,7 +484,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 )}
 
                 {aba === 'invoices' && invoiceOps ? (
-                    <InvoicesTab freelas={freelas} ops={invoiceOps} onIrParaRelatorio={() => setAba('relatorio')} />
+                    <InvoicesTab freelas={freelas} ops={invoiceOps} onNova={() => setShowInvoice('aba')} />
                 ) : (<>
 
                 {/* Seletor de período */}
@@ -491,6 +494,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                             <button
                                 key={s.id}
                                 onClick={() => setScope(s.id)}
+                                data-dica={s.dica}
                                 className={`py-2 rounded-lg text-xs font-bold transition-colors ${scope === s.id ? 'bg-purple-600 text-white shadow' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                             >
                                 {s.label}
@@ -500,22 +504,22 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                     {scope === 'datas' && (
                         <div className="grid grid-cols-2 gap-2 px-1 pb-1">
                             <div>
-                                <label htmlFor="relDe" className="block text-[11px] font-medium text-gray-600 mb-0.5">De</label>
+                                <label htmlFor="relDe" data-dica="Primeiro dia do período do relatório." className="block text-[11px] font-medium text-gray-600 mb-0.5">De</label>
                                 <input id="relDe" type="date" value={datas.de} onChange={(e) => setDatas(d => ({ ...d, de: e.target.value }))} className="w-full px-2 py-2 border-2 border-gray-300 rounded-lg text-sm" />
                             </div>
                             <div>
-                                <label htmlFor="relAte" className="block text-[11px] font-medium text-gray-600 mb-0.5">Até</label>
+                                <label htmlFor="relAte" data-dica="Último dia do período do relatório." className="block text-[11px] font-medium text-gray-600 mb-0.5">Até</label>
                                 <input id="relAte" type="date" value={datas.ate} min={datas.de || undefined} onChange={(e) => setDatas(d => ({ ...d, ate: e.target.value }))} className="w-full px-2 py-2 border-2 border-gray-300 rounded-lg text-sm" />
                             </div>
                         </div>
                     )}
                     {scope !== 'tudo' && scope !== 'datas' && (
                         <div className="flex items-center justify-between">
-                            <button onClick={() => setAnchor(a => shiftAnchor(a, scope, -1))} className="p-2 rounded-lg hover:bg-gray-100 text-gray-600" aria-label="Período anterior">
+                            <button onClick={() => setAnchor(a => shiftAnchor(a, scope, -1))} data-dica="Volta para o período anterior." className="p-2 rounded-lg hover:bg-gray-100 text-gray-600" aria-label="Período anterior">
                                 <svg width="18" height="18" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
                             </button>
-                            <span className="font-bold text-gray-800 text-sm">{periodLabel}</span>
-                            <button onClick={() => setAnchor(a => shiftAnchor(a, scope, 1))} className="p-2 rounded-lg hover:bg-gray-100 text-gray-600" aria-label="Próximo período">
+                            <span className="font-bold text-gray-800 text-sm" data-dica="O período que o relatório está mostrando.">{periodLabel}</span>
+                            <button onClick={() => setAnchor(a => shiftAnchor(a, scope, 1))} data-dica="Avança para o período seguinte." className="p-2 rounded-lg hover:bg-gray-100 text-gray-600" aria-label="Próximo período">
                                 <svg width="18" height="18" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" /></svg>
                             </button>
                         </div>
@@ -524,7 +528,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
 
                 {/* Filtros */}
                 <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-                    <button onClick={() => setShowFilters(v => !v)} className="w-full flex items-center justify-between p-3 text-sm font-bold text-gray-800">
+                    <button onClick={() => setShowFilters(v => !v)} data-dica={showFilters ? 'Esconde os filtros.' : 'Abre os filtros para ver só um contratante, um tipo de serviço, um status e outros.'} className="w-full flex items-center justify-between p-3 text-sm font-bold text-gray-800">
                         <span className="flex items-center gap-2 text-left">
                             🔍 Filtrar por contratante, serviço, status...
                             {activeFilterCount > 0 && <span className="bg-purple-600 text-white text-[10px] px-2 py-0.5 rounded-full">{activeFilterCount}</span>}
@@ -539,11 +543,12 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                                     onClick={() => setFilters(prev => ({ ...prev, [f.chave]: '' }))}
                                     className="flex items-center gap-1 bg-purple-100 text-purple-800 text-xs font-semibold px-2 py-1 rounded-full"
                                     aria-label={`Remover filtro ${f.texto}`}
+                                    data-dica="Filtro ligado. Toque para tirar só este."
                                 >
                                     {f.texto} <span className="text-purple-500">✕</span>
                                 </button>
                             ))}
-                            <button onClick={() => setFilters(FILTROS_VAZIOS)} className="text-xs font-semibold text-gray-500 underline px-1">Limpar tudo</button>
+                            <button onClick={() => setFilters(FILTROS_VAZIOS)} data-dica="Tira todos os filtros de uma vez." className="text-xs font-semibold text-gray-500 underline px-1">Limpar tudo</button>
                         </div>
                     )}
                     {showFilters && (
@@ -562,7 +567,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                                 options={{ '': 'Todos', [SUB_EU]: 'Eu mesmo', [SUB_QUALQUER]: 'Com sub (qualquer)', ...Object.fromEntries(opcoesSub.map(n => [n, `Sub: ${n}`])) }}
                             />
                             <div className="sm:col-span-2">
-                                <label htmlFor="relBusca" className="block text-xs font-medium text-gray-700 mb-1">Buscar na descrição / observações</label>
+                                <label htmlFor="relBusca" data-dica="Mostra só os freelas que têm esta palavra na descrição ou nas observações." className="block text-xs font-medium text-gray-700 mb-1">Buscar na descrição / observações</label>
                                 <input id="relBusca" name="busca" value={filters.busca} onChange={handleFilterChange} placeholder="Ex: pagode, casamento..." className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-sm" />
                             </div>
                         </div>
@@ -572,7 +577,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 {/* KPIs */}
                 <div className="grid grid-cols-2 gap-3">
                     <div className={`col-span-2 bg-gradient-to-br from-emerald-500 to-green-600 text-white p-2 rounded-xl shadow-lg transition-opacity ${quadroApagado('recebido', 'subs', 'liquido') ? 'opacity-60' : ''}`}>
-                        <button type="button" onClick={() => escolherQuadro('')} className="w-full text-left p-2 rounded-lg active:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Ver todos os freelas na lista">
+                        <button type="button" onClick={() => escolherQuadro('')} data-dica="Soma de todos os freelas do período, pagos ou não. Toque para a lista abaixo voltar a mostrar todos." className="w-full text-left p-2 rounded-lg active:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Ver todos os freelas na lista">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <div className="text-xs font-semibold uppercase opacity-90">Total Acumulado</div>
@@ -580,7 +585,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                                     <div className="text-xs mt-1 opacity-90">{stats.count} freela{stats.count !== 1 ? 's' : ''} no período</div>
                                 </div>
                                 {deltaPercent !== null && (
-                                    <span className={`text-xs font-bold px-2 py-1 rounded-full ${deltaPercent >= 0 ? 'bg-white/25' : 'bg-black/20'}`}>
+                                    <span data-dica="Quanto o total subiu ou caiu em relação ao período anterior do mesmo tamanho." className={`text-xs font-bold px-2 py-1 rounded-full ${deltaPercent >= 0 ? 'bg-white/25' : 'bg-black/20'}`}>
                                         {deltaPercent >= 0 ? '▲' : '▼'} {Math.abs(deltaPercent)}% vs anterior
                                     </span>
                                 )}
@@ -589,6 +594,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                         <button
                             type="button"
                             onClick={() => escolherQuadro('recebido')}
+                            data-dica="Quanto do total já foi pago a você. Toque para a lista mostrar só os pagos."
                             aria-pressed={quadro === 'recebido'}
                             className={`w-full text-left p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'recebido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}
                         >
@@ -602,24 +608,24 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                         </button>
                         {stats.subsCount > 0 && (
                             <div className="mt-1 pt-1 border-t border-white/30 flex justify-between gap-2 text-xs font-semibold">
-                                <button type="button" onClick={() => escolherQuadro('subs')} aria-pressed={quadro === 'subs'} className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'subs' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                                <button type="button" onClick={() => escolherQuadro('subs')} aria-pressed={quadro === 'subs'} data-dica="Quanto você repassa a quem foi no seu lugar. Toque para ver só os freelas com sub." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'subs' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
                                     🔁 Subs: − {formatCurrency(stats.subs)}
                                 </button>
-                                <button type="button" onClick={() => escolherQuadro('liquido')} aria-pressed={quadro === 'liquido'} className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'liquido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                                <button type="button" onClick={() => escolherQuadro('liquido')} aria-pressed={quadro === 'liquido'} data-dica="O que sobra para você depois de pagar os subs. Toque para ver o líquido de cada freela." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'liquido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
                                     Líquido: {formatCurrency(stats.liquido)}
                                 </button>
                             </div>
                         )}
                     </div>
 
-                    <MiniKpi label="A Receber" value={formatCurrency(stats.receivable)} sub={`${stats.pendingCount} pendente${stats.pendingCount !== 1 ? 's' : ''}`} color="from-yellow-400 to-amber-500" ativo={quadroAtivo('receber')} apagado={quadroApagado('receber')} onClick={() => escolherQuadro('receber')} />
-                    <MiniKpi label="Atrasado" value={formatCurrency(stats.late)} sub={`${stats.lateCount} freela${stats.lateCount !== 1 ? 's' : ''}`} color="from-red-400 to-rose-500" ativo={quadroAtivo('atrasado')} apagado={quadroApagado('atrasado')} onClick={() => escolherQuadro('atrasado')} />
-                    <MiniKpi label="MEI Declarado" value={formatCurrency(stats.mei)} sub={`${stats.meiCount} freela${stats.meiCount !== 1 ? 's' : ''}`} color="from-cyan-400 to-sky-500" ativo={quadroAtivo('mei')} apagado={quadroApagado('mei')} onClick={() => escolherQuadro('mei')} />
-                    <MiniKpi label="Ticket Médio" value={formatCurrency(stats.avg)} sub={quadro === 'ticket' ? 'acima da média' : 'por freela'} color="from-violet-400 to-purple-500" ativo={quadroAtivo('ticket')} apagado={quadroApagado('ticket')} onClick={() => escolherQuadro('ticket')} />
+                    <MiniKpi label="A Receber" dica="Soma dos freelas ainda não pagos e dentro do prazo. Toque para a lista mostrar só eles." value={formatCurrency(stats.receivable)} sub={`${stats.pendingCount} pendente${stats.pendingCount !== 1 ? 's' : ''}`} color="from-yellow-400 to-amber-500" ativo={quadroAtivo('receber')} apagado={quadroApagado('receber')} onClick={() => escolherQuadro('receber')} />
+                    <MiniKpi label="Atrasado" dica="Soma dos freelas que passaram do vencimento sem pagamento. Toque para ver só eles." value={formatCurrency(stats.late)} sub={`${stats.lateCount} freela${stats.lateCount !== 1 ? 's' : ''}`} color="from-red-400 to-rose-500" ativo={quadroAtivo('atrasado')} apagado={quadroApagado('atrasado')} onClick={() => escolherQuadro('atrasado')} />
+                    <MiniKpi label="MEI Declarado" dica="Soma dos freelas marcados como declarados no MEI. Toque para ver só eles." value={formatCurrency(stats.mei)} sub={`${stats.meiCount} freela${stats.meiCount !== 1 ? 's' : ''}`} color="from-cyan-400 to-sky-500" ativo={quadroAtivo('mei')} apagado={quadroApagado('mei')} onClick={() => escolherQuadro('mei')} />
+                    <MiniKpi label="Ticket Médio" dica="Valor médio por freela no período. Toque para ver os que ficaram acima da média." value={formatCurrency(stats.avg)} sub={quadro === 'ticket' ? 'acima da média' : 'por freela'} color="from-violet-400 to-purple-500" ativo={quadroAtivo('ticket')} apagado={quadroApagado('ticket')} onClick={() => escolherQuadro('ticket')} />
                     {stats.subsCount > 0 && (
                         <>
-                            <MiniKpi label="Gasto com Subs" value={formatCurrency(stats.subs)} sub={`${formatCurrency(stats.subsPagar)} a pagar`} color="from-teal-500 to-cyan-600" ativo={quadroAtivo('subs')} apagado={quadroApagado('subs')} onClick={() => escolherQuadro('subs')} />
-                            <MiniKpi label="Lucro Líquido" value={formatCurrency(stats.liquido)} sub="total − subs" color="from-emerald-600 to-teal-700" ativo={quadroAtivo('liquido')} apagado={quadroApagado('liquido')} onClick={() => escolherQuadro('liquido')} />
+                            <MiniKpi label="Gasto com Subs" dica="Quanto você repassa aos subs no período, com o que ainda falta pagar a eles." value={formatCurrency(stats.subs)} sub={`${formatCurrency(stats.subsPagar)} a pagar`} color="from-teal-500 to-cyan-600" ativo={quadroAtivo('subs')} apagado={quadroApagado('subs')} onClick={() => escolherQuadro('subs')} />
+                            <MiniKpi label="Lucro Líquido" dica="Total do período menos os repasses aos subs." value={formatCurrency(stats.liquido)} sub="total − subs" color="from-emerald-600 to-teal-700" ativo={quadroAtivo('liquido')} apagado={quadroApagado('liquido')} onClick={() => escolherQuadro('liquido')} />
                         </>
                     )}
                     <p className="col-span-2 text-center text-[11px] text-gray-500 -mt-1">
@@ -631,21 +637,21 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
 
                 {/* Exportação */}
                 <div className="grid grid-cols-2 gap-3">
-                    <button onClick={handleExportCsv} className="bg-green-700 text-white py-3 rounded-xl hover:bg-green-800 transition font-semibold text-sm flex items-center justify-center gap-2 shadow">
+                    <button onClick={handleExportCsv} data-dica="Baixa a lista deste período numa planilha que abre no Excel ou no Google Planilhas." className="bg-green-700 text-white py-3 rounded-xl hover:bg-green-800 transition font-semibold text-sm flex items-center justify-center gap-2 shadow">
                         <span>📊</span> Exportar Excel
                     </button>
-                    <button onClick={handleExportPdf} className="bg-blue-600 text-white py-3 rounded-xl hover:bg-blue-700 transition font-semibold text-sm flex items-center justify-center gap-2 shadow">
+                    <button onClick={handleExportPdf} data-dica="Monta o relatório deste período em PDF, para imprimir ou guardar." className="bg-blue-600 text-white py-3 rounded-xl hover:bg-blue-700 transition font-semibold text-sm flex items-center justify-center gap-2 shadow">
                         <span>📄</span> Exportar PDF
                     </button>
-                    <button onClick={() => setShowInvoice(true)} className="col-span-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-xl hover:opacity-90 transition font-semibold text-sm flex items-center justify-center gap-2 shadow">
-                        <span>🧾</span> Gerar Invoice para {filters.contratante || 'contratante'} (com PIX)
+                    <button onClick={() => setShowInvoice('relatorio')} data-dica="Monta a cobrança em PDF dos freelas deste período, com vencimento e QR Code do PIX." className="col-span-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-xl hover:opacity-90 transition font-semibold text-sm flex items-center justify-center gap-2 shadow">
+                        <span>🧾</span> Nova invoice{filters.contratante ? ` para ${filters.contratante}` : ''}
                     </button>
                 </div>
 
                 {/* Por Categoria */}
                 {categorias.length > 0 && (
                     <div className="bg-white rounded-xl shadow-sm p-4">
-                        <h4 className="text-sm font-bold text-gray-900 mb-3">🏷️ Por Categoria</h4>
+                        <h4 className="text-sm font-bold text-gray-900 mb-3" data-dica="Quanto cada função (som, luz, vídeo...) rendeu no período.">🏷️ Por Categoria</h4>
                         <div className="space-y-3">
                             {categorias.map(c => (
                                 <BreakdownRow key={c.label} icon={c.icon} label={c.label} count={c.count} total={c.total} max={maxCat} barColor="bg-purple-500" />
@@ -657,7 +663,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 {/* Repasses a subs */}
                 {subsPorNome.length > 0 && (
                     <div className="bg-white rounded-xl shadow-sm p-4">
-                        <h4 className="text-sm font-bold text-gray-900 mb-3">🔁 Repasses a Subs</h4>
+                        <h4 className="text-sm font-bold text-gray-900 mb-3" data-dica="Quanto você repassou ou ainda deve a cada pessoa que foi no seu lugar.">🔁 Repasses a Subs</h4>
                         <div className="space-y-3">
                             {subsPorNome.map(c => (
                                 <BreakdownRow
@@ -677,7 +683,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 {/* Por Contratante */}
                 {contratantes.length > 0 && (
                     <div className="bg-white rounded-xl shadow-sm p-4">
-                        <h4 className="text-sm font-bold text-gray-900 mb-3">👥 Por Contratante (Top 5)</h4>
+                        <h4 className="text-sm font-bold text-gray-900 mb-3" data-dica="Os cinco contratantes que mais renderam no período.">👥 Por Contratante (Top 5)</h4>
                         <div className="space-y-3">
                             {contratantes.map(c => (
                                 <BreakdownRow key={c.name} label={c.name} count={c.count} total={c.total} max={maxCli} barColor="bg-sky-500" />
@@ -689,7 +695,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 {/* Lista */}
                 <div ref={listaRef} className="bg-white rounded-xl shadow-sm p-4 scroll-mt-2">
                     <div className="flex items-center justify-between gap-2 mb-3">
-                        <h4 className="text-sm font-bold text-gray-900">📋 Lista de Freelas</h4>
+                        <h4 className="text-sm font-bold text-gray-900" data-dica="Os freelas do período, já com os filtros e o quadro escolhido acima.">📋 Lista de Freelas</h4>
                         <span className="text-xs text-gray-500 font-medium whitespace-nowrap">{listaFreelas.length} freela{listaFreelas.length !== 1 ? 's' : ''}</span>
                     </div>
                     {quadro && (
@@ -697,6 +703,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                             <button
                                 type="button"
                                 onClick={() => setQuadro('')}
+                                data-dica="A lista está mostrando só este quadro. Toque para voltar a ver todos."
                                 className="flex items-center gap-1 bg-gray-900 text-white text-xs font-semibold px-3 py-1.5 rounded-full"
                                 aria-label={`Tirar o filtro ${QUADROS[quadro].titulo}`}
                             >
@@ -728,8 +735,8 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                     isOpen={true}
                     onClose={() => setShowInvoice(false)}
                     freelas={freelas}
-                    contratanteInicial={filters.contratante || contratantes[0]?.name}
-                    periodoInicial={getPeriodRange(anchor, scope, datas)}
+                    contratanteInicial={showInvoice === 'relatorio' ? (filters.contratante || contratantes[0]?.name) : undefined}
+                    periodoInicial={showInvoice === 'relatorio' ? getPeriodRange(anchor, scope, datas) : null}
                     invoiceOps={invoiceOps}
                 />,
                 document.getElementById('modal-root') || document.body
@@ -738,10 +745,11 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     );
 };
 
-const MiniKpi: React.FC<{ label: string; value: string; sub: string; color: string; ativo?: boolean; apagado?: boolean; onClick?: () => void }> = ({ label, value, sub, color, ativo, apagado, onClick }) => (
+const MiniKpi: React.FC<{ label: string; value: string; sub: string; color: string; dica?: string; ativo?: boolean; apagado?: boolean; onClick?: () => void }> = ({ label, value, sub, color, dica, ativo, apagado, onClick }) => (
     <button
         type="button"
         onClick={onClick}
+        data-dica={dica}
         aria-pressed={!!ativo}
         className={`relative w-full text-left bg-gradient-to-br ${color} text-white p-3 rounded-xl shadow transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${ativo ? 'ring-[3px] ring-gray-900 ring-offset-2 ring-offset-gray-50' : ''} ${apagado ? 'opacity-60' : ''}`}
     >
@@ -766,7 +774,7 @@ const BreakdownRow: React.FC<{ icon?: string; label: string; count: number; tota
 );
 
 const FilterSelect: React.FC<{ name: string, value: string, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void, label: string, options: Record<string, string> }> = ({ name, value, onChange, label, options }) => (
-    <div>
+    <div data-dica={`Filtra a lista por ${label.toLowerCase()}. Em Todos, não filtra.`}>
         <label className="block text-xs font-medium text-gray-700 mb-1">{label}</label>
         <select name={name} value={value} onChange={onChange} className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-sm">
             {Object.entries(options).map(([val, text]) => <option key={val} value={val}>{text}</option>)}
@@ -785,9 +793,9 @@ const ReportFreelaCard: React.FC<{ freela: Freela; mostrarLiquido?: boolean }> =
     return (
         <div className={`bg-white rounded-lg p-3 shadow-sm border border-gray-100 border-l-4 ${info.border} flex items-start justify-between gap-3`}>
             <div className="flex-1 min-w-0">
-                <p className="font-semibold text-gray-800 truncate text-sm" title={freela.descricao}>{freela.descricao}</p>
+                <p className="font-semibold text-gray-800 truncate text-sm" data-dica={freela.descricao}>{freela.descricao}</p>
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs">
-                    <span className={`px-2 py-0.5 font-semibold rounded-full capitalize ${info.badge}`}>{info.text}</span>
+                    <span className={`px-2 py-0.5 font-semibold rounded-full capitalize ${info.badge}`} data-dica="Situação do pagamento deste freela.">{info.text}</span>
                     <span className="text-gray-500">{freela.entrega ? `📦 entrega ${periodoFreelaTexto(freela)}${freela.entrega.entregue ? ' ✓' : ''}` : periodoFreelaTexto(freela)}</span>
                     {freela.contratante && <span className="text-gray-500 truncate max-w-[110px]">• {freela.contratante}</span>}
                 </div>

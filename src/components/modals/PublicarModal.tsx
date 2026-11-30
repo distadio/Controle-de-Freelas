@@ -118,43 +118,43 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
     return (
         <BaseModal isOpen={isOpen} onClose={onClose} title="Publicar no Mural" titleIcon="✍️" headerGradient="from-purple-600 to-indigo-600" applyPhoneAspectRatio={false}>
             <div className="p-5 space-y-5">
-                <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 text-xs text-gray-700">
+                <div data-dica={confiavel ? 'Como seu perfil é confiável, o post vai ao ar na hora.' : 'Todo post novo é conferido pelo administrador antes de aparecer no Mural.'} className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 text-xs text-gray-700">
                     {confiavel
                         ? 'Seu post vai ao ar na hora, só para as áreas que você escolher.'
                         : 'Seu post passa por uma revisão rápida antes de ir ao ar. Ele aparece só para as áreas que você escolher.'}
                 </div>
 
-                <div>
+                <div data-dica="Escolha o tipo do post: freela, vaga, curso e assim por diante. Isso muda como ele aparece.">
                     <span className={labelClass}>O que você vai publicar?</span>
                     <div className="flex flex-wrap gap-2">
                         {tipos.map(t => (
-                            <button key={t} type="button" onClick={() => setTipo(t)} aria-pressed={tipo === t} className={chip(tipo === t)}>
+                            <button key={t} type="button" onClick={() => setTipo(t)} data-dica={`Publica este post como ${TIPOS_POST[t].rotulo.toLowerCase()}.`} aria-pressed={tipo === t} className={chip(tipo === t)}>
                                 {TIPOS_POST[t].icone} {TIPOS_POST[t].rotulo}
                             </button>
                         ))}
                     </div>
                 </div>
 
-                <div>
+                <div data-dica="Frase curta que aparece em destaque no post. Mínimo de 4 letras.">
                     <label htmlFor="pubTitulo" className={labelClass}>Título *</label>
                     <input id="pubTitulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={90} className={inputClass} placeholder={DICAS[tipo]} />
                 </div>
 
-                <div>
+                <div data-dica="Os detalhes do post: o que é, para quem e como participar.">
                     <label htmlFor="pubTexto" className={labelClass}>Texto *</label>
                     <textarea id="pubTexto" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1500} rows={5} className={inputClass} placeholder="Conte os detalhes: o que é, para quem, como participar." />
                     <p className="text-xs text-gray-400 text-right">{texto.length}/1500</p>
                 </div>
 
-                <div>
+                <div data-dica="Nome que aparece como autor do post: o seu ou o da empresa.">
                     <label htmlFor="pubAutor" className={labelClass}>Quem publica *</label>
                     <input id="pubAutor" value={autor} onChange={(e) => setAutor(e.target.value)} maxLength={60} className={inputClass} placeholder="Seu nome ou o da empresa" />
                 </div>
 
-                <div>
+                <div data-dica="O post só aparece para quem trabalha nas áreas marcadas aqui.">
                     <span className={labelClass}>Para quais áreas? *</span>
                     {confiavel && (
-                        <label className="flex items-center gap-2 mb-2 cursor-pointer">
+                        <label data-dica="Marcado, o post aparece para todas as áreas, sem filtro." className="flex items-center gap-2 mb-2 cursor-pointer">
                             <input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
                             <span className="text-sm text-gray-700">Todas as áreas</span>
                         </label>
@@ -162,7 +162,7 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
                     {!todas && (
                         <div className="flex flex-wrap gap-2">
                             {AREAS.map(a => (
-                                <button key={a.id} type="button" onClick={() => alternarArea(a.id)} aria-pressed={areas.includes(a.id)} className={chip(areas.includes(a.id))}>
+                                <button key={a.id} type="button" onClick={() => alternarArea(a.id)} data-dica={areas.includes(a.id) ? `Tira ${a.nome} das áreas que recebem este post.` : `Faz o post chegar a quem atua em ${a.nome}.`} aria-pressed={areas.includes(a.id)} className={chip(areas.includes(a.id))}>
                                     {a.icone} {a.nome}
                                 </button>
                             ))}
@@ -171,17 +171,17 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
                     <p className="text-xs text-gray-500 mt-1">Só quem atua nessas áreas recebe o post. Técnico de som não recebe curso de bartender.</p>
                 </div>
 
-                <div>
+                <div data-dica="Diz onde o post vale, para ele aparecer a quem mora por perto ou a todos.">
                     <span className={labelClass}>Onde vale?</span>
                     <div className="flex flex-wrap gap-2 mb-2">
-                        <button type="button" onClick={() => setOndeTipo('cidade')} aria-pressed={ondeTipo === 'cidade'} className={chip(ondeTipo === 'cidade')}>Cidade ou estado</button>
-                        <button type="button" onClick={() => setOndeTipo('brasil')} aria-pressed={ondeTipo === 'brasil'} className={chip(ondeTipo === 'brasil')}>Todo o Brasil</button>
-                        <button type="button" onClick={() => setOndeTipo('online')} aria-pressed={ondeTipo === 'online'} className={chip(ondeTipo === 'online')}>Online</button>
+                        <button type="button" onClick={() => setOndeTipo('cidade')} data-dica="O post vale para uma cidade ou um estado. Preencha os campos ao lado." aria-pressed={ondeTipo === 'cidade'} className={chip(ondeTipo === 'cidade')}>Cidade ou estado</button>
+                        <button type="button" onClick={() => setOndeTipo('brasil')} data-dica="O post vale para qualquer pessoa do Brasil." aria-pressed={ondeTipo === 'brasil'} className={chip(ondeTipo === 'brasil')}>Todo o Brasil</button>
+                        <button type="button" onClick={() => setOndeTipo('online')} data-dica="O post é de algo feito pela internet, sem lugar fixo." aria-pressed={ondeTipo === 'online'} className={chip(ondeTipo === 'online')}>Online</button>
                     </div>
                     {ondeTipo === 'cidade' && (
                         <div className="grid grid-cols-[1fr_6rem] gap-3">
-                            <input value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={50} aria-label="Cidade" className={inputClass} placeholder="Cidade" />
-                            <select value={uf} onChange={(e) => setUf(e.target.value)} aria-label="Estado" className={inputClass}>
+                            <input value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={50} aria-label="Cidade" data-dica="Cidade onde vale o post. Pode deixar em branco se valer o estado todo." className={inputClass} placeholder="Cidade" />
+                            <select value={uf} onChange={(e) => setUf(e.target.value)} aria-label="Estado" data-dica="Estado onde vale o post." className={inputClass}>
                                 <option value="">--</option>
                                 {UFS.map(u => <option key={u} value={u}>{u}</option>)}
                             </select>
@@ -191,26 +191,26 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
 
                 {temData && (
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
-                        <span className="block text-sm font-bold text-gray-900">Quando acontece {opcional}</span>
+                        <span data-dica="Com a data, quem vê o post pode pôr na agenda e ele sai do Mural depois que passar." className="block text-sm font-bold text-gray-900">Quando acontece {opcional}</span>
                         <div className="grid grid-cols-2 gap-3">
-                            <div>
+                            <div data-dica="Dia em que acontece. Com ela, quem vê o post pode pôr na própria agenda.">
                                 <label htmlFor="pubData" className={labelClass}>Data</label>
                                 <input id="pubData" type="date" value={data} min={hojeLocal()} onChange={(e) => setData(e.target.value)} className={inputClass} />
                             </div>
-                            <div>
+                            <div data-dica="Último dia, se durar mais de um dia. Deixe em branco para um dia só.">
                                 <label htmlFor="pubDataFim" className={labelClass}>Até {opcional}</label>
                                 <input id="pubDataFim" type="date" value={dataFim} min={data || hojeLocal()} onChange={(e) => setDataFim(e.target.value)} className={inputClass} />
                             </div>
-                            <div>
+                            <div data-dica="Hora de início. Só vale se você marcou a data.">
                                 <label htmlFor="pubHora" className={labelClass}>Horário</label>
                                 <input id="pubHora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={inputClass} />
                             </div>
-                            <div>
+                            <div data-dica="Quanto custa ou quanto paga, em texto livre. Ex.: R$ 380 ou Gratuito.">
                                 <label htmlFor="pubValor" className={labelClass}>Valor</label>
                                 <input id="pubValor" value={valor} onChange={(e) => setValor(e.target.value)} maxLength={40} className={inputClass} placeholder="R$ 380, Gratuito..." />
                             </div>
                         </div>
-                        <div>
+                        <div data-dica="Nome do lugar ou endereço onde acontece.">
                             <label htmlFor="pubLocal" className={labelClass}>Local</label>
                             <input id="pubLocal" value={local} onChange={(e) => setLocal(e.target.value)} maxLength={100} className={inputClass} placeholder="Nome do lugar ou endereço" />
                         </div>
@@ -219,20 +219,20 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
                 )}
 
                 <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
-                    <span className="block text-sm font-bold text-gray-900">Como falam com você</span>
-                    <div>
+                    <span data-dica="Contatos que aparecem no post para quem tiver interesse falar com você." className="block text-sm font-bold text-gray-900">Como falam com você</span>
+                    <div data-dica="Número com DDD que aparece no post para a pessoa chamar você no WhatsApp.">
                         <label htmlFor="pubWhats" className={labelClass}>WhatsApp {opcional}</label>
                         <input id="pubWhats" type="tel" inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} maxLength={20} className={inputClass} placeholder="11 99999-0000" />
                     </div>
-                    <div>
+                    <div data-dica="E-mail que aparece no post para a pessoa escrever para você.">
                         <label htmlFor="pubEmail" className={labelClass}>E-mail {opcional}</label>
                         <input id="pubEmail" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} className={inputClass} placeholder="contato@empresa.com" />
                     </div>
-                    <div>
+                    <div data-dica="Endereço de um site ou página com mais informações. Aparece como link no post.">
                         <label htmlFor="pubLink" className={labelClass}>Link {opcional}</label>
                         <input id="pubLink" type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} maxLength={300} className={inputClass} placeholder="https://..." />
                     </div>
-                    <div>
+                    <div data-dica="Link de um post do Instagram, que quem vê pode abrir dentro do Mural.">
                         <label htmlFor="pubInsta" className={labelClass}>Post do Instagram {opcional}</label>
                         <input id="pubInsta" type="url" inputMode="url" value={instagram} onChange={(e) => setInstagram(e.target.value)} maxLength={300} className={inputClass} placeholder="https://www.instagram.com/p/..." />
                         <p className="text-xs text-gray-500 mt-1">No Instagram: toque em Compartilhar, copie o link do post e cole aqui.</p>
@@ -246,7 +246,7 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
                     <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">🚫 {erro}</div>
                 )}
 
-                <button type="button" onClick={publicar} disabled={enviando} className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg transition-colors font-semibold disabled:opacity-60">
+                <button type="button" onClick={publicar} disabled={enviando} data-dica={confiavel ? 'Coloca o post no Mural agora mesmo.' : 'Manda o post para o administrador revisar. Ele aparece depois de aprovado.'} className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg transition-colors font-semibold disabled:opacity-60">
                     {enviando ? 'Enviando...' : confiavel ? 'Publicar agora' : 'Enviar para revisão'}
                 </button>
             </div>

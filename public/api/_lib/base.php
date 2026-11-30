@@ -167,9 +167,50 @@ function cf_db(): PDO
 function cf_migrar(PDO $db): void
 {
     $versao = (int) $db->query('PRAGMA user_version')->fetchColumn();
-    if ($versao >= 1) {
-        return;
+    if ($versao < 1) {
+        cf_migrar_v1($db);
     }
+    if ($versao < 2) {
+        cf_migrar_v2($db);
+    }
+}
+
+// Versão 2: contagem diária de exibições e toques de cada patrocinador da tela de abertura.
+// Guarda só os totais do dia por marca: nada sobre quem viu.
+function cf_migrar_v2(PDO $db): void
+{
+    $db->beginTransaction();
+    $db->exec('CREATE TABLE IF NOT EXISTS patro_dias (
+        patro TEXT NOT NULL,
+        dia TEXT NOT NULL,
+        vistas INTEGER NOT NULL DEFAULT 0,
+        cliques INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (patro, dia)
+    )');
+    $db->exec('PRAGMA user_version = 2');
+    $db->commit();
+}
+
+// Ids dos patrocinadores publicados (public/patrocinadores.json): só eles podem ser contados
+function cf_patrocinadores(): array
+{
+    $arquivo = getenv('CF_PATROCINADORES');
+    if (!is_string($arquivo) || $arquivo === '') {
+        $arquivo = dirname(__DIR__, 2) . '/patrocinadores.json';
+    }
+    $bruto = is_file($arquivo) ? @file_get_contents($arquivo, false, null, 0, 262144) : false;
+    $dados = is_string($bruto) ? json_decode($bruto, true) : null;
+    $ids = [];
+    foreach ((is_array($dados) && isset($dados['patrocinadores']) && is_array($dados['patrocinadores'])) ? $dados['patrocinadores'] : [] as $p) {
+        if (is_array($p) && isset($p['id'], $p['nome']) && is_string($p['id']) && preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', strtolower($p['id']))) {
+            $ids[strtolower($p['id'])] = is_string($p['nome']) ? $p['nome'] : $p['id'];
+        }
+    }
+    return $ids;
+}
+
+function cf_migrar_v1(PDO $db): void
+{
     $db->beginTransaction();
     $db->exec('CREATE TABLE IF NOT EXISTS usuarios (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

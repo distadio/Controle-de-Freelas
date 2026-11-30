@@ -54,6 +54,7 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
         <div 
             className={`bg-white rounded-lg shadow-sm hover:shadow-md hover:translate-y-[-2px] transition-all duration-200 border-l-4 ${styles.border} cursor-pointer overflow-hidden`}
             onClick={onClick}
+            data-dica="Toque para ver os detalhes deste freela."
         >
             <div 
               className="flex items-center gap-4 p-4"
@@ -65,49 +66,49 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
                 <div className="flex-1 min-w-0">
                     <p className="font-semibold text-gray-900 truncate mb-1">{freela.descricao}</p>
                     {festival && (
-                        <span className="inline-block mb-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800">
+                        <span data-dica="Freela que dura vários dias e tem um cachê único para o período todo." className="inline-block mb-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800">
                             🎪 Festival • {daysBetween(freela.data_evento, freela.data_fim!) + 1} dias • cachê único
                         </span>
                     )}
                     <div className="flex items-center gap-3 flex-wrap text-xs">
-                        <span className={`inline-block px-2 py-1 font-semibold rounded-full ${styles.badgeBg} ${styles.badgeText}`}>{styles.text}</span>
+                        <span data-dica="Situação do pagamento deste freela." className={`inline-block px-2 py-1 font-semibold rounded-full ${styles.badgeBg} ${styles.badgeText}`}>{styles.text}</span>
                         {freela.sub && (
-                            <span className="inline-block px-2 py-1 font-semibold rounded-full bg-teal-100 text-teal-800 truncate max-w-[140px]" title={`Sub: ${freela.sub.nome}`}>
+                            <span className="inline-block px-2 py-1 font-semibold rounded-full bg-teal-100 text-teal-800 truncate max-w-[140px]" data-dica={`${freela.sub.nome} vai no seu lugar neste freela.`}>
                                 🔁 Sub: {freela.sub.nome}
                             </span>
                         )}
                         {freela.entrega && (
                             freela.entrega.entregue ? (
-                                <span className="inline-block px-2 py-1 font-semibold rounded-full bg-green-100 text-green-800 whitespace-nowrap">📦 Entregue</span>
+                                <span data-dica="O trabalho deste freela já foi entregue." className="inline-block px-2 py-1 font-semibold rounded-full bg-green-100 text-green-800 whitespace-nowrap">📦 Entregue</span>
                             ) : (() => {
                                 const prazo = prazoEntrega(freela);
                                 return (
-                                    <span className={`inline-block px-2 py-1 font-semibold rounded-full whitespace-nowrap ${CORES_URGENCIA[prazo.urgencia]}`}>
+                                    <span data-dica="Prazo para entregar o trabalho deste freela. A cor mostra a urgência." className={`inline-block px-2 py-1 font-semibold rounded-full whitespace-nowrap ${CORES_URGENCIA[prazo.urgencia]}`}>
                                         📦 {prazo.curto}
                                     </span>
                                 );
                             })()
                         )}
                         {freela.horario_inicio && (
-                            <span className="text-gray-500 flex items-center gap-1">
+                            <span data-dica="Horário de início e de fim deste freela." className="text-gray-500 flex items-center gap-1">
                                 <span>🕒</span>
                                 <span>{freela.horario_inicio}{freela.horario_fim ? ` - ${freela.horario_fim}` : ''}</span>
                             </span>
                         )}
-                        {freela.local && <span className="text-gray-500 hidden sm:inline-flex items-center gap-1"> • {freela.local}</span>}
+                        {freela.local && <span data-dica="Local onde acontece este freela." className="text-gray-500 hidden sm:inline-flex items-center gap-1"> • {freela.local}</span>}
                     </div>
                 </div>
                 <div className="text-right flex-shrink-0">
-                    <div className="flex items-center justify-end gap-1.5 mb-1" title={categoria.label}>
+                    <div className="flex items-center justify-end gap-1.5 mb-1" data-dica="Categoria do trabalho deste freela.">
                          <span className="text-sm">{categoria.icon}</span>
                          <span className="text-xs text-gray-600 font-medium capitalize truncate max-w-[90px]">{categoria.label}</span>
                     </div>
-                    <div className="text-lg font-bold text-gray-900">{formatCurrency(freela.valor)}</div>
-                     {freela.contratante && <div className="text-xs text-gray-500 truncate max-w-[80px]">{freela.contratante}</div>}
+                    <div data-dica="Valor do cachê deste freela." className="text-lg font-bold text-gray-900">{formatCurrency(freela.valor)}</div>
+                     {freela.contratante && <div data-dica="Quem contratou este freela." className="text-xs text-gray-500 truncate max-w-[80px]">{freela.contratante}</div>}
                 </div>
             </div>
             {conflictingFreela && (
-                <div className="bg-red-50 border-t border-red-200 text-red-700 px-4 py-2 text-xs font-semibold flex items-center gap-2">
+                <div data-dica="Este freela cai no mesmo dia ou horário de outro freela." className="bg-red-50 border-t border-red-200 text-red-700 px-4 py-2 text-xs font-semibold flex items-center gap-2">
                     <span>⚠️</span>
                     <span className="truncate">Conflito com: "{conflictingFreela.descricao}"</span>
                 </div>

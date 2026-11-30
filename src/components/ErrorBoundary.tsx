@@ -29,6 +29,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State
                     </p>
                     <button
                         onClick={() => window.location.reload()}
+                        data-dica="Abre o aplicativo de novo. Seus freelas continuam salvos."
                         className="bg-white text-purple-700 font-bold py-3 px-8 rounded-xl shadow-lg hover:scale-105 transition-transform"
                     >
                         Recarregar

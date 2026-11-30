@@ -33,6 +33,8 @@ $rotas = [
     'contato/pedir' => ['POST', 'rota_contato_pedir'],
     'contato/responder' => ['POST', 'rota_contato_responder'],
     'contato/remover' => ['POST', 'rota_contato_remover'],
+    'patro/evento' => ['POST', 'rota_patro_evento'],
+    'admin/patrocinio' => ['GET', 'rota_admin_patrocinio'],
     'admin/resumo' => ['GET', 'rota_admin_resumo'],
     'admin/pendentes' => ['GET', 'rota_admin_pendentes'],
     'admin/moderar' => ['POST', 'rota_admin_moderar'],
@@ -706,6 +708,68 @@ function rota_contato_remover(): void
 }
 
 // ================================================================ administração
+
+// Conta uma exibição ("v") ou um toque ("c") de um patrocinador da tela de abertura.
+// Não pede conta e não guarda quem foi: soma no total do dia daquela marca.
+function rota_patro_evento(): void
+{
+    cf_limite('patro:' . cf_visitante(), 600, 3600);
+    $corpo = cf_corpo();
+    $id = strtolower(cf_linha($corpo['id'] ?? '', 40));
+    $tipo = ($corpo['tipo'] ?? '') === 'c' ? 'c' : 'v';
+    if (!isset(cf_patrocinadores()[$id])) {
+        cf_erro(404, 'patrocinador', 'Patrocinador não encontrado.');
+    }
+    $db = cf_db();
+    $dia = cf_hoje();
+    $db->prepare('INSERT OR IGNORE INTO patro_dias (patro, dia, vistas, cliques) VALUES (?, ?, 0, 0)')->execute([$id, $dia]);
+    $db->prepare('UPDATE patro_dias SET vistas = vistas + ?, cliques = cliques + ? WHERE patro = ? AND dia = ?')
+        ->execute([$tipo === 'v' ? 1 : 0, $tipo === 'c' ? 1 : 0, $id, $dia]);
+    cf_ok();
+}
+
+// Relatório para o patrocinador: exibições e toques de hoje, dos últimos 7 e 30 dias e do total
+function rota_admin_patrocinio(): void
+{
+    cf_admin();
+    $db = cf_db();
+    $nomes = cf_patrocinadores();
+    $hoje = cf_hoje();
+    $linhas = $db->query('SELECT patro, dia, vistas, cliques FROM patro_dias ORDER BY patro')->fetchAll(PDO::FETCH_ASSOC);
+    $soma = [];
+    foreach ($linhas as $l) {
+        $id = (string) $l['patro'];
+        if (!isset($soma[$id])) {
+            $soma[$id] = ['id' => $id, 'nome' => $nomes[$id] ?? $id, 'no_ar' => isset($nomes[$id]),
+                'hoje' => [0, 0], 'd7' => [0, 0], 'd30' => [0, 0], 'total' => [0, 0], 'desde' => (string) $l['dia']];
+        }
+        $v = (int) $l['vistas'];
+        $c = (int) $l['cliques'];
+        $dia = (string) $l['dia'];
+        $soma[$id]['total'][0] += $v;
+        $soma[$id]['total'][1] += $c;
+        if ($dia < $soma[$id]['desde']) {
+            $soma[$id]['desde'] = $dia;
+        }
+        if ($dia === $hoje) {
+            $soma[$id]['hoje'] = [$v, $c];
+        }
+        if ($dia > cf_mais_dias($hoje, -7)) {
+            $soma[$id]['d7'][0] += $v;
+            $soma[$id]['d7'][1] += $c;
+        }
+        if ($dia > cf_mais_dias($hoje, -30)) {
+            $soma[$id]['d30'][0] += $v;
+            $soma[$id]['d30'][1] += $c;
+        }
+    }
+    foreach ($nomes as $id => $nome) {
+        if (!isset($soma[$id])) {
+            $soma[$id] = ['id' => $id, 'nome' => $nome, 'no_ar' => true, 'hoje' => [0, 0], 'd7' => [0, 0], 'd30' => [0, 0], 'total' => [0, 0], 'desde' => null];
+        }
+    }
+    cf_ok(['patrocinadores' => array_values($soma)]);
+}
 
 function rota_admin_resumo(): void
 {

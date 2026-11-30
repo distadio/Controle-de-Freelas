@@ -5,6 +5,7 @@ import App from './App';
 import { AuthProvider } from './contexts/AuthContext';
 import { ContaProvider } from './contexts/ContaContext';
 import ErrorBoundary from './components/ErrorBoundary';
+import Dicas from './components/Dicas';
 import './index.css';
 
 // Aplica o tema salvo antes do primeiro render para evitar "flash" claro.
@@ -26,6 +27,7 @@ root.render(
       <AuthProvider>
         <ContaProvider>
           <App />
+          <Dicas />
         </ContaProvider>
       </AuthProvider>
     </ErrorBoundary>

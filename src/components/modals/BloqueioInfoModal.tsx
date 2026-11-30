@@ -27,7 +27,7 @@ const BloqueioInfoModal: React.FC<BloqueioInfoModalProps> = ({ isOpen, onClose, 
                     )}
                 </div>
 
-                <div className="bg-gray-100 rounded-lg p-4 text-sm text-gray-700 text-center">
+                <div data-dica="Período em que você marcou que não está disponível." className="bg-gray-100 rounded-lg p-4 text-sm text-gray-700 text-center">
                     {umDia
                         ? <>Bloqueado somente em <strong>{formatDateBR(bloqueio.data_inicio)}</strong></>
                         : <>Bloqueado de <strong>{formatDateBR(bloqueio.data_inicio)}</strong> a <strong>{formatDateBR(bloqueio.data_fim)}</strong> ({dias} dias)</>}
@@ -38,6 +38,7 @@ const BloqueioInfoModal: React.FC<BloqueioInfoModalProps> = ({ isOpen, onClose, 
                     {!umDia && (
                         <button
                             onClick={() => onDesbloquearDia(bloqueio, date)}
+                            data-dica="Libera só este dia e mantém o resto do período bloqueado."
                             className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition-colors font-semibold"
                         >
                             🔓 Desbloquear só {formatShortBR(date)}
@@ -45,6 +46,7 @@ const BloqueioInfoModal: React.FC<BloqueioInfoModalProps> = ({ isOpen, onClose, 
                     )}
                     <button
                         onClick={() => onDesbloquearTudo(bloqueio)}
+                        data-dica={umDia ? 'Libera esta data para você cadastrar freelas.' : 'Libera todos os dias deste bloqueio de uma vez.'}
                         className={`w-full py-3 rounded-lg transition-colors font-semibold ${umDia ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'}`}
                     >
                         🔓 {umDia ? 'Desbloquear data' : `Desbloquear período inteiro (${rotuloBloqueio(bloqueio)})`}

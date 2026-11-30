@@ -33,20 +33,20 @@ const ESTILO_INSIGHT: Record<TipoInsight, { rotulo: string; borda: string; selo:
 const CartaoInsight: React.FC<{ insight: Insight; onCobrar: (nome: string) => void }> = ({ insight, onCobrar }) => {
     const estilo = ESTILO_INSIGHT[insight.tipo];
     return (
-        <div className={`bg-gray-50 rounded-lg border-l-4 ${estilo.borda} p-3`}>
+        <div data-dica="Observação automática do app sobre os seus freelas do ano." className={`bg-gray-50 rounded-lg border-l-4 ${estilo.borda} p-3`}>
             <div className="flex items-start gap-2.5">
                 <span className="text-xl leading-none mt-0.5">{insight.icone}</span>
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-bold text-gray-900">{insight.titulo}</p>
-                        <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${estilo.selo}`}>{estilo.rotulo}</span>
+                        <span data-dica="Tipo do aviso: atenção, oportunidade, dica ou conquista." className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${estilo.selo}`}>{estilo.rotulo}</span>
                     </div>
                     <p className="text-xs text-gray-700 mt-1 leading-relaxed">{insight.texto}</p>
                     {insight.sugestao && (
                         <p className="text-xs text-gray-600 mt-1.5 leading-relaxed"><strong className="text-gray-800">Sugestão:</strong> {insight.sugestao}</p>
                     )}
                     {insight.cobrar && (
-                        <button onClick={() => onCobrar(insight.cobrar!)} className="mt-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                        <button data-dica="Abre a cobrança (invoice) já preenchida para este contratante." onClick={() => onCobrar(insight.cobrar!)} className="mt-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
                             🧾 Cobrar {insight.cobrar}
                         </button>
                     )}
@@ -76,16 +76,16 @@ const categoriaDe = (f: Freela) => {
     return CATEGORIAS[f.categoria] || CATEGORIAS.outro;
 };
 
-const Secao: React.FC<{ titulo: string; subtitulo?: string; children: React.ReactNode }> = ({ titulo, subtitulo, children }) => (
+const Secao: React.FC<{ titulo: string; subtitulo?: string; dica?: string; children: React.ReactNode }> = ({ titulo, subtitulo, dica, children }) => (
     <section className="bg-white rounded-xl shadow-sm p-4">
-        <h3 className="text-sm font-bold text-gray-900">{titulo}</h3>
+        <h3 data-dica={dica} className="text-sm font-bold text-gray-900">{titulo}</h3>
         {subtitulo && <p className="text-[11px] text-gray-500 mb-3">{subtitulo}</p>}
         <div className={subtitulo ? '' : 'mt-3'}>{children}</div>
     </section>
 );
 
-const Kpi: React.FC<{ label: string; valor: string; detalhe: string; cor?: string }> = ({ label, valor, detalhe, cor = 'text-gray-900' }) => (
-    <div className="bg-white rounded-xl shadow-sm p-3">
+const Kpi: React.FC<{ label: string; valor: string; detalhe: string; cor?: string; dica?: string }> = ({ label, valor, detalhe, cor = 'text-gray-900', dica }) => (
+    <div data-dica={dica} className="bg-white rounded-xl shadow-sm p-3">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{label}</p>
         <p className={`text-lg font-bold mt-0.5 truncate ${cor}`}>{valor}</p>
         <p className="text-[11px] text-gray-500 leading-tight">{detalhe}</p>
@@ -93,7 +93,7 @@ const Kpi: React.FC<{ label: string; valor: string; detalhe: string; cor?: strin
 );
 
 const BarraParticipacao: React.FC<{ rotulo: string; valor: number; pct: number; count: number; cor: string }> = ({ rotulo, valor, pct, count, cor }) => (
-    <div>
+    <div data-dica={`${rotulo}: quanto rendeu no ano, a fatia do total e quantos freelas.`}>
         <div className="flex items-center justify-between text-sm mb-1 gap-2">
             <span className="font-semibold text-gray-800 truncate">{rotulo} <span className="text-gray-400 font-normal">({count})</span></span>
             <span className="whitespace-nowrap text-gray-900 font-bold">{brl(valor)} <span className="text-xs text-gray-500 font-medium">{pct}%</span></span>
@@ -209,13 +209,13 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
             <div className="p-4 sm:p-6 bg-gray-50 space-y-4">
                 {/* Filtros */}
                 <div className="grid grid-cols-2 gap-3">
-                    <div>
+                    <div data-dica="Escolhe o ano que as estatísticas mostram.">
                         <label htmlFor="dash-ano" className="text-xs font-medium text-gray-700">Ano</label>
                         <select id="dash-ano" value={ano} onChange={(e) => setAno(parseInt(e.target.value, 10))} className="w-full mt-1 p-2 border border-gray-300 rounded-lg text-sm">
                             {anos.map(a => <option key={a} value={a}>{a}</option>)}
                         </select>
                     </div>
-                    <div>
+                    <div data-dica="Mostra só os freelas de um contratante, ou de todos.">
                         <label htmlFor="dash-contratante" className="text-xs font-medium text-gray-700">Contratante</label>
                         <select id="dash-contratante" value={contratante} onChange={(e) => setContratante(e.target.value)} className="w-full mt-1 p-2 border border-gray-300 rounded-lg text-sm">
                             <option value="">Todos</option>
@@ -226,22 +226,22 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                 {/* Faturamento do ano, dividido por situação */}
                 <div className="bg-gradient-to-br from-indigo-600 to-purple-700 text-white rounded-2xl p-4 shadow-lg">
-                    <p className="text-[11px] font-semibold uppercase opacity-80">Faturamento {ano}</p>
+                    <p data-dica="Soma de todos os freelas do ano, pagos ou não, e quantos são." className="text-[11px] font-semibold uppercase opacity-80">Faturamento {ano}</p>
                     <p className="text-3xl font-black leading-tight">{brl(resumo.total)}</p>
                     <p className="text-xs opacity-90">{resumo.count} freela{resumo.count !== 1 ? 's' : ''} • ticket médio {brl(resumo.ticket)}</p>
                     {d.comparacao.variacao !== null && (
-                        <span className={`inline-block mt-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${d.comparacao.variacao >= 0 ? 'bg-white/25' : 'bg-black/25'}`}>
+                        <span data-dica="Compara o faturamento com o ano anterior: subiu ou caiu em porcentagem." className={`inline-block mt-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${d.comparacao.variacao >= 0 ? 'bg-white/25' : 'bg-black/25'}`}>
                             {d.comparacao.variacao >= 0 ? '▲' : '▼'} {Math.abs(d.comparacao.variacao)}% vs {ano - 1}{d.comparacao.parcial ? ' no mesmo período' : ''}
                         </span>
                     )}
-                    <div className="flex h-3 rounded-full overflow-hidden bg-white/20 mt-3">
+                    <div data-dica="Barra que divide o faturamento do ano por situação do pagamento." className="flex h-3 rounded-full overflow-hidden bg-white/20 mt-3">
                         {SITUACOES.map(sit => s[sit.id].valor > 0 && (
-                            <div key={sit.id} className={sit.barra} style={{ width: `${(s[sit.id].valor / resumo.total) * 100}%` }} title={sit.label} />
+                            <div key={sit.id} className={sit.barra} style={{ width: `${(s[sit.id].valor / resumo.total) * 100}%` }} data-dica={`Parte do faturamento na situação ${sit.label}.`} />
                         ))}
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 mt-3">
                         {SITUACOES.map(sit => (
-                            <div key={sit.id}>
+                            <div key={sit.id} data-dica={`Quanto vale e quantos freelas estão na situação ${sit.label}.`}>
                                 <span className="flex items-center gap-1.5 text-[11px] opacity-90">
                                     <span className={`w-2 h-2 rounded-full ${sit.barra}`} />{sit.label} ({s[sit.id].count})
                                 </span>
@@ -254,23 +254,27 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 {/* Indicadores */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Kpi
+                        dica="O que sobra do faturamento depois de pagar os subs."
                         label="Lucro líquido"
                         valor={brl(resumo.liquido)}
                         detalhe={resumo.subs > 0 ? `após ${brl(resumo.subs)} em subs` : 'sem repasses a subs'}
                         cor="text-emerald-600"
                     />
                     <Kpi
+                        dica="Dinheiro de freelas já feitos que ainda não foi pago a você."
                         label="Em aberto"
                         valor={brl(emAberto)}
                         detalhe={s.atrasado.valor > 0 ? `${brl(s.atrasado.valor)} atrasado` : 'nada atrasado'}
                         cor={s.atrasado.valor > 0 ? 'text-red-600' : 'text-amber-600'}
                     />
                     <Kpi
+                        dica="Quanto você ganha, em média, por dia de trabalho."
                         label="Média por diária"
                         valor={brl(resumo.mediaDiaria)}
                         detalhe={`${resumo.diarias} dia${resumo.diarias !== 1 ? 's' : ''} de trabalho`}
                     />
                     <Kpi
+                        dica="Média do faturamento dos meses em que você teve freela."
                         label="Média mensal"
                         valor={brl(d.mediaMensal)}
                         detalhe={`em ${d.mesesComDados} ${d.mesesComDados === 1 ? 'mês' : 'meses'} com freela`}
@@ -278,14 +282,14 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 </div>
 
                 {/* Quem te deve */}
-                <Secao titulo="💰 Quem te deve" subtitulo={`Trabalhos já feitos e ainda não pagos${temDevedorOutroAno ? ' (inclui anos anteriores)' : ''}`}>
+                <Secao dica="Contratantes que ainda não pagaram freelas já realizados." titulo="💰 Quem te deve" subtitulo={`Trabalhos já feitos e ainda não pagos${temDevedorOutroAno ? ' (inclui anos anteriores)' : ''}`}>
                     {d.devedores.length === 0 ? (
                         <p className="text-sm text-gray-600 text-center py-3">🎉 Nenhum pagamento pendente.</p>
                     ) : (
                         <>
                             <ul className="divide-y divide-gray-100">
                                 {d.devedores.slice(0, 6).map(dev => (
-                                    <li key={dev.nome} className="flex items-start gap-3 py-2.5">
+                                    <li key={dev.nome} data-dica={`Quanto ${dev.nome} ainda deve a você e se está atrasado.`} className="flex items-start gap-3 py-2.5">
                                         <div className="flex-1 min-w-0">
                                             <p className="text-sm font-semibold text-gray-900 truncate">{dev.nome}</p>
                                             <p className="text-[11px] text-gray-500 leading-snug">
@@ -299,6 +303,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                                             <p className="text-sm font-bold text-gray-900 whitespace-nowrap">{brl(dev.aberto)}</p>
                                             {!dev.semNome && (
                                                 <button
+                                                    data-dica="Abre a cobrança (invoice) deste contratante com os freelas em aberto."
                                                     onClick={() => setCobrarDe(dev.nome)}
                                                     className="mt-1 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg"
                                                 >
@@ -309,7 +314,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                                     </li>
                                 ))}
                             </ul>
-                            <div className="flex justify-between items-center pt-2 mt-1 border-t-2 border-gray-200 text-sm">
+                            <div data-dica="Soma de tudo que os contratantes ainda devem a você." className="flex justify-between items-center pt-2 mt-1 border-t-2 border-gray-200 text-sm">
                                 <span className="font-bold text-gray-700">Total a receber</span>
                                 <span className="font-black text-gray-900">
                                     {brl(totalDevido)}
@@ -322,10 +327,10 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                 {/* Você deve aos subs */}
                 {d.subsDevidos.length > 0 && (
-                    <Secao titulo="🔁 Você deve aos subs" subtitulo="Repasses de trabalhos já realizados ainda não pagos">
+                    <Secao dica="Valores que você ainda deve repassar aos subs que foram no seu lugar." titulo="🔁 Você deve aos subs" subtitulo="Repasses de trabalhos já realizados ainda não pagos">
                         <ul className="divide-y divide-gray-100">
                             {d.subsDevidos.map(sub => (
-                                <li key={sub.nome} className="flex items-center justify-between py-2 text-sm">
+                                <li key={sub.nome} data-dica={`Quanto você ainda deve repassar a ${sub.nome}.`} className="flex items-center justify-between py-2 text-sm">
                                     <span className="font-semibold text-gray-900 truncate">{sub.nome} <span className="text-gray-400 font-normal">({sub.count})</span></span>
                                     <span className="font-bold text-teal-700 whitespace-nowrap">{brl(sub.valor)}</span>
                                 </li>
@@ -335,22 +340,24 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 )}
 
                 {/* Mês a mês */}
-                <Secao titulo="📈 Mês a mês">
+                <Secao dica="Gráfico do faturamento ou do dinheiro que entrou em cada mês do ano." titulo="📈 Mês a mês">
                     <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl mb-3">
                         <button
+                            data-dica="Mostra o gráfico pelo mês em que o trabalho aconteceu."
                             onClick={() => setModoGrafico('competencia')}
                             className={`py-1.5 rounded-lg text-xs font-bold ${modoGrafico === 'competencia' ? 'bg-indigo-600 text-white shadow' : 'text-gray-600'}`}
                         >
                             Faturamento
                         </button>
                         <button
+                            data-dica="Mostra o gráfico pelo mês em que o dinheiro entrou e saiu."
                             onClick={() => setModoGrafico('caixa')}
                             className={`py-1.5 rounded-lg text-xs font-bold ${modoGrafico === 'caixa' ? 'bg-indigo-600 text-white shadow' : 'text-gray-600'}`}
                         >
                             Fluxo de caixa
                         </button>
                     </div>
-                    <p className="text-[11px] text-gray-500 mb-2">
+                    <p data-dica="Explica como o gráfico abaixo está sendo calculado." className="text-[11px] text-gray-500 mb-2">
                         {modoGrafico === 'competencia'
                             ? 'Pelo mês em que o trabalho aconteceu. Toque em um mês para ver o detalhe.'
                             : 'Pelo mês em que o dinheiro entrou (pagamento recebido) e saiu (subs pagos).'}
@@ -395,9 +402,9 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                     {/* Detalhe do mês selecionado */}
                     <div className="mt-3 bg-gray-50 rounded-xl p-3">
                         <div className="flex items-center justify-between mb-2">
-                            <button onClick={() => setMesSel(m => Math.max(0, m - 1))} className="px-2 text-gray-500 font-bold" aria-label="Mês anterior">‹</button>
-                            <p className="text-sm font-bold text-gray-900">{MESES_LONGOS[mesSel]} {ano}</p>
-                            <button onClick={() => setMesSel(m => Math.min(11, m + 1))} className="px-2 text-gray-500 font-bold" aria-label="Próximo mês">›</button>
+                            <button data-dica="Mostra o detalhe do mês anterior." onClick={() => setMesSel(m => Math.max(0, m - 1))} className="px-2 text-gray-500 font-bold" aria-label="Mês anterior">‹</button>
+                            <p data-dica="Mês escolhido no gráfico, com os números detalhados abaixo." className="text-sm font-bold text-gray-900">{MESES_LONGOS[mesSel]} {ano}</p>
+                            <button data-dica="Mostra o detalhe do próximo mês." onClick={() => setMesSel(m => Math.min(11, m + 1))} className="px-2 text-gray-500 font-bold" aria-label="Próximo mês">›</button>
                         </div>
                         {modoGrafico === 'competencia' ? (
                             mes.count === 0 ? (
@@ -431,18 +438,18 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                     {modoGrafico === 'competencia' && d.melhor && (
                         <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
-                            <div className="bg-gray-50 rounded-lg p-2">
+                            <div data-dica="O mês do ano em que você mais faturou." className="bg-gray-50 rounded-lg p-2">
                                 <p className="text-gray-500">🏆 Melhor mês</p>
                                 <p className="font-bold text-gray-900">{MESES[d.melhor.i]} • {brl(d.melhor.total)}</p>
                             </div>
-                            <div className="bg-gray-50 rounded-lg p-2">
+                            <div data-dica="O mês do ano em que você menos faturou, entre os que tiveram freela." className="bg-gray-50 rounded-lg p-2">
                                 <p className="text-gray-500">📉 Mês mais fraco</p>
                                 <p className="font-bold text-gray-900">{d.pior ? `${MESES[d.pior.i]} • ${brl(d.pior.total)}` : '—'}</p>
                             </div>
                         </div>
                     )}
                     {modoGrafico === 'caixa' && (
-                        <div className="flex justify-between text-xs mt-3 px-1">
+                        <div data-dica="Tudo que entrou menos o que foi pago a subs, somado no ano." className="flex justify-between text-xs mt-3 px-1">
                             <span className="text-gray-600">Saldo de caixa em {ano}</span>
                             <span className="font-bold text-gray-900">{brl(d.caixa.reduce((acc, m) => acc + m.saldo, 0))}</span>
                         </div>
@@ -451,7 +458,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                 {/* Previsão */}
                 {s.agendado.valor > 0 && (
-                    <Secao titulo="🔮 Previsão" subtitulo="Freelas já agendados para os próximos meses">
+                    <Secao dica="Quanto você deve faturar no ano somando os freelas já agendados." titulo="🔮 Previsão" subtitulo="Freelas já agendados para os próximos meses">
                         <div className="space-y-1.5 text-sm">
                             <div className="flex justify-between"><span className="text-gray-600">Realizado até hoje</span><span className="font-semibold text-gray-900">{brl(realizado)}</span></div>
                             <div className="flex justify-between"><span className="text-gray-600">Agendado ({s.agendado.count} freela{s.agendado.count !== 1 ? 's' : ''})</span><span className="font-semibold text-violet-600">+ {brl(s.agendado.valor)}</span></div>
@@ -465,9 +472,9 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                 {/* Contratantes */}
                 {!contratante && d.porContratante.length > 0 && (
-                    <Secao titulo="👥 De onde vem sua receita">
+                    <Secao dica="Mostra quais contratantes trazem mais dinheiro no ano." titulo="👥 De onde vem sua receita">
                         {topCliente && topCliente.pct >= 50 && d.porContratante.length >= 1 && resumo.count >= 5 && (
-                            <div className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 mb-3 text-xs text-amber-900">
+                            <div data-dica="Aviso: depender de um só contratante é arriscado se ele parar de chamar." className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 mb-3 text-xs text-amber-900">
                                 ⚠️ <strong>{topCliente.pct}%</strong> do seu faturamento vem de <strong>{topCliente.nome}</strong>. Depender muito de um só contratante é arriscado: vale buscar novos clientes.
                             </div>
                         )}
@@ -493,7 +500,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                 {/* Funções */}
                 {d.porFuncao.length > 0 && (
-                    <Secao titulo="🏷️ Por função">
+                    <Secao dica="Mostra quanto cada tipo de trabalho rende no ano." titulo="🏷️ Por função">
                         <div className="space-y-3">
                             {d.porFuncao.map(c => (
                                 <BarraParticipacao key={c.nome} rotulo={c.nome} valor={c.valor} pct={c.pct} count={c.count} cor="bg-purple-500" />
@@ -503,12 +510,12 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 )}
 
                 {/* MEI */}
-                <Secao titulo={`🧾 Limite MEI ${ano}`}>
+                <Secao dica="Acompanha o quanto você já usou do limite anual de faturamento do MEI." titulo={`🧾 Limite MEI ${ano}`}>
                     <div className="flex justify-between items-baseline text-sm mb-1">
                         <span className="text-gray-600">Declarado como MEI</span>
                         <span className="font-bold text-gray-900 whitespace-nowrap">{brl(resumo.mei)}</span>
                     </div>
-                    <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div data-dica="Barra do quanto do limite do MEI já foi usado; fica vermelha perto do teto." className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
                         <div className={`h-full rounded-full ${meiPct >= 90 ? 'bg-red-500' : meiPct >= 70 ? 'bg-amber-500' : 'bg-blue-500'}`} style={{ width: `${meiPct}%` }} />
                     </div>
                     <p className="text-[11px] text-gray-500 mt-1">
@@ -520,6 +527,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
 
                 {/* Insights locais */}
                 <Secao
+                    dica="Dicas e alertas gerados pelo app com base nos seus freelas, sem enviar dados para fora."
                     titulo="💡 Insights para o seu negócio"
                     subtitulo={`Gerados no próprio app a partir dos seus freelas de ${ano}${contratante ? ' (todos os contratantes)' : ''}, sem enviar seus dados para fora.`}
                 >
@@ -530,6 +538,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                     </div>
                     {insightsLocais.length > 4 && (
                         <button
+                            data-dica={verTodosInsights ? 'Mostra só os primeiros insights.' : 'Mostra todos os insights de uma vez.'}
                             onClick={() => setVerTodosInsights(v => !v)}
                             className="w-full mt-3 py-2 text-sm font-semibold text-indigo-600 bg-gray-50 hover:bg-gray-100 rounded-lg"
                         >
@@ -542,7 +551,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 {/* IA externa (Gemini) */}
                 {IA_EXTERNA_ATIVA && (
                 <div className="bg-indigo-50 border-2 border-indigo-200 rounded-xl p-4">
-                    <h4 className="text-base font-bold text-gray-900 mb-2 flex items-center gap-2">
+                    <h4 data-dica="Análise feita por inteligência artificial com os dados deste ano." className="text-base font-bold text-gray-900 mb-2 flex items-center gap-2">
                         <span className="text-2xl">🤖</span>
                         Análise com IA (Gemini)
                     </h4>
@@ -550,6 +559,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                         Dicas personalizadas sobre sazonalidade, preços, clientes e saúde financeira com base nos dados deste ano.
                     </p>
                     <button
+                        data-dica="Pede a uma inteligência artificial dicas sobre os seus freelas do ano."
                         onClick={handleGenerateInsights}
                         disabled={isLoadingInsights || d.doAno.length < 3}
                         className="bg-indigo-600 text-white py-2 px-5 rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"

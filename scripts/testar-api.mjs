@@ -5,7 +5,7 @@
 // login de teste e percorre: contas, perfil, posts, moderação, interesses, denúncias e rede.
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +15,14 @@ const porta = 8651;
 const base = `http://127.0.0.1:${porta}/api/index.php`;
 const dados = mkdtempSync(join(tmpdir(), 'cf-api-'));
 
+// Patrocinadores de teste (em produção a lista é o public/patrocinadores.json)
+writeFileSync(join(dados, 'patrocinadores.json'), JSON.stringify({ versao: 1, patrocinadores: [
+    { id: 'audio-pro', nome: 'Áudio Pro', cota: 'oferecimento', areas: ['audio'] },
+    { id: 'locadora', nome: 'Locadora Palco', cota: 'apoio', areas: 'todas' },
+] }));
+
 const php = spawn('php', ['-S', `127.0.0.1:${porta}`, '-t', join(raiz, 'public')], {
-    env: { ...process.env, CF_DEV_LOGIN: '1', CF_DADOS: dados },
+    env: { ...process.env, CF_DEV_LOGIN: '1', CF_DADOS: dados, CF_PATROCINADORES: join(dados, 'patrocinadores.json') },
     stdio: ['ignore', 'ignore', 'pipe'],
 });
 let logPhp = '';
@@ -228,6 +234,24 @@ try {
     confere('pedidos cruzados viram contato', r.ok && r.status === 'aceito');
 
     // ---- administração
+    // ---- Patrocinadores: contagem de exibições e toques ----
+    for (let i = 0; i < 3; i++) await chamar('patro/evento', { corpo: { id: 'audio-pro', tipo: 'v' } });
+    r = await chamar('patro/evento', { corpo: { id: 'AUDIO-PRO', tipo: 'c' } });
+    confere('conta exibição e toque sem pedir conta', r.ok === true, JSON.stringify(r));
+    r = await chamar('patro/evento', { corpo: { id: 'marca-inventada', tipo: 'v' } });
+    confere('não conta marca que não está publicada', r.ok === false && r.erro === 'patrocinador', JSON.stringify(r));
+    r = await chamar('admin/patrocinio');
+    confere('relatório de patrocínio exige admin', r.ok === false && r.erro === 'sem_sessao', JSON.stringify(r));
+    r = await chamar('admin/patrocinio', { token: ana.token });
+    confere('relatório de patrocínio recusa quem não é admin', r.ok === false, JSON.stringify(r));
+    r = await chamar('admin/patrocinio', { token: admin.token });
+    {
+        const audio = (r.patrocinadores || []).find(x => x.id === 'audio-pro');
+        const loc = (r.patrocinadores || []).find(x => x.id === 'locadora');
+        confere('relatório soma exibições e toques', r.ok && audio && audio.nome === 'Áudio Pro' && audio.hoje[0] === 3 && audio.hoje[1] === 1 && audio.d7[0] === 3 && audio.d30[1] === 1 && audio.total[0] === 3, JSON.stringify(r));
+        confere('marca sem exibição aparece zerada', loc && loc.total[0] === 0 && loc.no_ar === true && loc.desde === null, JSON.stringify(loc));
+    }
+
     r = await chamar('admin/resumo', { token: admin.token });
     confere('resumo do admin', r.ok && r.usuarios === 5 && r.na_rede === 2 && r.parceiros === 1 && r.posts_no_ar === 2, JSON.stringify(r));
     r = await chamar('admin/funcoes', { token: admin.token });

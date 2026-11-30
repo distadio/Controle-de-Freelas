@@ -7,17 +7,17 @@ interface FABProps {
 }
 
 const menuItems = [
-    { id: 'mural', icon: '📣', title: 'Mural do Freela', description: 'Cursos, vagas e freelas da sua área', action: () => {} },
-    { id: 'rede', icon: '🤝', title: 'Rede de contatos', description: 'Encontre gente e empresas do setor', action: () => {} },
-    { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Conta, tipo de perfil e área de atuação', action: () => {} },
-    { id: 'freelaForm', icon: '📝', title: 'Inserir Novo Freela', description: 'Adicione um novo trabalho', action: () => {} },
-    { id: 'backup', icon: '💾', title: 'Backup & Restauração', description: 'Gerencie seus backups', action: () => {} },
-    { id: 'dashboard', icon: '📊', title: 'Dashboard', description: 'Visualize estatísticas', action: () => {} },
-    { id: 'invoices', icon: '🧾', title: 'Invoices', description: 'Emitidas, pagas e 2ª via', action: () => {} },
-    { id: 'syncGoogle', icon: '🔄', title: 'Sincronizar com Google', description: 'Exporte para Google Agenda', action: () => {} },
-    { id: 'about', icon: 'ℹ️', title: 'Sobre o Aplicativo', description: 'Versão e direitos autorais', action: () => {} },
-    { id: 'policies', icon: '📜', title: 'Políticas de Privacidade e Uso', description: 'Consulte privacidade e termos', action: () => {} },
-    { id: 'feedback', icon: '💬', title: 'Enviar Feedback', description: 'Fale com o desenvolvedor no WhatsApp', action: () => {} },
+    { id: 'mural', icon: '📣', title: 'Mural do Freela', description: 'Cursos, vagas e freelas da sua área', dica: 'Abre o Mural com cursos, vagas e freelas da sua área.', action: () => {} },
+    { id: 'rede', icon: '🤝', title: 'Rede de contatos', description: 'Encontre gente e empresas do setor', dica: 'Abre a rede para encontrar pessoas e empresas do setor.', action: () => {} },
+    { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Conta, tipo de perfil e área de atuação', dica: 'Abre os dados da sua conta e da sua área de atuação.', action: () => {} },
+    { id: 'freelaForm', icon: '📝', title: 'Inserir Novo Freela', description: 'Adicione um novo trabalho', dica: 'Abre o formulário para cadastrar um novo freela.', action: () => {} },
+    { id: 'backup', icon: '💾', title: 'Backup & Restauração', description: 'Gerencie seus backups', dica: 'Abre a tela para salvar uma cópia dos seus dados ou restaurar uma antiga.', action: () => {} },
+    { id: 'dashboard', icon: '📊', title: 'Dashboard', description: 'Visualize estatísticas', dica: 'Abre os gráficos e números dos seus ganhos.', action: () => {} },
+    { id: 'invoices', icon: '🧾', title: 'Invoices', description: 'Cobrar, dar baixa e 2ª via', dica: 'Abre suas invoices: criar uma cobrança nova, dar baixa nas pagas e tirar a 2ª via.', action: () => {} },
+    { id: 'syncGoogle', icon: '🔄', title: 'Sincronizar com Google', description: 'Exporte para Google Agenda', dica: 'Envia seus freelas para a sua Google Agenda.', action: () => {} },
+    { id: 'about', icon: 'ℹ️', title: 'Sobre o Aplicativo', description: 'Versão e direitos autorais', dica: 'Mostra a versão e os direitos autorais do aplicativo.', action: () => {} },
+    { id: 'policies', icon: '📜', title: 'Políticas de Privacidade e Uso', description: 'Consulte privacidade e termos', dica: 'Mostra as regras de privacidade e de uso do aplicativo.', action: () => {} },
+    { id: 'feedback', icon: '💬', title: 'Enviar Feedback', description: 'Fale com o desenvolvedor no WhatsApp', dica: 'Abre o WhatsApp para você falar com o desenvolvedor.', action: () => {} },
 ];
 
 const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
@@ -56,6 +56,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
                      {menuItems.filter(item => !ocultar.includes(item.id)).map((item, index) => (
                          <div
                              key={item.id}
+                             data-dica={item.dica}
                              onClick={(e) => {
                                  e.stopPropagation(); // <-- A CORREÇÃO DEFINITIVA
                                  onMenuClick(item.id as any);
@@ -80,6 +81,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
                 onClick={toggleMenu}
                 aria-label={isOpen ? 'Fechar menu' : 'Abrir menu'}
                 aria-expanded={isOpen}
+                data-dica={isOpen ? 'Fecha o menu.' : 'Abre o menu com as opções do aplicativo.'}
                 className="absolute bottom-36 right-4 w-14 h-14 rounded-full flex items-center justify-center text-white text-3xl font-light cursor-pointer shadow-lg hover:scale-110 transition-transform duration-200 z-50 backdrop-blur-md border-2 border-white/30"
                 style={{
                     background: 'linear-gradient(135deg, rgba(102,126,234,0.7) 0%, rgba(118,75,162,0.7) 100%)',

@@ -33,7 +33,7 @@ const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
     return (
         <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4 space-y-3">
             <div>
-                <p className="text-sm font-bold text-gray-900">Entre na sua conta</p>
+                <p className="text-sm font-bold text-gray-900" data-dica="Com a conta você publica no Mural, vê interessados e usa a Rede de contatos.">Entre na sua conta</p>
                 <p className="text-sm text-gray-700 mt-1">
                     {motivo || 'Com a conta você publica no Mural, vê quem se interessou e faz contatos na rede.'}
                 </p>
@@ -47,6 +47,7 @@ const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
                 type="button"
                 onClick={() => tentar(() => entrar(user?.email))}
                 disabled={entrando}
+                data-dica="Abre o login do Google para criar ou acessar sua conta. Seus freelas continuam só no seu aparelho."
                 className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold disabled:opacity-60"
             >
                 {entrando ? 'Abrindo o Google...' : 'Entrar com Google'}
@@ -60,7 +61,7 @@ const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
                             ['parceiro@dev.local', 'Parceiro Teste'],
                             ['freela@dev.local', 'Freela Teste'],
                         ].map(([email, nome]) => (
-                            <button key={email} type="button" disabled={entrando} onClick={() => tentar(() => entrarComoTeste(email, nome))} className="text-xs font-semibold bg-white border border-purple-300 text-purple-700 px-2 py-1 rounded-lg">
+                            <button key={email} type="button" disabled={entrando} data-dica={`Entra como ${nome}, uma conta de teste que só existe no computador de desenvolvimento.`} onClick={() => tentar(() => entrarComoTeste(email, nome))} className="text-xs font-semibold bg-white border border-purple-300 text-purple-700 px-2 py-1 rounded-lg">
                                 {nome}
                             </button>
                         ))}

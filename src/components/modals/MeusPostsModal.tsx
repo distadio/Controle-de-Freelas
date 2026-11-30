@@ -96,7 +96,7 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
         return (
             <BaseModal isOpen={isOpen} onClose={() => setAberto(null)} title="Interessados" titleIcon="🙋" headerGradient="from-purple-600 to-indigo-600" applyPhoneAspectRatio={false}>
                 <div className="p-4 space-y-3 bg-gray-50 min-h-full">
-                    <button type="button" onClick={() => setAberto(null)} className="text-sm font-semibold text-purple-600">← Meus posts</button>
+                    <button type="button" onClick={() => setAberto(null)} data-dica="Volta para a lista dos seus posts." className="text-sm font-semibold text-purple-600">← Meus posts</button>
                     <div className="bg-white rounded-xl shadow-sm p-3">
                         <p className="text-xs text-gray-500">{TIPOS_POST[aberto.tipo].icone} {TIPOS_POST[aberto.tipo].rotulo}</p>
                         <p className="text-sm font-bold text-gray-900">{aberto.titulo}</p>
@@ -112,8 +112,8 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                     ) : (
                         <>
                             <div className="grid grid-cols-2 gap-2">
-                                <button type="button" onClick={copiarLista} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">📋 Copiar lista</button>
-                                <button type="button" onClick={() => baixar(`interessados-${aberto.id}.csv`, interessadosCsv(interessados))} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">⬇️ Baixar planilha</button>
+                                <button type="button" onClick={copiarLista} data-dica="Copia nomes, contatos e mensagens dos interessados para você colar onde quiser." className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">📋 Copiar lista</button>
+                                <button type="button" data-dica="Baixa um arquivo de planilha com todos os interessados, para abrir no Excel." onClick={() => baixar(`interessados-${aberto.id}.csv`, interessadosCsv(interessados))} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">⬇️ Baixar planilha</button>
                             </div>
                             <ul className="space-y-2">
                                 {interessados.map(i => {
@@ -129,12 +129,12 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                             {(numero || i.email) ? (
                                                 <div className="flex gap-2 pt-1">
                                                     {numero && (
-                                                        <a href={`https://wa.me/${numero}?text=${encodeURIComponent(`Olá, ${i.nome.split(' ')[0]}! Vi seu interesse em "${aberto.titulo}" no Mural do Freela.`)}`} target="_blank" rel="noopener noreferrer" className="flex-1 text-center bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
+                                                        <a data-dica="Abre uma conversa no WhatsApp com esta pessoa, já com uma mensagem pronta." href={`https://wa.me/${numero}?text=${encodeURIComponent(`Olá, ${i.nome.split(' ')[0]}! Vi seu interesse em "${aberto.titulo}" no Mural do Freela.`)}`} target="_blank" rel="noopener noreferrer" className="flex-1 text-center bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
                                                             WhatsApp
                                                         </a>
                                                     )}
                                                     {i.email && (
-                                                        <a href={`mailto:${i.email}?subject=${encodeURIComponent(aberto.titulo)}`} className="flex-1 text-center bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">
+                                                        <a data-dica="Abre o seu e-mail para escrever a esta pessoa." href={`mailto:${i.email}?subject=${encodeURIComponent(aberto.titulo)}`} className="flex-1 text-center bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">
                                                             E-mail
                                                         </a>
                                                     )}
@@ -160,10 +160,10 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                     <EntrarNaConta motivo="Entre para publicar no Mural e ver quem se interessou pelos seus posts." />
                 ) : (
                     <>
-                        <button type="button" onClick={onPublicar} className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold">
+                        <button type="button" onClick={onPublicar} data-dica="Abre o formulário para publicar um novo post no Mural." className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold">
                             ✍️ Publicar no Mural
                         </button>
-                        {erro && <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm" role="alert">🚫 {erro} <button type="button" onClick={carregar} className="underline font-semibold">Tentar de novo</button></div>}
+                        {erro && <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm" role="alert">🚫 {erro} <button type="button" onClick={carregar} data-dica="Tenta carregar a lista dos seus posts mais uma vez." className="underline font-semibold">Tentar de novo</button></div>}
                         {posts === null && !erro && <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>}
                         {posts !== null && posts.length === 0 && (
                             <div className="bg-white rounded-xl shadow-sm p-6 text-center">
@@ -177,8 +177,8 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                             return (
                                 <article key={p.id} className="bg-white rounded-xl shadow-sm p-3 space-y-2">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${TIPOS_POST[p.tipo].selo}`}>{TIPOS_POST[p.tipo].icone} {TIPOS_POST[p.tipo].rotulo}</span>
-                                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${STATUS[p.status].classe}`}>{STATUS[p.status].rotulo}</span>
+                                        <span data-dica={`Tipo do post: ${TIPOS_POST[p.tipo].rotulo.toLowerCase()}.`} className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${TIPOS_POST[p.tipo].selo}`}>{TIPOS_POST[p.tipo].icone} {TIPOS_POST[p.tipo].rotulo}</span>
+                                        <span data-dica={p.status === 'pendente' ? 'O post só aparece no Mural depois que o administrador aprovar.' : p.status === 'aprovado' ? 'O post foi aprovado e está visível no Mural.' : 'O administrador não aprovou este post. O motivo aparece abaixo.'} className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${STATUS[p.status].classe}`}>{STATUS[p.status].rotulo}</span>
                                     </div>
                                     <h3 className="text-sm font-bold text-gray-900">{p.titulo}</h3>
                                     <p className="text-[11px] text-gray-500">
@@ -188,11 +188,11 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                     {p.status === 'rejeitado' && <p className="text-xs text-red-800 bg-red-50 rounded-lg p-2">Motivo: {p.motivo || 'fora das regras do Mural'}. Você pode remover e publicar de novo, corrigido.</p>}
                                     <div className="flex gap-2">
                                         {p.status === 'aprovado' && (
-                                            <button type="button" onClick={() => abrirInteressados(p)} className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
+                                            <button type="button" onClick={() => abrirInteressados(p)} data-dica="Mostra quem tocou em Tenho interesse neste post, com mensagem e contato." className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
                                                 🙋 Interessados ({p.interessados})
                                             </button>
                                         )}
-                                        <button type="button" onClick={() => remover(p)} onBlur={() => setRemovendo(null)} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${removendo === p.id ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-800'}`}>
+                                        <button type="button" onClick={() => remover(p)} onBlur={() => setRemovendo(null)} data-dica={removendo === p.id ? 'Confirma e tira este post do Mural de vez.' : 'Tira este post do Mural. Pede mais um toque para confirmar.'} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${removendo === p.id ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-800'}`}>
                                             {removendo === p.id ? 'Toque de novo para remover' : 'Remover'}
                                         </button>
                                     </div>

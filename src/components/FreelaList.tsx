@@ -42,9 +42,9 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
         <div className="relative">
             <div className="sticky top-0 bg-white py-2 z-10">
                 <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-lg font-bold text-gray-900">{buscando ? 'Busca em todos os meses' : 'Freelas do Mês'}</h2>
+                    <h2 data-dica={buscando ? 'Resultados da busca em todos os meses, dos mais recentes aos mais antigos.' : 'Lista dos freelas do mês que está aberto no calendário.'} className="text-lg font-bold text-gray-900">{buscando ? 'Busca em todos os meses' : 'Freelas do Mês'}</h2>
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-gray-500 font-medium">{monthFreelas.length} {buscando ? `resultado${monthFreelas.length !== 1 ? 's' : ''}` : `freela${monthFreelas.length !== 1 ? 's' : ''}`}</span>
+                        <span data-dica={buscando ? 'Quantos freelas combinam com a sua busca.' : 'Quantos freelas existem neste mês.'} className="text-sm text-gray-500 font-medium">{monthFreelas.length} {buscando ? `resultado${monthFreelas.length !== 1 ? 's' : ''}` : `freela${monthFreelas.length !== 1 ? 's' : ''}`}</span>
                         <button
                             onClick={() => {
                                 setIsSearchVisible(!isSearchVisible);
@@ -52,6 +52,7 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
                             }}
                             className="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
                             aria-label={isSearchVisible ? "Fechar busca" : "Buscar freela"}
+                            data-dica={isSearchVisible ? 'Fecha a busca e volta a mostrar só o mês aberto.' : 'Procura um freela pelo nome, contratante ou local, em todos os meses.'}
                         >
                             {isSearchVisible ? (
                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -67,7 +68,7 @@ const FreelaList: React.FC<FreelaListProps> = ({ currentDate, freelas, onFreelaC
                 </div>
 
                 {isSearchVisible && (
-                    <div className="relative mb-2 animate-slide-down">
+                    <div data-dica="Digite parte do nome, contratante, local ou categoria para achar um freela." className="relative mb-2 animate-slide-down">
                         <span className="absolute inset-y-0 left-0 flex items-center pl-3">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
                                 <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />

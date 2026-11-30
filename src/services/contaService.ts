@@ -217,6 +217,22 @@ export const removerContato = (id: number) => api('contato/remover', { corpo: { 
 // ---- administração
 
 export const adminResumo = () => api<ResumoAdmin>('admin/resumo');
+
+// Relatório de um patrocinador da tela de abertura: [exibições, toques] em cada período
+export interface PatrocinioAdmin {
+    id: string; nome: string; no_ar: boolean; desde: string | null;
+    hoje: [number, number]; d7: [number, number]; d30: [number, number]; total: [number, number];
+}
+export const adminPatrocinio = async () => (await api<{ patrocinadores: PatrocinioAdmin[] }>('admin/patrocinio')).patrocinadores;
+
+// Texto pronto para mandar ao patrocinador
+export const relatorioDePatrocinio = (p: PatrocinioAdmin): string => {
+    const taxa = p.total[0] > 0 ? ` (${((p.total[1] / p.total[0]) * 100).toFixed(1).replace('.', ',')}% tocaram)` : '';
+    return `${p.nome} no app Controle de Freelas\n`
+        + `Últimos 7 dias: ${p.d7[0]} exibições, ${p.d7[1]} toques\n`
+        + `Últimos 30 dias: ${p.d30[0]} exibições, ${p.d30[1]} toques\n`
+        + `Desde o início${p.desde ? ` (${p.desde.split('-').reverse().join('/')})` : ''}: ${p.total[0]} exibições, ${p.total[1]} toques${taxa}`;
+};
 export const adminPendentes = async () => (await api<{ posts: PostPendente[] }>('admin/pendentes')).posts;
 export const adminModerar = (id: string, acao: 'aprovar' | 'rejeitar', motivo?: string) => api('admin/moderar', { corpo: { id, acao, motivo } });
 export const adminDenuncias = async () => (await api<{ denuncias: DenunciaAdmin[] }>('admin/denuncias')).denuncias;

@@ -956,20 +956,21 @@ const App: React.FC = () => {
                             <span className="text-2xl">📣</span>
                             <div className="flex-1 min-w-0 text-sm">
                                 {todayInfo.todayFreelas.length > 0 && (
-                                    <p className="font-semibold truncate">
+                                    <p data-dica="Freela marcado para hoje. Se houver mais de um, o número mostra quantos faltam." className="font-semibold truncate">
                                         Hoje: {todayInfo.todayFreelas[0].descricao}
                                         {todayInfo.todayFreelas[0].horario_inicio ? ` às ${todayInfo.todayFreelas[0].horario_inicio}` : ''}
                                         {todayInfo.todayFreelas.length > 1 ? ` +${todayInfo.todayFreelas.length - 1}` : ''}
                                     </p>
                                 )}
                                 {todayInfo.overdueCount > 0 && (
-                                    <p className="opacity-90">
+                                    <p data-dica="Quantidade e soma dos pagamentos que já passaram do vencimento." className="opacity-90">
                                         ⚠️ {todayInfo.overdueCount} pagamento{todayInfo.overdueCount > 1 ? 's' : ''} atrasado{todayInfo.overdueCount > 1 ? 's' : ''}: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(todayInfo.overdueTotal)}
                                     </p>
                                 )}
                             </div>
                             <button
                                 onClick={() => setBannerDismissedOn(todayInfo.today)}
+                                data-dica="Esconde este aviso até amanhã."
                                 className="p-1 hover:bg-white/20 rounded-full flex-shrink-0"
                                 aria-label="Dispensar aviso"
                             >
@@ -980,9 +981,10 @@ const App: React.FC = () => {
                     {showEntregasAlerta && (
                         <div className={`mx-4 mt-3 text-white rounded-xl shadow-lg p-3 bg-gradient-to-r ${entregasAlerta.some(f => prazoEntrega(f).urgencia === 'atrasada') ? 'from-red-500 to-rose-600' : 'from-orange-500 to-amber-500'}`}>
                             <div className="flex items-center justify-between mb-1">
-                                <p className="text-sm font-bold">📦 Prazos de entrega</p>
+                                <p data-dica="Trabalhos com entrega próxima ou atrasada, para você não perder o prazo." className="text-sm font-bold">📦 Prazos de entrega</p>
                                 <button
                                     onClick={() => setEntregasDismissedOn(todayInfo.today)}
+                                    data-dica="Esconde o aviso de prazos de entrega até amanhã."
                                     className="text-[11px] font-semibold opacity-90 hover:opacity-100 underline"
                                 >
                                     ocultar hoje
@@ -995,6 +997,7 @@ const App: React.FC = () => {
                                         <li key={f.id}>
                                             <button
                                                 onClick={() => { setSelectedFreela(f); setActiveModal('freelaDetails'); }}
+                                                data-dica="Abre os detalhes deste freela com prazo de entrega."
                                                 className="w-full flex items-center justify-between gap-2 text-left text-sm bg-white/15 hover:bg-white/25 rounded-lg px-2 py-1.5"
                                             >
                                                 <span className="truncate font-semibold">{f.descricao}</span>

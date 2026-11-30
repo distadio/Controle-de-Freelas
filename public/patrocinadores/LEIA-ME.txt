@@ -1,0 +1,2 @@
+Imagens dos patrocinadores da tela de abertura (logos e artes).
+Como usar: docs/PATROCINIO.md

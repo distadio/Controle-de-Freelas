@@ -114,12 +114,12 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
         <BaseModal isOpen={isOpen} onClose={onClose} title="Meu perfil" titleIcon="👤" headerGradient="from-purple-600 to-indigo-600" applyPhoneAspectRatio={false}>
             <div className="p-5 space-y-5">
                 {primeiroAcesso && (
-                    <div className="bg-purple-50 border-2 border-purple-200 rounded-lg p-3 text-sm text-gray-700">
+                    <div data-dica="Convite para você contar como atua e receber só o que for da sua área." className="bg-purple-50 border-2 border-purple-200 rounded-lg p-3 text-sm text-gray-700">
                         <strong>Novidade:</strong> conte como você atua. Vem aí o <strong>Mural do Freela</strong>, com cursos, vagas e freelas só da sua área.
                     </div>
                 )}
 
-                <div>
+                <div data-dica="Diz se você faz freelas, se contrata e divulga para o setor, ou os dois.">
                     <span className={labelClass}>Como você usa o app?</span>
                     <div className="grid grid-cols-2 gap-2">
                         {TIPOS.map(t => {
@@ -130,6 +130,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                     type="button"
                                     onClick={() => alternarTipo(t.id)}
                                     aria-pressed={ativo}
+                                    data-dica={t.id === 'freela' ? (ativo ? 'Tira o perfil de freela. É preciso manter ao menos um perfil marcado.' : 'Marca que você faz freelas e quer oportunidades da sua área.') : (ativo ? 'Tira o perfil de parceiro. É preciso manter ao menos um perfil marcado.' : 'Marca que você contrata, ensina ou divulga para o setor.')}
                                     className={`p-3 rounded-xl border-2 text-left transition-colors ${ativo ? 'border-purple-600 bg-purple-50' : 'border-gray-200 bg-white'}`}
                                 >
                                     <div className="text-2xl">{t.icone}</div>
@@ -142,16 +143,16 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     <p className="text-xs text-gray-500 mt-1">Pode marcar os dois: quem faz freela também pode contratar.</p>
                 </div>
 
-                <div>
+                <div data-dica="Seu nome ou o da empresa. Aparece nos seus posts e na Rede de contatos.">
                     <label htmlFor="perfilNome" className={labelClass}>Nome</label>
                     <input id="perfilNome" value={p.nome} onChange={(e) => alterar({ nome: e.target.value })} maxLength={60} className={inputClass} placeholder="Seu nome ou o da empresa" />
                 </div>
                 <div className="grid grid-cols-[1fr_6rem] gap-3">
-                    <div>
+                    <div data-dica="Cidade onde você atua. Serve para o filtro Minha região no Mural.">
                         <label htmlFor="perfilCidade" className={labelClass}>Cidade</label>
                         <input id="perfilCidade" value={p.cidade} onChange={(e) => alterar({ cidade: e.target.value })} maxLength={60} className={inputClass} placeholder="Ex: São Paulo" />
                     </div>
-                    <div>
+                    <div data-dica="Estado onde você atua. Serve para o filtro Minha região no Mural.">
                         <label htmlFor="perfilUf" className={labelClass}>Estado</label>
                         <select id="perfilUf" value={p.uf || ''} onChange={(e) => alterar({ uf: e.target.value })} className={inputClass}>
                             <option value="">--</option>
@@ -160,21 +161,21 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     </div>
                 </div>
 
-                <div>
+                <div data-dica="Marque as áreas em que você trabalha. O Mural mostra só posts dessas áreas.">
                     <span className={labelClass}>Áreas de atuação *</span>
                     {sugestoesFaltando.length > 0 && (
-                        <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 mb-2 flex items-center gap-3">
+                        <div data-dica="O app olhou os freelas que você já cadastrou e sugere estas áreas." className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 mb-2 flex items-center gap-3">
                             <p className="flex-1 text-xs text-gray-700">
                                 Pelos seus freelas: {textoSugestao}. São suas áreas?
                             </p>
-                            <button type="button" onClick={usarSugestao} className="flex-shrink-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
+                            <button type="button" onClick={usarSugestao} data-dica="Marca de uma vez as áreas sugeridas pelos seus freelas." className="flex-shrink-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
                                 Marcar
                             </button>
                         </div>
                     )}
                     <div className="flex flex-wrap gap-2">
                         {AREAS.map(a => (
-                            <button key={a.id} type="button" onClick={() => alternarArea(a.id)} aria-pressed={p.areas.includes(a.id)} className={chip(p.areas.includes(a.id))}>
+                            <button key={a.id} type="button" onClick={() => alternarArea(a.id)} data-dica={p.areas.includes(a.id) ? `Tira ${a.nome} das suas áreas.` : `Marca que você atua em ${a.nome}.`} aria-pressed={p.areas.includes(a.id)} className={chip(p.areas.includes(a.id))}>
                                 {a.icone} {a.nome}
                             </button>
                         ))}
@@ -186,12 +187,12 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     const novas = escolhidas.filter(f => ehFuncaoNova(area, f));
                     return (
                         <div key={area.id} className="bg-gray-50 border border-gray-200 rounded-xl p-3">
-                            <span className="block text-sm font-bold text-gray-900 mb-2">{area.icone} Funções em {area.nome}</span>
+                            <span data-dica="Funções que você exerce nesta área. Aparecem no seu perfil da Rede de contatos." className="block text-sm font-bold text-gray-900 mb-2">{area.icone} Funções em {area.nome}</span>
                             <div className="flex flex-wrap gap-2">
                                 {[...area.funcoes, ...novas].map(f => {
                                     const ativo = escolhidas.some(x => nameKey(x) === nameKey(f));
                                     return (
-                                        <button key={f} type="button" onClick={() => alternarFuncao(area.id, f)} aria-pressed={ativo} className={chip(ativo)}>
+                                        <button key={f} type="button" onClick={() => alternarFuncao(area.id, f)} data-dica={ativo ? `Tira ${f} das suas funções.` : `Marca que você atua como ${f}.`} aria-pressed={ativo} className={chip(ativo)}>
                                             {f}
                                         </button>
                                     );
@@ -204,6 +205,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); acrescentarFuncao(area.id); } }}
                                     maxLength={MAX_FUNCAO}
                                     aria-label={`Outra função em ${area.nome}`}
+                                    data-dica="Escreva uma função que não está na lista e toque em Adicionar ou aperte Enter."
                                     placeholder="Outra função"
                                     className="flex-1 min-w-0 p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                                 />
@@ -211,6 +213,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                     type="button"
                                     onClick={() => acrescentarFuncao(area.id)}
                                     disabled={!(novaFuncao[area.id] || '').trim()}
+                                    data-dica="Junta a função digitada à sua lista de funções desta área."
                                     className="flex-shrink-0 bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold px-3 rounded-lg disabled:opacity-40"
                                 >
                                     Adicionar
@@ -220,11 +223,11 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     );
                 })}
 
-                <div>
+                <div data-dica="Escolha os tipos de post que você quer ver no Mural.">
                     <span className={labelClass}>O que você quer receber no Mural?</span>
                     <div className="flex flex-wrap gap-2">
                         {CONTEUDOS.map(c => (
-                            <button key={c.id} type="button" onClick={() => alternarConteudo(c.id)} aria-pressed={p.conteudos.includes(c.id)} className={chip(p.conteudos.includes(c.id))}>
+                            <button key={c.id} type="button" onClick={() => alternarConteudo(c.id)} data-dica={p.conteudos.includes(c.id) ? `Deixa de receber: ${c.label}.` : `Passa a receber no Mural: ${c.label}.`} aria-pressed={p.conteudos.includes(c.id)} className={chip(p.conteudos.includes(c.id))}>
                                 {c.label}
                             </button>
                         ))}
@@ -232,7 +235,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                 </div>
 
                 <div className="space-y-3">
-                    <span className="block text-sm font-bold text-gray-900">Conta e Rede de contatos</span>
+                    <span data-dica="Entrar na conta permite publicar no Mural e fazer contatos. Seus freelas ficam só no aparelho." className="block text-sm font-bold text-gray-900">Conta e Rede de contatos</span>
                     {!conta.disponivel ? (
                         <p className="text-xs text-gray-500">
                             Seu perfil fica salvo neste aparelho. A conta (para publicar no Mural e fazer contatos) não está disponível no momento.
@@ -249,17 +252,17 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                     ? <img src={conta.usuario.foto} alt="" className="w-9 h-9 rounded-full" referrerPolicy="no-referrer" />
                                     : <span className="w-9 h-9 rounded-full bg-purple-200 flex items-center justify-center text-lg">👤</span>}
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-gray-900 truncate">
+                                    <p data-dica="Nome da conta conectada. O ✓ indica parceiro verificado pelo administrador." className="text-sm font-semibold text-gray-900 truncate">
                                         {conta.usuario.nome || 'Conta conectada'}{conta.usuario.papel === 'verificado' ? ' ✓' : ''}
                                     </p>
                                     <p className="text-xs text-gray-500">
                                         {conta.usuario.admin ? 'Administração' : conta.usuario.papel === 'verificado' ? 'Parceiro verificado' : 'Conta conectada'}
                                     </p>
                                 </div>
-                                <button type="button" onClick={() => conta.sair()} className="text-xs font-semibold text-gray-700 bg-white border border-gray-300 px-3 py-2 rounded-lg">Sair</button>
+                                <button type="button" onClick={() => conta.sair()} data-dica="Desconecta a conta neste aparelho. Seu perfil e seus freelas continuam aqui." className="text-xs font-semibold text-gray-700 bg-white border border-gray-300 px-3 py-2 rounded-lg">Sair</button>
                             </div>
 
-                            <label className="flex items-start gap-3 cursor-pointer">
+                            <label data-dica="Marcado, outras pessoas do setor encontram você na Rede de contatos. Seu contato só aparece a quem você aceitar." className="flex items-start gap-3 cursor-pointer">
                                 <input type="checkbox" checked={!!p.visivel} onChange={(e) => alterar({ visivel: e.target.checked })} className="mt-1 h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
                                 <span>
                                     <span className="block text-sm font-semibold text-gray-900">Aparecer na Rede de contatos</span>
@@ -267,16 +270,16 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                 </span>
                             </label>
 
-                            <div>
+                            <div data-dica="Uma frase sobre você, que aparece para quem vê seu perfil na Rede.">
                                 <label htmlFor="perfilSobre" className={labelClass}>Sobre você <span className="text-gray-400 font-normal">(opcional)</span></label>
                                 <textarea id="perfilSobre" value={p.sobre || ''} onChange={(e) => alterar({ sobre: e.target.value })} maxLength={MAX_SOBRE} rows={2} className={inputClass} placeholder="Ex: 10 anos de PA em shows e corporativos." />
                             </div>
-                            <div>
+                            <div data-dica="Seu número com DDD. Só os contatos que você aceitar conseguem ver.">
                                 <label htmlFor="perfilWhats" className={labelClass}>WhatsApp <span className="text-gray-400 font-normal">(opcional)</span></label>
                                 <input id="perfilWhats" type="tel" inputMode="tel" value={p.whatsapp || ''} onChange={(e) => alterar({ whatsapp: e.target.value })} maxLength={20} className={inputClass} placeholder="11 99999-0000" />
                                 <p className="text-xs text-gray-500 mt-1">Só os contatos que você aceitar veem este número.</p>
                             </div>
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label data-dica="Marcado, os contatos que você aceitar também veem o e-mail da sua conta." className="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" checked={!!p.mostrar_email} onChange={(e) => alterar({ mostrar_email: e.target.checked })} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
                                 <span className="text-sm text-gray-700">Mostrar também meu e-mail aos contatos aceitos</span>
                             </label>
@@ -288,12 +291,12 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                         <strong> Seus freelas não são afetados.</strong> Não dá para desfazer.
                                     </p>
                                     <div className="grid grid-cols-2 gap-2">
-                                        <button type="button" onClick={excluirConta} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Excluir conta</button>
-                                        <button type="button" onClick={() => setConfirmandoExcluir(false)} className="bg-white border border-gray-300 text-gray-700 py-2 rounded-lg text-sm font-semibold">Cancelar</button>
+                                        <button type="button" onClick={excluirConta} data-dica="Apaga de vez do servidor seu perfil, posts e contatos. Seus freelas não são afetados." className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Excluir conta</button>
+                                        <button type="button" onClick={() => setConfirmandoExcluir(false)} data-dica="Desiste de excluir. Sua conta continua como está." className="bg-white border border-gray-300 text-gray-700 py-2 rounded-lg text-sm font-semibold">Cancelar</button>
                                     </div>
                                 </div>
                             ) : (
-                                <button type="button" onClick={() => setConfirmandoExcluir(true)} className="text-xs font-semibold text-red-600 underline">
+                                <button type="button" onClick={() => setConfirmandoExcluir(true)} data-dica="Pede para confirmar a exclusão da conta. Nada é apagado ainda." className="text-xs font-semibold text-red-600 underline">
                                     Excluir minha conta
                                 </button>
                             )}
@@ -306,11 +309,11 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                 )}
 
                 <div className="space-y-2">
-                    <button type="button" onClick={salvar} className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg transition-colors font-semibold">
+                    <button type="button" onClick={salvar} data-dica="Guarda seu perfil. Com conta conectada, ele também vai para o servidor." className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg transition-colors font-semibold">
                         Salvar perfil
                     </button>
                     {primeiroAcesso && (
-                        <button type="button" onClick={onClose} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-lg transition-colors font-semibold">
+                        <button type="button" onClick={onClose} data-dica="Fecha sem preencher agora. Você pode fazer isso depois, em Meu perfil." className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-lg transition-colors font-semibold">
                             Agora não
                         </button>
                     )}

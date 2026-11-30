@@ -242,13 +242,13 @@ const BackupModal: React.FC<BackupModalProps> = ({
             <div className="p-6 space-y-6">
                 
                 <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4">
-                    <h4 className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <h4 data-dica="Guarda uma cópia dos seus dados na sua conta do Google Drive." className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
                         <svg className="w-6 h-6 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
                         Backup na Nuvem (Google Drive)
                     </h4>
                     {isLoggedIn && user ? (
                         <div className="space-y-4">
-                            <div className="flex items-center gap-3 bg-white p-3 rounded-lg">
+                            <div data-dica="Conta do Google conectada a este app." className="flex items-center gap-3 bg-white p-3 rounded-lg">
                                 <img src={user.picture} alt={user.name} className="w-10 h-10 rounded-full" />
                                 <div>
                                     <p className="font-semibold text-gray-800">{user.name}</p>
@@ -256,7 +256,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
                                 </div>
                             </div>
                             
-                            <label className="flex items-center gap-3 cursor-pointer bg-white p-3 rounded-lg">
+                            <label data-dica="Quando ligado, o app salva sozinho seus dados no Google Drive a cada alteração." className="flex items-center gap-3 cursor-pointer bg-white p-3 rounded-lg">
                                <input type="checkbox" checked={isAutoBackupEnabled} onChange={(e) => onToggleAutoBackup(e.target.checked)} className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500" />
                                 <div>
                                     <div className="font-semibold text-gray-900">Backup Automático na Nuvem</div>
@@ -265,25 +265,25 @@ const BackupModal: React.FC<BackupModalProps> = ({
                             </label>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <button onClick={handleCloudUpload} disabled={isCloudLoading} className="bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">
+                                <button data-dica="Envia agora uma cópia dos seus dados para o Google Drive." onClick={handleCloudUpload} disabled={isCloudLoading} className="bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">
                                     {isCloudLoading ? 'Salvando...' : <><span>☁️</span> Salvar na Nuvem Agora</>}
                                 </button>
-                                <button onClick={() => pedirConfirmacao('nuvem', 'restaurar', handleCloudDownload)} disabled={isCloudLoading || !cloudBackupInfo} className={`text-white py-3 rounded-lg transition font-medium flex items-center justify-center gap-2 disabled:opacity-50 ${confirmando('nuvem', 'restaurar') ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                                <button data-dica={confirmando('nuvem', 'restaurar') ? 'Toque de novo para trocar os dados daqui pelos da nuvem.' : 'Traz de volta os dados salvos no Google Drive, trocando os de agora.'} onClick={() => pedirConfirmacao('nuvem', 'restaurar', handleCloudDownload)} disabled={isCloudLoading || !cloudBackupInfo} className={`text-white py-3 rounded-lg transition font-medium flex items-center justify-center gap-2 disabled:opacity-50 ${confirmando('nuvem', 'restaurar') ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-600 hover:bg-green-700'}`}>
                                      {isCloudLoading ? 'Aguarde...' : confirmando('nuvem', 'restaurar') ? 'Substituir os dados daqui?' : <><span>🔄</span> Restaurar da Nuvem</>}
                                 </button>
                             </div>
-                            <div className="text-center text-xs text-gray-600 mt-2">
+                            <div data-dica="Mostra quando foi feito o último backup na nuvem." className="text-center text-xs text-gray-600 mt-2">
                                 {isCloudLoading ? 'Acessando Google Drive...' : cloudBackupInfo ? `Último backup: ${new Date(cloudBackupInfo.modifiedTime).toLocaleString('pt-BR')}` : 'Nenhum backup encontrado na nuvem.'}
                             </div>
                         </div>
                     ) : (
                         <div className="text-center">
                             <p className="mb-4 text-gray-700">Faça login com sua conta Google para salvar seus freelas na nuvem e sincronizar com a Agenda.</p>
-                            <button onClick={onLoginClick} className="bg-red-500 text-white font-semibold py-2 px-6 rounded-lg hover:bg-red-600 transition flex items-center justify-center gap-2 mx-auto">
+                            <button data-dica="Entra com sua conta Google para usar o backup na nuvem." onClick={onLoginClick} className="bg-red-500 text-white font-semibold py-2 px-6 rounded-lg hover:bg-red-600 transition flex items-center justify-center gap-2 mx-auto">
                                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zM5.12 6.162a5.98 5.98 0 018.76 0l-1.32 1.32a3.987 3.987 0 00-6.12 0L5.12 6.162zM10 12a2 2 0 110-4 2 2 0 010 4zm0 2a4 4 0 100-8 4 4 0 000 8zm-3.838.878a5.982 5.982 0 018.76 0l-1.32-1.32a3.987 3.987 0 00-6.12 0l-1.32 1.32z"/></svg>
                                 Conectar com Google
                             </button>
-                             <div className="mt-4 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4 text-left text-sm rounded-r-lg" role="alert">
+                             <div data-dica="O Google pode pedir cadastro de cartão para liberar os recursos, mesmo sem cobrar." className="mt-4 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4 text-left text-sm rounded-r-lg" role="alert">
                                 <p className="font-bold">Aviso Importante</p>
                                 <p className="mt-1">
                                     Para usar os recursos na nuvem, o Google pode exigir a ativação de suas APIs, o que pode envolver a configuração de um faturamento e a adição de um cartão de crédito.
@@ -295,30 +295,30 @@ const BackupModal: React.FC<BackupModalProps> = ({
                 </div>
 
                 <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4">
-                    <h4 className="text-lg font-bold text-gray-900 mb-3">📤 Exportar / Importar Local</h4>
+                    <h4 data-dica="Salva seus dados em um arquivo no aparelho ou carrega um arquivo salvo antes." className="text-lg font-bold text-gray-900 mb-3">📤 Exportar / Importar Local</h4>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                         <button onClick={() => exportData({ type: 'manual_export', data: freelas, bloqueios, invoices, compromissos, perfil },`freelas-manual-backup-${Date.now()}.json`)} className="bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2"><span>📥</span> Exportar Dados</button>
-                         <button onClick={() => fileInputRef.current?.click()} className="bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2"><span>📤</span> Importar Dados</button>
+                         <button data-dica="Baixa um arquivo com todos os seus freelas e dados para guardar onde quiser." onClick={() => exportData({ type: 'manual_export', data: freelas, bloqueios, invoices, compromissos, perfil },`freelas-manual-backup-${Date.now()}.json`)} className="bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2"><span>📥</span> Exportar Dados</button>
+                         <button data-dica="Escolhe um arquivo de backup e troca seus dados atuais pelos dele." onClick={() => fileInputRef.current?.click()} className="bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2"><span>📤</span> Importar Dados</button>
                          <input type="file" ref={fileInputRef} onChange={handleImport} accept=".json" className="hidden" />
                     </div>
                 </div>
 
                 <div className="bg-gray-50 border-2 border-gray-200 rounded-xl p-4">
                     <div className="flex justify-between items-center mb-3">
-                        <h4 className="text-lg font-bold text-gray-900">🗂️ Backups Locais ({backups.length}/{MAX_BACKUPS})</h4>
-                        <button onClick={() => createBackup(true)} className="bg-gray-600 text-white py-2 px-4 rounded-lg hover:bg-gray-700 transition font-medium text-sm">Gerar Backup Local</button>
+                        <h4 data-dica="Cópias guardadas neste aparelho. O app mantém no máximo cinco." className="text-lg font-bold text-gray-900">🗂️ Backups Locais ({backups.length}/{MAX_BACKUPS})</h4>
+                        <button data-dica="Cria agora uma cópia dos seus dados neste aparelho." onClick={() => createBackup(true)} className="bg-gray-600 text-white py-2 px-4 rounded-lg hover:bg-gray-700 transition font-medium text-sm">Gerar Backup Local</button>
                     </div>
                     <div className="space-y-3">
                         {backups.length > 0 ? backups.map((backup, index) => (
                             <div key={backup.id} className="bg-white border-2 border-gray-200 rounded-lg p-3">
                                 <div className="flex items-center justify-between mb-2">
                                      <div>
-                                        <div className="font-bold text-gray-900">Backup #{backups.length - index}</div>
+                                        <div data-dica="Data, hora e quantidade de freelas guardados nesta cópia." className="font-bold text-gray-900">Backup #{backups.length - index}</div>
                                         <div className="text-xs text-gray-600">{new Date(backup.timestamp).toLocaleString('pt-BR')} • {backup.count} freelas</div>
                                     </div>
                                     <div className="flex gap-2">
-                                        <button onClick={() => pedirConfirmacao(backup.id, 'restaurar', () => restoreBackup(backup.id))} className={`text-white p-2 rounded-lg text-xs font-medium ${confirmando(backup.id, 'restaurar') ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-500 hover:bg-blue-600'}`}>{confirmando(backup.id, 'restaurar') ? 'Confirmar?' : 'Restaurar'}</button>
-                                        <button onClick={() => pedirConfirmacao(backup.id, 'excluir', () => deleteBackup(backup.id))} className={`text-white p-2 rounded-lg text-xs font-medium ${confirmando(backup.id, 'excluir') ? 'bg-red-700 hover:bg-red-800' : 'bg-red-500 hover:bg-red-600'}`}>{confirmando(backup.id, 'excluir') ? 'Confirmar?' : 'Excluir'}</button>
+                                        <button data-dica={confirmando(backup.id, 'restaurar') ? 'Toque de novo para trocar seus dados por esta cópia.' : 'Volta seus dados para como estavam nesta cópia.'} onClick={() => pedirConfirmacao(backup.id, 'restaurar', () => restoreBackup(backup.id))} className={`text-white p-2 rounded-lg text-xs font-medium ${confirmando(backup.id, 'restaurar') ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-500 hover:bg-blue-600'}`}>{confirmando(backup.id, 'restaurar') ? 'Confirmar?' : 'Restaurar'}</button>
+                                        <button data-dica={confirmando(backup.id, 'excluir') ? 'Toque de novo para apagar esta cópia de vez.' : 'Apaga esta cópia guardada neste aparelho.'} onClick={() => pedirConfirmacao(backup.id, 'excluir', () => deleteBackup(backup.id))} className={`text-white p-2 rounded-lg text-xs font-medium ${confirmando(backup.id, 'excluir') ? 'bg-red-700 hover:bg-red-800' : 'bg-red-500 hover:bg-red-600'}`}>{confirmando(backup.id, 'excluir') ? 'Confirmar?' : 'Excluir'}</button>
                                     </div>
                                 </div>
                             </div>
