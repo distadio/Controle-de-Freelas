@@ -59,10 +59,16 @@ printf '%s' 'email@exemplo.com' | shasum -a 256
   Admin e verificados. O filtro por área continua sendo feito no aparelho.
 - **Validade.** Post com data some depois da data. Sem data, fica 30 dias (no máximo 120).
 - **Revisão.** Post de parceiro comum só aparece depois de aprovado. Recusado, o autor vê o motivo.
+- **Edição.** O dono corrige o post em Meus posts › Editar. Post de parceiro comum volta para
+  revisão (o texto aprovado mudou); o de Admin e verificado vale na hora. A lista de interessados
+  é mantida e as denúncias antigas são encerradas. Quem pôs o post na agenda tem o compromisso
+  atualizado e recebe um aviso se a data ou o horário mudarem.
+- **Aberturas.** Cada post conta quantas vezes foi aberto no Mural (só o total; não guarda quem
+  abriu, e o próprio autor não conta). O número aparece em Meus posts.
 - **Denúncia.** Três denúncias de pessoas diferentes tiram o post do ar até você olhar.
 - **Contato protegido.** Na Rede, WhatsApp e e-mail só aparecem depois que o pedido é aceito.
   Quem pede não fica sabendo de uma recusa.
-- **Limites.** 6 posts por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
+- **Limites.** 6 posts e 12 edições por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
   contato por dia, 20 denúncias por dia.
 - **Excluir conta.** Apaga na hora o perfil, os posts, os interesses e os contatos da pessoa.
 

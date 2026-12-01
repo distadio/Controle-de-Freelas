@@ -13,6 +13,7 @@ interface RedeModalProps {
     onClose: () => void;
     perfil: Perfil | null;
     onAbrirPerfil: () => void;
+    buscaInicial?: string; // nome já digitado na busca (vindo da ficha do contratante)
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -49,10 +50,10 @@ const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode }> = ({ m, 
     );
 };
 
-const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirPerfil, showToast }) => {
+const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirPerfil, showToast, buscaInicial }) => {
     const { usuario, avisos, atualizar } = useConta();
     const [aba, setAba] = useState<Aba>('buscar');
-    const [q, setQ] = useState('');
+    const [q, setQ] = useState(buscaInicial || '');
     const [area, setArea] = useState('');
     const [tipo, setTipo] = useState('');
     const [uf, setUf] = useState('');

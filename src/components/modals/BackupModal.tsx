@@ -19,6 +19,7 @@ interface BackupModalProps {
     setCompromissos: React.Dispatch<React.SetStateAction<Compromisso[]>>;
     perfil: Perfil | null;
     setPerfil: React.Dispatch<React.SetStateAction<Perfil | null>>;
+    excluidos: Record<string, string>;
     showToast: (message: string, type?: 'success' | 'error') => void;
     isLoggedIn: boolean;
     user: GoogleUser | null;
@@ -33,7 +34,7 @@ const MAX_BACKUPS = 5;
 
 const BackupModal: React.FC<BackupModalProps> = ({
     isOpen, onClose, freelas, setFreelas, bloqueios, setBloqueios, invoices, setInvoices,
-    compromissos, setCompromissos, perfil, setPerfil, showToast,
+    compromissos, setCompromissos, perfil, setPerfil, excluidos, showToast,
     isLoggedIn, user, onLoginClick, isAutoBackupEnabled, onToggleAutoBackup 
 }) => {
     const [backups, setBackups] = useState<Backup[]>([]);
@@ -202,7 +203,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
     const handleCloudUpload = async () => {
         setCloudLoading(true);
         try {
-            await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
+            await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
             await fetchCloudBackupInfo();
             showToast('Backup salvo na nuvem com sucesso!');
         } catch (error) {

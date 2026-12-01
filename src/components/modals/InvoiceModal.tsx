@@ -14,6 +14,8 @@ import {
     nomeArquivoInvoice, prazoInvoice, proximoNumero, totalInvoice,
 } from '../../services/invoiceService';
 import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, textoSobre } from '../../services/marcaService';
+import { brl } from '../../services/formatoService';
+import { hojeLocal } from '../../services/statusService';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -26,11 +28,7 @@ interface InvoiceModalProps {
 
 type Passo = 1 | 2 | 3;
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
-const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hoje = () => hojeLocal();
 const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
 
 const inputClass = 'w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm';

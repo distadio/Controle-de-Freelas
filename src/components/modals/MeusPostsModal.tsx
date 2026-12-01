@@ -12,6 +12,7 @@ interface MeusPostsModalProps {
     isOpen: boolean;
     onClose: () => void;
     onPublicar: () => void;
+    onEditar: (post: PostDoDono) => void;
     onMudou: () => void; // um post saiu do ar: o mural precisa recarregar
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
@@ -32,7 +33,7 @@ const baixar = (nome: string, conteudo: string) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPublicar, onMudou, showToast }) => {
+const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPublicar, onEditar, onMudou, showToast }) => {
     const { usuario } = useConta();
     const [posts, setPosts] = useState<PostDoDono[] | null>(null);
     const [erro, setErro] = useState<string | null>(null);
@@ -182,16 +183,19 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                     </div>
                                     <h3 className="text-sm font-bold text-gray-900">{p.titulo}</h3>
                                     <p className="text-[11px] text-gray-500">
-                                        {areasDoPost(p)}{quando ? ` • ${quando}` : ''}{p.expira_em ? ` • no ar até ${p.expira_em.slice(8, 10)}/${p.expira_em.slice(5, 7)}` : ''}
+                                        {areasDoPost(p)}{quando ? ` • ${quando}` : ''}{p.expira_em ? ` • no ar até ${p.expira_em.slice(8, 10)}/${p.expira_em.slice(5, 7)}` : ''}{p.status === 'aprovado' && typeof p.vistas === 'number' ? ` • 👁 ${p.vistas} ${p.vistas === 1 ? 'abertura' : 'aberturas'}` : ''}{p.editado_em ? ' • editado' : ''}
                                     </p>
                                     {p.status === 'pendente' && <p className="text-xs text-amber-800 bg-amber-50 rounded-lg p-2">{p.motivo || 'Aguardando a revisão da administração. Costuma ser rápido.'}</p>}
-                                    {p.status === 'rejeitado' && <p className="text-xs text-red-800 bg-red-50 rounded-lg p-2">Motivo: {p.motivo || 'fora das regras do Mural'}. Você pode remover e publicar de novo, corrigido.</p>}
+                                    {p.status === 'rejeitado' && <p className="text-xs text-red-800 bg-red-50 rounded-lg p-2">Motivo: {p.motivo || 'fora das regras do Mural'}. Toque em Editar, corrija e envie de novo.</p>}
                                     <div className="flex gap-2">
                                         {p.status === 'aprovado' && (
                                             <button type="button" onClick={() => abrirInteressados(p)} data-dica="Mostra quem tocou em Tenho interesse neste post, com mensagem e contato." className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
                                                 🙋 Interessados ({p.interessados})
                                             </button>
                                         )}
+                                        <button type="button" onClick={() => onEditar(p)} data-dica="Abre o post para corrigir texto, data, áreas ou contato, sem perder a lista de interessados." className="flex-1 bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">
+                                            ✏️ Editar
+                                        </button>
                                         <button type="button" onClick={() => remover(p)} onBlur={() => setRemovendo(null)} data-dica={removendo === p.id ? 'Confirma e tira este post do Mural de vez.' : 'Tira este post do Mural. Pede mais um toque para confirmar.'} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${removendo === p.id ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-800'}`}>
                                             {removendo === p.id ? 'Toque de novo para remover' : 'Remover'}
                                         </button>

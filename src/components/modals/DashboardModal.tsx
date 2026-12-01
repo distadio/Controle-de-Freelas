@@ -11,6 +11,9 @@ import {
     MESES, SITUACOES, resumir, porMesCompetencia, porMesCaixa, devedores, subsAPagar, participacao, comparacaoAnoAnterior,
 } from '../../services/dashboardService';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid } from 'recharts';
+import { brl } from '../../services/formatoService';
+import { infoCategoria } from '../../services/rotuloService';
+import { hojeLocal } from '../../services/statusService';
 
 interface DashboardModalProps {
     isOpen: boolean;
@@ -56,25 +59,12 @@ const CartaoInsight: React.FC<{ insight: Insight; onCobrar: (nome: string) => vo
     );
 };
 
-const brl = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const MESES_LONGOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const eixoK = (v: number) => (v === 0 ? '0' : v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(v));
 
-const hojeStr = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hojeStr = hojeLocal;
 
-const CATEGORIAS: Record<string, { icon: string; label: string }> = {
-    som: { icon: '🔊', label: 'Som' }, iluminacao: { icon: '💡', label: 'Iluminação' }, video: { icon: '📹', label: 'Vídeo' },
-    producao: { icon: '🎬', label: 'Produção' }, performance: { icon: '🎭', label: 'Performance' }, bombeiro_civil: { icon: '⛑️', label: 'Bombeiro Civil' },
-    seguranca_patrimonial: { icon: '🛡️', label: 'Segurança' }, fotografia: { icon: '📸', label: 'Fotografia' }, videomaker: { icon: '🎥', label: 'VideoMaker' },
-    edicao_audiovisual: { icon: '✂️', label: 'Ed. Audiovisual' }, mixagem_masterizacao: { icon: '🎚️', label: 'Mix/Master' }, garcom: { icon: '🤵', label: 'Garçom' }, outro: { icon: '⚙️', label: 'Outro' },
-};
-const categoriaDe = (f: Freela) => {
-    if (f.categoria === 'outro' && f.categoria_customizada) return { icon: '⚙️', label: f.categoria_customizada };
-    return CATEGORIAS[f.categoria] || CATEGORIAS.outro;
-};
+const categoriaDe = infoCategoria;
 
 const Secao: React.FC<{ titulo: string; subtitulo?: string; dica?: string; children: React.ReactNode }> = ({ titulo, subtitulo, dica, children }) => (
     <section className="bg-white rounded-xl shadow-sm p-4">
@@ -254,10 +244,10 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose, allFre
                 {/* Indicadores */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Kpi
-                        dica="O que sobra do faturamento depois de pagar os subs."
+                        dica="O que sobra do faturamento depois de pagar os subs e as despesas dos freelas."
                         label="Lucro líquido"
                         valor={brl(resumo.liquido)}
-                        detalhe={resumo.subs > 0 ? `após ${brl(resumo.subs)} em subs` : 'sem repasses a subs'}
+                        detalhe={resumo.subs + resumo.despesas > 0 ? `após ${[resumo.subs > 0 ? `${brl(resumo.subs)} em subs` : '', resumo.despesas > 0 ? `${brl(resumo.despesas)} em despesas` : ''].filter(Boolean).join(' e ')}` : 'sem subs nem despesas'}
                         cor="text-emerald-600"
                     />
                     <Kpi

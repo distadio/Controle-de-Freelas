@@ -38,3 +38,16 @@ export const rotuloCategoria = (categoria?: string | null, customizada?: string 
 
 export const rotuloTipoServico = (tipo?: string | null): string =>
     tipo ? (TIPO_SERVICO_LABEL[tipo] || generico(tipo)) : '';
+
+// Ícone e nome curto de cada categoria, para cartões, relatório e dashboard
+const CATEGORIA_INFO: Record<string, { icon: string; label: string }> = {
+    som: { icon: '🔊', label: 'Som' }, iluminacao: { icon: '💡', label: 'Iluminação' }, video: { icon: '📹', label: 'Vídeo' },
+    producao: { icon: '🎬', label: 'Produção' }, performance: { icon: '🎭', label: 'Performance' }, bombeiro_civil: { icon: '⛑️', label: 'Bombeiro Civil' },
+    seguranca_patrimonial: { icon: '🛡️', label: 'Segurança' }, fotografia: { icon: '📸', label: 'Fotografia' }, videomaker: { icon: '🎥', label: 'VideoMaker' },
+    edicao_audiovisual: { icon: '✂️', label: 'Ed. Audiovisual' }, mixagem_masterizacao: { icon: '🎚️', label: 'Mix/Master' }, garcom: { icon: '🤵', label: 'Garçom' }, outro: { icon: '⚙️', label: 'Outro' },
+};
+
+export const infoCategoria = (f: { categoria: string; categoria_customizada?: string | null }): { icon: string; label: string } => {
+    if (f.categoria === 'outro' && f.categoria_customizada) return { icon: CATEGORIA_INFO.outro.icon, label: f.categoria_customizada };
+    return CATEGORIA_INFO[f.categoria] || CATEGORIA_INFO.outro;
+};

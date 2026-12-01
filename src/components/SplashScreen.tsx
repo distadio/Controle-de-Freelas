@@ -4,6 +4,7 @@ import {
     EXEMPLOS, Patrocinador, carregarPatrocinadores, ehGlobal, escolherApoios, escolherOferecimento, imagemDoPatrocinador,
     linkDoPatrocinador, patrocinadoresDoUsuario, patrocinadoresEmCache, proximaRodada, registrarEvento,
 } from '../services/patrocinioService';
+import { hojeLocal } from '../services/statusService';
 
 interface SplashScreenProps {
     onStart: () => void;
@@ -16,10 +17,7 @@ interface SplashScreenProps {
 // um toque em qualquer lugar entra no app.
 
 const BASE = import.meta.env.BASE_URL;
-const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hoje = () => hojeLocal();
 
 // Área e estado do perfil guardado no aparelho (é o que decide o patrocinador de nicho)
 const perfilDoAparelho = (): { areas: string[]; uf: string } | null => {

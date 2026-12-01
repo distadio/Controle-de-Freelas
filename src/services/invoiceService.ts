@@ -2,6 +2,7 @@ import { Freela } from '../types';
 import { isMultiDay, daysBetween } from './bloqueioService';
 import { PixConfig, TIPOS_CHAVE_PIX, normalizarChavePix, gerarPixCopiaECola } from './pixService';
 import { Marca, MARCA_PADRAO, hexParaRgb, textoSobre, clarear, corDeTexto, fundoDoLogo } from './marcaService';
+import { brl } from './formatoService';
 
 export interface Prestador {
     nome: string;
@@ -103,7 +104,6 @@ const CATEGORIAS: Record<string, string> = {
 const categoriaLabel = (f: Freela) =>
     f.categoria === 'outro' && f.categoria_customizada ? f.categoria_customizada : (CATEGORIAS[f.categoria] || f.categoria);
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
 
 // As fontes padrão do PDF só cobrem Latin-1: troca os símbolos comuns por equivalentes e remove o resto (emojis)

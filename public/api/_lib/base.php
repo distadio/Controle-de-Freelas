@@ -173,6 +173,19 @@ function cf_migrar(PDO $db): void
     if ($versao < 2) {
         cf_migrar_v2($db);
     }
+    if ($versao < 3) {
+        cf_migrar_v3($db);
+    }
+}
+
+// Versão 3: posts podem ser editados (guarda quando) e contam aberturas (só o total).
+function cf_migrar_v3(PDO $db): void
+{
+    $db->beginTransaction();
+    $db->exec('ALTER TABLE posts ADD COLUMN editado_em INTEGER');
+    $db->exec('ALTER TABLE posts ADD COLUMN vistas INTEGER NOT NULL DEFAULT 0');
+    $db->exec('PRAGMA user_version = 3');
+    $db->commit();
 }
 
 // Versão 2: contagem diária de exibições e toques de cada patrocinador da tela de abertura.
@@ -432,7 +445,8 @@ function cf_hoje(): string
 
 function cf_mais_dias(string $data, int $dias): string
 {
-    return date('Y-m-d', strtotime($data . ' +' . $dias . ' day'));
+    // O sinal vai explícito: "+-7 day" é lido de formas diferentes conforme a versão do PHP
+    return date('Y-m-d', strtotime($data . ' ' . ($dias < 0 ? '-' : '+') . abs($dias) . ' day'));
 }
 
 // ---------------------------------------------------------------- limites de uso
@@ -664,6 +678,7 @@ function cf_post_saida(array $p, bool $dono = false): array
             : null,
         'publicado_em' => $p['publicado_em'] ?: date('Y-m-d', (int) $p['criado_em']),
         'expira_em' => $p['expira_em'],
+        'editado_em' => !empty($p['editado_em']) ? date('Y-m-d', (int) $p['editado_em']) : null,
         'origem' => 'servidor',
     ];
     if ($dono) {

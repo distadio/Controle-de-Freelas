@@ -9,6 +9,8 @@ import { hojeLocal, comStatusAtual } from './services/statusService';
 import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
 import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
+import { Excluidos, aoSubstituir, mesclarDados } from './services/sincService';
+import { brl } from './services/formatoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -29,14 +31,19 @@ import DayFreelasModal from './components/modals/DayFreelasModal';
 import BloqueioInfoModal from './components/modals/BloqueioInfoModal';
 import PerfilModal from './components/modals/PerfilModal';
 import MuralModal from './components/modals/MuralModal';
-import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, MuralCarregado, PostMural } from './services/muralService';
+import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, acompanharPosts, MuralCarregado, PostMural } from './services/muralService';
 import type { Perfil } from './services/perfilService';
+import type { PostDoDono } from './services/contaService';
 import { useConta } from './contexts/ContaContext';
-import { salvarPerfilNoServidor } from './services/contaService';
+import { salvarPerfilNoServidor, avisarPostsVistos } from './services/contaService';
 import PublicarModal from './components/modals/PublicarModal';
 import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
+import ContratantesModal from './components/modals/ContratantesModal';
+import SemanaModal from './components/modals/SemanaModal';
+import LembretesModal from './components/modals/LembretesModal';
+import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, avisarNoSistema } from './services/lembreteService';
 
 // Carregado sob demanda: o Dashboard puxa Recharts e a lib do Gemini,
 // que são pesadas — assim o app abre mais rápido no celular.
@@ -51,6 +58,19 @@ const App: React.FC = () => {
     const [freelas, setFreelas] = useLocalStorage<Freela[]>('controle_freelas_data_v2', []);
     const [bloqueios, setBloqueios] = useLocalStorage<Bloqueio[]>('controle_freelas_bloqueios', []);
     const [invoices, setInvoices] = useLocalStorage<InvoiceRegistro[]>('controle_freelas_invoices', []);
+    // Registro de exclusões: o que foi apagado aqui não volta ao juntar com o Google Drive
+    const [excluidos, setExcluidos] = useLocalStorage<Excluidos>('controle_freelas_excluidos', {});
+    const registrarTroca = useCallback((antes: { id: string }[], depois: { id: string }[]) => {
+        setExcluidos(prev => aoSubstituir(prev, antes, depois));
+    }, [setExcluidos]);
+    // Restaurar ou importar um backup troca a lista inteira: o que sai entra no registro de exclusões
+    // e o que volta deixa de constar como excluído.
+    const trocarLista = <T extends { id: string }>(atual: T[], definir: React.Dispatch<React.SetStateAction<T[]>>): React.Dispatch<React.SetStateAction<T[]>> =>
+        (valor) => {
+            const novos = typeof valor === 'function' ? valor(atual) : valor;
+            registrarTroca(atual, novos);
+            definir(novos);
+        };
     const [abaRelatorio, setAbaRelatorio] = useState<'relatorio' | 'invoices'>('relatorio');
     const [selectedBloqueio, setSelectedBloqueio] = useState<Bloqueio | null>(null);
     const [isCloudAutoBackupEnabled, setCloudAutoBackupEnabled] = useLocalStorage('controle_freelas_auto_cloud_backup', false);
@@ -67,6 +87,8 @@ const App: React.FC = () => {
     // Conta do Mural (opcional): publicar, interessados, rede de contatos
     const conta = useConta();
     const [telaVeioDoMural, setTelaVeioDoMural] = useState(false);
+    const [postEmEdicao, setPostEmEdicao] = useState<PostDoDono | null>(null);
+    const [buscaNaRede, setBuscaNaRede] = useState('');
     const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
@@ -129,7 +151,13 @@ const App: React.FC = () => {
         [mural.posts, perfil, todayInfo.today, muralVistos],
     );
 
+    const muralVistosRef = useRef(muralVistos);
+    muralVistosRef.current = muralVistos;
+
     const marcarMuralVisto = useCallback((ids: string[]) => {
+        // Posts de parceiros abertos pela primeira vez neste aparelho: soma no contador do autor
+        const novosDoServidor = ids.filter(id => /^s[a-f0-9]{16}$/.test(id) && !muralVistosRef.current.includes(id));
+        if (novosDoServidor.length > 0) avisarPostsVistos(novosDoServidor);
         setMuralVistos(prev => {
             const faltam = ids.filter(id => !prev.includes(id));
             return faltam.length === 0 ? prev : [...prev, ...faltam];
@@ -225,12 +253,14 @@ const App: React.FC = () => {
 
     const handleRemoverAgenda = (post: PostMural) => {
         apagarEventoDoCompromisso(compromissos.find(c => c.post_id === post.id));
+        registrarTroca(compromissos, compromissos.filter(c => c.post_id !== post.id));
         setCompromissos(prev => prev.filter(c => c.post_id !== post.id));
         showToast('Removido da agenda.');
     };
 
     const handleRemoverCompromisso = (id: string) => {
         apagarEventoDoCompromisso(compromissos.find(c => c.id === id));
+        registrarTroca(compromissos, compromissos.filter(c => c.id !== id));
         setCompromissos(prev => prev.filter(c => c.id !== id));
         showToast('Compromisso removido da agenda.');
     };
@@ -259,12 +289,49 @@ const App: React.FC = () => {
         toastTimerRef.current = setTimeout(() => setToast(null), duracao);
     }, []);
 
+    // Post do Mural editado (data, horário, local): o compromisso na agenda acompanha e a pessoa é avisada
+    const compromissosRef = useRef(compromissos);
+    compromissosRef.current = compromissos;
+    useEffect(() => {
+        if (mural.origem !== 'rede') return;
+        const r = acompanharPosts(compromissosRef.current, mural.posts);
+        if (r.compromissos === compromissosRef.current) return;
+        setCompromissos(r.compromissos);
+        if (r.mudancas.length > 0) {
+            const m = r.mudancas[0];
+            showToast(`"${m.titulo}" mudou: era ${m.de}, agora é ${m.para}. Sua agenda foi atualizada.${r.mudancas.length > 1 ? ` (+${r.mudancas.length - 1} outro${r.mudancas.length > 2 ? 's' : ''})` : ''}`, 'success', 9000);
+        }
+    }, [mural, setCompromissos, showToast]);
+
+    // Lembretes do dia (freela de amanhã, vencimentos, entregas, DAS): aparecem uma vez, ao abrir o app
+    const [configLembretes, setConfigLembretes] = useLocalStorage<ConfigLembretes>(CHAVE_LEMBRETES, LEMBRETES_PADRAO);
+    const [lembretesAvisados, setLembretesAvisados] = useLocalStorage<{ dia: string; ids: string[] }>('controle_freelas_lembretes_avisados', { dia: '', ids: [] });
+    const lembretesHoje = useMemo(
+        () => lembretesDoDia(freelas, todayInfo.today, { ...LEMBRETES_PADRAO, ...configLembretes }),
+        [freelas, todayInfo.today, configLembretes],
+    );
+    useEffect(() => {
+        if (showSplash || !privacyPolicyAccepted || activeModal) return;
+        const jaAvisados = lembretesAvisados.dia === todayInfo.today ? lembretesAvisados.ids : [];
+        const novos = lembretesNovos(lembretesHoje, jaAvisados);
+        if (novos.length === 0) return;
+        setLembretesAvisados({ dia: todayInfo.today, ids: [...jaAvisados, ...novos.map(l => l.id)] });
+        const resto = novos.length > 1 ? ` (+${novos.length - 1} lembrete${novos.length > 2 ? 's' : ''})` : '';
+        showToast(`${novos[0].icone} ${novos[0].titulo}${resto}`, 'success', 8000, { rotulo: 'Ver', onClick: () => setActiveModal('lembretes') });
+        if (configLembretes.sistema) {
+            avisarNoSistema(novos.length === 1 ? novos[0].titulo : `${novos.length} lembretes de hoje`, novos.map(l => l.titulo).slice(0, 4).join('\n'));
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showSplash, privacyPolicyAccepted, activeModal, lembretesHoje]);
+
     // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
     useEffect(() => {
-        const aoFalhar = () => showToast(
-            'Não foi possível salvar no aparelho: o armazenamento do app está cheio. Exporte seus dados em Backup e apague backups locais antigos.',
+        const aoFalhar = (e: Event) => showToast(
+            (e as CustomEvent).detail?.noCofre
+                ? 'O armazenamento principal do app está cheio. Sua alteração foi guardada na cópia de segurança do aparelho, mas libere espaço: em Backup, exporte seus dados e apague backups locais antigos.'
+                : 'Não foi possível salvar no aparelho: o armazenamento do app está cheio. Exporte seus dados em Backup e apague backups locais antigos.',
             'error',
-            8000,
+            9000,
         );
         window.addEventListener(EVENTO_ERRO_ARMAZENAMENTO, aoFalhar);
         return () => window.removeEventListener(EVENTO_ERRO_ARMAZENAMENTO, aoFalhar);
@@ -302,7 +369,7 @@ const App: React.FC = () => {
             debounceTimeoutRef.current = setTimeout(async () => {
                 console.log("Auto-saving to cloud...");
                 try {
-                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
+                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
                 } catch (error) {
                     console.error("Auto cloud backup failed:", error);
                     showToast(isAuthError(error)
@@ -316,11 +383,11 @@ const App: React.FC = () => {
                 clearTimeout(debounceTimeoutRef.current);
             }
         };
-    }, [freelas, bloqueios, invoices, compromissos, perfil, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
+    }, [freelas, bloqueios, invoices, compromissos, perfil, excluidos, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
 
-    // On connecting to Google, reconcile local data with whatever is in the cloud:
-    // whichever has more freelas (or, if tied, is more recently updated) wins, and
-    // the result is saved back to Drive so both sides stay in sync.
+    // Ao conectar ao Google, JUNTA o aparelho com o que está no Drive (sincService): vale a versão
+    // mais recente de cada freela, o que foi lançado só de um lado passa para o outro, e o que foi
+    // apagado não volta. O resultado é gravado dos dois lados.
     useEffect(() => {
         if (!isLoggedIn) {
             hasReconciledCloudRef.current = false;
@@ -336,33 +403,44 @@ const App: React.FC = () => {
 
                 if (!cloudBackup) {
                     if (freelas.length > 0 || bloqueios.length > 0) {
-                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
+                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
                         showToast('Backup inicial salvo no Google Drive.', 'success');
                     }
                     setCloudReconciled(true);
                     return;
                 }
 
-                const localLatest = freelas.reduce((max, f) => {
-                    const t = f.updated_at || f.created_at || '';
-                    return t > max ? t : max;
-                }, '');
-
-                const cloudIsWinner =
-                    cloudBackup.data.length > freelas.length ||
-                    (cloudBackup.data.length === freelas.length && cloudBackup.timestamp > localLatest);
-
-                if (cloudIsWinner) {
-                    setFreelas(cloudBackup.data);
-                    // Backups antigos não têm bloqueios: nesse caso mantém os locais
-                    if (cloudBackup.bloqueios) setBloqueios(cloudBackup.bloqueios);
-                    if (cloudBackup.invoices) setInvoices(cloudBackup.invoices);
-                    if (cloudBackup.compromissos) setCompromissos(cloudBackup.compromissos);
-                    if (cloudBackup.perfil) setPerfil(cloudBackup.perfil);
-                    showToast('Dados mais recentes do Google Drive foram restaurados.', 'success');
-                } else if (freelas.length > 0 || bloqueios.length > 0) {
-                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
-                    showToast('Seus dados locais (mais recentes) foram salvos no Google Drive.', 'success');
+                const r = mesclarDados(
+                    { freelas, bloqueios, invoices, compromissos, perfil, excluidos },
+                    {
+                        freelas: cloudBackup.data,
+                        bloqueios: cloudBackup.bloqueios || [],
+                        invoices: cloudBackup.invoices || [],
+                        compromissos: cloudBackup.compromissos || [],
+                        perfil: cloudBackup.perfil || null,
+                        excluidos: cloudBackup.excluidos || {},
+                    },
+                );
+                setExcluidos(r.dados.excluidos);
+                if (r.mudouNoAparelho) {
+                    setFreelas(r.dados.freelas);
+                    setBloqueios(r.dados.bloqueios);
+                    setInvoices(r.dados.invoices);
+                    setCompromissos(r.dados.compromissos);
+                    if (r.dados.perfil) setPerfil(r.dados.perfil);
+                }
+                if (r.mudouNaNuvem) {
+                    await uploadBackup(r.dados.freelas, r.dados.bloqueios, r.dados.invoices,
+                        { compromissos: r.dados.compromissos, perfil: r.dados.perfil, excluidos: r.dados.excluidos });
+                }
+                if (r.mudouNoAparelho) {
+                    const partes = [
+                        r.recebidos > 0 ? `${r.recebidos} freela${r.recebidos > 1 ? 's' : ''} atualizado${r.recebidos > 1 ? 's' : ''} pelo Google Drive` : '',
+                        r.removidos > 0 ? `${r.removidos} excluído${r.removidos > 1 ? 's' : ''} em outro aparelho` : '',
+                    ].filter(Boolean);
+                    showToast(partes.length > 0 ? `Sincronizado: ${partes.join(' e ')}.` : 'Dados sincronizados com o Google Drive.', 'success', 5000);
+                } else if (r.mudouNaNuvem) {
+                    showToast('Suas alterações foram salvas no Google Drive.', 'success');
                 }
                 setCloudReconciled(true);
             } catch (error) {
@@ -418,12 +496,15 @@ const App: React.FC = () => {
         if (date < bloqueio.data_fim) {
             partes.push({ ...bloqueio, id: `bloqueio_${Date.now()}`, data_inicio: addDays(date, 1) });
         }
-        setBloqueios([...bloqueios.filter(b => b.id !== bloqueio.id), ...partes]);
+        const novos = [...bloqueios.filter(b => b.id !== bloqueio.id), ...partes];
+        registrarTroca(bloqueios, novos);
+        setBloqueios(novos);
         showToast(`${formatShortBR(date)} desbloqueado!`);
         setActiveModal(null);
     };
 
     const handleDesbloquearTudo = (bloqueio: Bloqueio) => {
+        registrarTroca(bloqueios, bloqueios.filter(b => b.id !== bloqueio.id));
         setBloqueios(bloqueios.filter(b => b.id !== bloqueio.id));
         showToast('Desbloqueado!');
         setActiveModal(null);
@@ -521,11 +602,13 @@ const App: React.FC = () => {
         ).filter(f => f.id !== id);
 
 
+        registrarTroca(freelas, updatedFreelas);
         setFreelas(updatedFreelas);
         // Excluir tem "Desfazer" por alguns segundos (o evento do Google Agenda, se havia, é recriado na próxima sincronização)
         showToast('Freela excluído.', 'success', 7000, freelaToDelete ? {
             rotulo: 'Desfazer',
             onClick: () => {
+                registrarTroca([], [freelaToDelete]);
                 setFreelas(prev => (prev.some(f => f.id === freelaToDelete.id)
                     ? prev
                     : [...prev, { ...freelaToDelete, google_calendar_event_id: null, conflictWith: undefined }]));
@@ -533,7 +616,7 @@ const App: React.FC = () => {
             },
         } : undefined);
         setActiveModal(null);
-    }, [freelas, setFreelas, showToast, isLoggedIn]);
+    }, [freelas, setFreelas, showToast, isLoggedIn, registrarTroca]);
 
 
     // ---- Invoices emitidas ----
@@ -575,6 +658,7 @@ const App: React.FC = () => {
             showToast('Invoice cancelada.');
         },
         excluir: (id) => {
+            registrarTroca(invoices, invoices.filter(i => i.id !== id));
             setInvoices(invoices.filter(i => i.id !== id));
             showToast('Invoice excluída.');
         },
@@ -744,13 +828,14 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={() => setActiveModal(null)}
                 freelas={freelas}
-                setFreelas={setFreelas}
+                setFreelas={trocarLista(freelas, setFreelas)}
                 bloqueios={bloqueios}
-                setBloqueios={setBloqueios}
+                setBloqueios={trocarLista(bloqueios, setBloqueios)}
                 invoices={invoices}
-                setInvoices={setInvoices}
+                setInvoices={trocarLista(invoices, setInvoices)}
                 compromissos={compromissos}
-                setCompromissos={setCompromissos}
+                setCompromissos={trocarLista(compromissos, setCompromissos)}
+                excluidos={excluidos}
                 perfil={perfil}
                 setPerfil={setPerfil}
                 showToast={showToast}
@@ -865,7 +950,7 @@ const App: React.FC = () => {
                 showToast={showToast}
                 onPublicar={() => abrirPublicar(true)}
                 onMeusPosts={() => abrirMeusPosts(true)}
-                onRede={() => abrirTelaConta('rede', true)}
+                onRede={() => { setBuscaNaRede(''); abrirTelaConta('rede', true); }}
                 onAdmin={() => abrirTelaConta('admin', true)}
                 onEntrar={() => { setPerfilVeioDoMural(true); setActiveModal('perfil'); }}
                 avisos={avisosMural}
@@ -875,10 +960,14 @@ const App: React.FC = () => {
         {activeModal === 'publicar' && (
             <PublicarModal
                 isOpen={true}
-                onClose={fecharTelaConta}
+                onClose={() => { if (postEmEdicao) { setPostEmEdicao(null); setActiveModal('meusPosts'); } else fecharTelaConta(); }}
                 perfil={perfil}
-                onPublicado={(status) => {
-                    showToast(status === 'aprovado' ? 'Post publicado! Já está no Mural.' : 'Post enviado para revisão. Você acompanha em Meus posts.', 'success', 5000);
+                postParaEditar={postEmEdicao}
+                onPublicado={(status, editado) => {
+                    setPostEmEdicao(null);
+                    showToast(editado
+                        ? (status === 'aprovado' ? 'Post atualizado!' : 'Alterações enviadas para revisão. Você acompanha em Meus posts.')
+                        : (status === 'aprovado' ? 'Post publicado! Já está no Mural.' : 'Post enviado para revisão. Você acompanha em Meus posts.'), 'success', 5000);
                     recarregarMural();
                     conta.atualizar();
                     setActiveModal('meusPosts');
@@ -890,7 +979,8 @@ const App: React.FC = () => {
             <MeusPostsModal
                 isOpen={true}
                 onClose={fecharTelaConta}
-                onPublicar={() => abrirPublicar(telaVeioDoMural)}
+                onPublicar={() => { setPostEmEdicao(null); abrirPublicar(telaVeioDoMural); }}
+                onEditar={(post) => { setPostEmEdicao(post); setActiveModal('publicar'); }}
                 onMudou={() => { recarregarMural(); conta.atualizar(); }}
                 showToast={showToast}
             />
@@ -901,6 +991,7 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={fecharTelaConta}
                 perfil={perfil}
+                buscaInicial={buscaNaRede}
                 onAbrirPerfil={() => { setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
                 showToast={showToast}
             />
@@ -911,6 +1002,42 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={fecharTelaConta}
                 onMudou={recarregarMural}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'contratantes' && (
+            <ContratantesModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                freelas={freelas}
+                onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
+                onProcurarNaRede={conta.disponivel ? (nome) => { setBuscaNaRede(nome); conta.atualizar(); abrirTelaConta('rede', false); } : undefined}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'semana' && (
+            <SemanaModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                freelas={freelas}
+                bloqueios={bloqueios}
+                compromissos={compromissos}
+                onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
+                onNovoFreela={(data) => { setSelectedDate(data); setSelectedFreela(null); setActiveModal('freelaForm'); }}
+            />
+        )}
+
+        {activeModal === 'lembretes' && (
+            <LembretesModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                config={{ ...LEMBRETES_PADRAO, ...configLembretes }}
+                onMudar={setConfigLembretes}
+                lembretes={lembretesHoje}
+                freelas={freelas}
+                onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
                 showToast={showToast}
             />
         )}
@@ -964,7 +1091,7 @@ const App: React.FC = () => {
                                 )}
                                 {todayInfo.overdueCount > 0 && (
                                     <p data-dica="Quantidade e soma dos pagamentos que já passaram do vencimento." className="opacity-90">
-                                        ⚠️ {todayInfo.overdueCount} pagamento{todayInfo.overdueCount > 1 ? 's' : ''} atrasado{todayInfo.overdueCount > 1 ? 's' : ''}: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(todayInfo.overdueTotal)}
+                                        ⚠️ {todayInfo.overdueCount} pagamento{todayInfo.overdueCount > 1 ? 's' : ''} atrasado{todayInfo.overdueCount > 1 ? 's' : ''}: {brl(todayInfo.overdueTotal)}
                                     </p>
                                 )}
                             </div>
@@ -1062,6 +1189,7 @@ const App: React.FC = () => {
                         return;
                     }
                     if (action === 'rede') {
+                        setBuscaNaRede('');
                         conta.atualizar();
                         abrirTelaConta('rede', false);
                         return;
