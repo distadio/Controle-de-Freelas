@@ -511,7 +511,7 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7);
         doc.setTextColor(...CINZA_CLARO);
-        doc.text(`Invoice nº ${d.numero}${d.segundaVia ? ' (2ª via)' : ''} · Este documento não substitui a nota fiscal · Gerada pelo app Controle de Freelas`, M, H - 8.5);
+        doc.text(`Invoice nº ${d.numero}${d.segundaVia ? ' (2ª via)' : ''} · Este documento não substitui a nota fiscal · Gerada pelo app Controle & Freela, da Pulo do Gato EAD`, M, H - 8.5);
         doc.text(`Página ${p} de ${paginas}`, W - M, H - 8.5, { align: 'right' });
     }
 

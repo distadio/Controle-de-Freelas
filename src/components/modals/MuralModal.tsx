@@ -293,7 +293,7 @@ const CartaoPost: React.FC<{
         if (post.valor) linhas.push(`💰 ${post.valor}`);
         linhas.push('', post.texto);
         if (post.link || post.instagram) linhas.push('', (post.link || post.instagram)!);
-        linhas.push('', '_Visto no Mural do Freela — Controle de Freelas_');
+        linhas.push('', '_Visto no Mural do Freela — Controle & Freela_');
         const texto = linhas.join('\n');
         if (navigator.share) {
             try { await navigator.share({ title: post.titulo, text: texto }); } catch { /* cancelado */ }

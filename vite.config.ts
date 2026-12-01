@@ -14,15 +14,15 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon.png', 'politica-privacidade.html', 'termos-servico.html', 'anuncie.html'],
       manifest: {
-        name: 'Controle de Freelas',
+        name: 'Controle & Freela',
         short_name: 'Freelas',
-        description: 'Sua vida de freelancer, organizada: agenda, pagamentos e MEI.',
+        description: 'O seu controle de freelas: agenda, cobranças, invoices e MEI do freelancer de eventos, mais as oportunidades da sua área. Uma iniciativa Pulo do Gato EAD.',
         lang: 'pt-BR',
         start_url: '/app/',
         scope: '/app/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#764ba2',
+        background_color: '#0d0d0d', // fundo da abertura, nas cores da Pulo do Gato
         theme_color: '#7c3aed',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -31,7 +31,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,ico,woff2}'],
         // Dependências opcionais do jsPDF (html(), SVG) que o app não usa: fora do cache offline
         globIgnores: ['**/html2canvas*', '**/purify.es*', '**/index.es-*'],
         navigateFallback: '/app/index.html',

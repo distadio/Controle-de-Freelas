@@ -520,8 +520,7 @@ Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](
 - ~~**D2.** Modelo de navegação~~ — **decidido: B** (menu "+" e sino no cabeçalho), em 29/11/2026.
 - ~~**D3.** Comentários~~ — **decidido: só interesse e salvar na primeira versão**, em 29/11/2026.
 - ~~**D4.** Áreas e funções~~ — **decidido em 29/11/2026:** as 12 áreas do Anexo A aprovadas; funções abertas, com relatório periódico para promover as novas.
-- **D5.** Marca: **adiada** (29/11/2026). O app segue "Controle de Freelas"; decidir antes do
-  lançamento nas lojas se a plataforma ganha marca própria.
+- ~~**D5.** Marca~~ — **decidido em 01/12/2026:** o app passa a se chamar **Controle & Freela**, apresentado como iniciativa da **Pulo do Gato EAD**. O nome mostra os dois pilares: o *controle* (finanças, cobrança, MEI) e o *freela* (agenda hoje; captação e contratação nas próximas fases). O "&" vai em destaque dourado nas artes, para não parecer erro de digitação de "Controle de Freelas". Para a busca, o termo "controle de freelas" fica na descrição do app e da página. A abertura mostra o logo da Pulo do Gato EAD (olho de gato), "apresenta" e o letreiro, em preto e dourado; a tela Sobre explica a iniciativa. **Continuam com o nome antigo, de propósito:** a agenda criada no Google Agenda (trocar criaria uma segunda agenda), a tela de consentimento do login do Google (trocar pode exigir nova verificação) e os termos de uso e a política de privacidade (texto jurídico, a revisar antes das lojas). Logos em `public/marca/`; letreiro em Bebas Neue, empacotada com o app.
 - ~~**D8.** Contas~~ — **decidido: separadas por produto**, em 29/11/2026 (seção 8.2.2).
 - ~~**D6.** Versão web~~ — **decidido: fica no ar sempre**, em 30/11/2026; a tela de abertura é o principal espaço de patrocínio (seções 8.4 e 8.5).
 - ~~**D7.** Plano da Hostinger~~ — **conferido em 29/11/2026:** Business Web Hosting com PHP e MySQL,

@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ContaProvider } from './contexts/ContaContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import Dicas from './components/Dicas';
+import '@fontsource/bebas-neue/latin-400.css'; // letreiro da marca (vai junto com o app: funciona sem internet)
 import './index.css';
 import { restaurarDoCofre, pedirArmazenamentoPersistente } from './services/cofreService';
 
