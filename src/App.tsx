@@ -45,6 +45,8 @@ import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
 import ContratantesModal from './components/modals/ContratantesModal';
+import TrabalhosModal from './components/modals/TrabalhosModal';
+import type { Trabalho } from './services/contaService';
 import SemanaModal from './components/modals/SemanaModal';
 import LembretesModal from './components/modals/LembretesModal';
 import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, avisarNoSistema } from './services/lembreteService';
@@ -117,6 +119,7 @@ const App: React.FC = () => {
     const [telaVeioDoMural, setTelaVeioDoMural] = useState(false);
     const [postEmEdicao, setPostEmEdicao] = useState<PostDoDono | null>(null);
     const [buscaNaRede, setBuscaNaRede] = useState('');
+    const [convidarContato, setConvidarContato] = useState<{ id: number; nome: string } | null>(null);
     const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
@@ -224,8 +227,9 @@ const App: React.FC = () => {
         interessados: Math.max(0, (conta.avisos?.interessados || 0) - interessadosVistos),
         pedidos: conta.avisos?.pedidos_contato || 0,
         admin: (conta.avisos?.pendentes || 0) + (conta.avisos?.denuncias || 0),
+        trabalhos: conta.avisos?.trabalhos || 0,
     }), [conta.avisos, interessadosVistos]);
-    const totalAvisos = avisosMural.interessados + avisosMural.pedidos + avisosMural.admin;
+    const totalAvisos = avisosMural.interessados + avisosMural.pedidos + avisosMural.admin + avisosMural.trabalhos;
 
     // Abre uma tela da conta; ao fechar, volta para o Mural se veio de lá
     const abrirTelaConta = (tela: 'publicar' | 'meusPosts' | 'rede' | 'admin', doMural: boolean) => {
@@ -254,6 +258,40 @@ const App: React.FC = () => {
     const abrirMeusPosts = (doMural: boolean) => {
         setInteressadosVistos(conta.avisos?.interessados || 0);
         abrirTelaConta('meusPosts', doMural);
+    };
+
+    // Convite de trabalho aceito: entra na agenda como um freela, ligado ao trabalho
+    const handleTrabalhoAceito = (t: Trabalho) => {
+        if (freelas.some(f => f.job_id === t.id)) return;
+        const agora = new Date().toISOString();
+        setFreelas([...freelas, comStatusAtual({
+            id: `freela_${Date.now()}`,
+            descricao: t.titulo,
+            valor: t.valor,
+            data_evento: t.data,
+            data_fim: t.data_fim && t.data_fim > t.data ? t.data_fim : null,
+            horario_inicio: t.hora_inicio,
+            horario_fim: t.hora_fim,
+            data_vencimento: t.vencimento || t.data,
+            tipo_servico: TipoServico.Outro,
+            categoria: Categoria.Outro,
+            local: t.local,
+            contratante: t.outro.nome,
+            observacoes: t.descricao || null,
+            status: 'pendente',
+            data_pagamento: null,
+            declara_mei: false,
+            google_calendar_event_id: null,
+            job_id: t.id,
+            created_at: agora,
+            updated_at: agora,
+        })]);
+    };
+
+    // O freela confirmou o recebimento: o freela da agenda ligado ao trabalho fica pago
+    const handleTrabalhoRecebido = (t: Trabalho) => {
+        const agora = new Date().toISOString();
+        setFreelas(freelas.map(f => (f.job_id === t.id && f.status !== 'pago' ? { ...f, status: 'pago', data_pagamento: hojeLocal(), updated_at: agora } : f)));
     };
 
     const handleAdicionarAgenda = (post: PostMural) => {
@@ -1051,6 +1089,7 @@ const App: React.FC = () => {
                 onClose={fecharTelaConta}
                 perfil={perfil}
                 buscaInicial={buscaNaRede}
+                onConvidar={(membro) => { setConvidarContato(membro); setActiveModal('trabalhos'); }}
                 onAbrirPerfil={() => { setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
                 showToast={showToast}
             />
@@ -1061,6 +1100,20 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={fecharTelaConta}
                 onMudou={recarregarMural}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'trabalhos' && (
+            <TrabalhosModal
+                isOpen={true}
+                onClose={() => { setConvidarContato(null); setActiveModal(null); }}
+                convidar={convidarContato}
+                freelas={freelas}
+                onAceito={handleTrabalhoAceito}
+                onRecebido={handleTrabalhoRecebido}
+                onAbrirRede={() => { setConvidarContato(null); setBuscaNaRede(''); abrirTelaConta('rede', false); }}
+                onMudou={conta.atualizar}
                 showToast={showToast}
             />
         )}
@@ -1237,7 +1290,7 @@ const App: React.FC = () => {
                     meiPopupShown={meiPopupShown}
                     setMeiPopupShown={setMeiPopupShown}
                 />
-                <FAB ocultar={conta.disponivel ? [] : ['rede']} onMenuClick={(action) => {
+                <FAB ocultar={conta.disponivel ? [] : ['rede', 'trabalhos']} onMenuClick={(action) => {
                     if (action === 'feedback') {
                         const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle & Freela: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');
@@ -1251,6 +1304,12 @@ const App: React.FC = () => {
                         setBuscaNaRede('');
                         conta.atualizar();
                         abrirTelaConta('rede', false);
+                        return;
+                    }
+                    if (action === 'trabalhos') {
+                        setConvidarContato(null);
+                        conta.atualizar();
+                        setActiveModal('trabalhos');
                         return;
                     }
                     if (action === 'invoices') {

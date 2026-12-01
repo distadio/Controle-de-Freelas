@@ -33,6 +33,7 @@ export interface PostMural {
     publicado_em: string; // YYYY-MM-DD
     expira_em?: string | null; // YYYY-MM-DD; depois disso some do mural
     editado_em?: string | null; // YYYY-MM-DD da última edição (posts do servidor)
+    comentarios?: number; // quantos comentários o post tem (posts do servidor)
     origem?: 'servidor'; // publicado por um parceiro pelo app (os do arquivo não têm este campo)
 }
 

@@ -2,13 +2,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useFecharComVoltar } from '../hooks/useFecharComVoltar';
 
 interface FABProps {
-    onMenuClick: (action: 'mural' | 'rede' | 'perfil' | 'freelaForm' | 'contratantes' | 'semana' | 'lembretes' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
+    onMenuClick: (action: 'mural' | 'rede' | 'perfil' | 'freelaForm' | 'contratantes' | 'semana' | 'lembretes' | 'trabalhos' | 'backup' | 'dashboard' | 'invoices' | 'syncGoogle' | 'about' | 'policies' | 'feedback') => void;
     ocultar?: string[]; // itens que não se aplicam agora (ex.: rede sem o servidor das contas)
 }
 
 const menuItems = [
     { id: 'mural', icon: '📣', title: 'Mural do Freela', description: 'Cursos, vagas e freelas da sua área', dica: 'Abre o Mural com cursos, vagas e freelas da sua área.', action: () => {} },
     { id: 'rede', icon: '🤝', title: 'Rede de contatos', description: 'Encontre gente e empresas do setor', dica: 'Abre a rede para encontrar pessoas e empresas do setor.', action: () => {} },
+    { id: 'trabalhos', icon: '💼', title: 'Trabalhos', description: 'Convites, cobrança, pagamento e avaliação', dica: 'Abre os trabalhos combinados pelo app: convites que você recebeu ou enviou, cobrança, pagamento e avaliação.', action: () => {} },
     { id: 'perfil', icon: '👤', title: 'Meu perfil', description: 'Conta, tipo de perfil e área de atuação', dica: 'Abre os dados da sua conta e da sua área de atuação.', action: () => {} },
     { id: 'freelaForm', icon: '📝', title: 'Inserir Novo Freela', description: 'Adicione um novo trabalho', dica: 'Abre o formulário para cadastrar um novo freela.', action: () => {} },
     { id: 'semana', icon: '🗓️', title: 'Minha semana', description: 'Os próximos 7 dias, dia a dia', dica: 'Mostra o que você tem em cada um dos próximos dias: freelas, entregas, compromissos e vencimentos.', action: () => {} },

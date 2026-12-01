@@ -13,6 +13,7 @@ interface RedeModalProps {
     onClose: () => void;
     perfil: Perfil | null;
     onAbrirPerfil: () => void;
+    onConvidar?: (membro: { id: number; nome: string }) => void; // convidar um contato para um trabalho
     buscaInicial?: string; // nome já digitado na busca (vindo da ficha do contratante)
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
@@ -40,6 +41,7 @@ const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode }> = ({ m, 
                         {m.tipos.includes('parceiro') ? (m.tipos.includes('freela') ? 'Freela e parceiro' : 'Parceiro') : 'Freela'}
                         {lugarDe(m) ? ` • ${lugarDe(m)}` : ''}
                     </p>
+                    {m.reputacao && <p data-dica="Média das notas que esta pessoa recebeu em trabalhos combinados pelo app, e quantas avaliações foram." className="text-xs font-semibold text-amber-600">★ {m.reputacao.media.toFixed(1).replace('.', ',')} <span className="font-normal text-gray-500">({m.reputacao.n} avaliaç{m.reputacao.n > 1 ? 'ões' : 'ão'})</span></p>}
                     {funcoes.length > 0 && <p data-dica="Funções que esta pessoa diz exercer no setor." className="text-xs text-gray-800 mt-0.5">{funcoes.join(' · ')}</p>}
                     <p data-dica="Áreas de trabalho em que esta pessoa atua." className="text-[11px] text-gray-500 mt-0.5">{areas.join('  ')}</p>
                 </div>
@@ -50,7 +52,7 @@ const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode }> = ({ m, 
     );
 };
 
-const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirPerfil, showToast, buscaInicial }) => {
+const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirPerfil, showToast, buscaInicial, onConvidar }) => {
     const { usuario, avisos, atualizar } = useConta();
     const [aba, setAba] = useState<Aba>('buscar');
     const [q, setQ] = useState(buscaInicial || '');
@@ -295,6 +297,9 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                                     {item.email && <a data-dica="Abre o seu e-mail para escrever a este contato." href={`mailto:${item.email}`} className="flex-1 text-center bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">E-mail</a>}
                                                     {!numero && !item.email && <p className="flex-1 text-xs text-gray-500 py-2">Ainda não cadastrou WhatsApp nem liberou o e-mail.</p>}
                                                 </div>
+                                                {onConvidar && (
+                                                    <button type="button" onClick={() => onConvidar({ id: item.membro.id, nome: item.membro.nome })} data-dica="Envia um convite de trabalho a este contato, com data e cachê. Se ele aceitar, entra na agenda dele." className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg text-sm font-semibold">📨 Convidar para um trabalho</button>
+                                                )}
                                                 <button type="button" onClick={() => desfazer(item)} onBlur={() => setDesfazendo(null)} data-dica={desfazendo === item.contato_id ? 'Confirma e desfaz esta conexão.' : 'Desfaz a conexão com esta pessoa. Pede mais um toque para confirmar.'} className={`text-xs font-semibold underline ${desfazendo === item.contato_id ? 'text-red-600' : 'text-gray-500'}`}>
                                                     {desfazendo === item.contato_id ? 'Toque de novo para remover' : 'Remover contato'}
                                                 </button>
