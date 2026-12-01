@@ -30,6 +30,7 @@ jobs:
         run: |
           php -l public/api/index.php
           php -l public/api/_lib/base.php
+          php -l public/api/_lib/extras.php
           if php -m | grep -qi '^pdo_sqlite$'; then npm run test:api; else echo "PHP sem SQLite aqui: testes do servidor pulados"; fi
 
       - name: Build
