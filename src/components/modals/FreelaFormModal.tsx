@@ -9,6 +9,8 @@ import {
 } from '../../services/bloqueioService';
 import { meOcupa, subVazio, normalizarSub, subsConhecidos, normalizarDespesas, totalDespesas, DESPESAS_COMUNS } from '../../services/subService';
 import { hojeLocal } from '../../services/statusService';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { CHAVE_FAVORITOS, Favorito, aplicarFavorito, favoritoDe, guardarFavorito, resumoFavorito } from '../../services/favoritoService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 import { brl } from '../../services/formatoService';
 
@@ -52,6 +54,12 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     const [motivo, setMotivo] = useState('');
     const [erro, setErro] = useState<string | null>(null);
     const [aviso, setAviso] = useState<string | null>(null);
+    // Favoritos: modelos de freelas que se repetem (mesmo local, contratante, cachê)
+    const [favoritos, setFavoritos] = useLocalStorage<Favorito[]>(CHAVE_FAVORITOS, []);
+    const [favoritoUsado, setFavoritoUsado] = useState<Favorito | null>(null);
+    const [salvarFav, setSalvarFav] = useState<'nao' | 'atualizar' | 'novo'>('nao');
+    const [nomeFav, setNomeFav] = useState('');
+    const [organizandoFav, setOrganizandoFav] = useState(false);
     const confirmadoRef = useRef(false);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -90,6 +98,10 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
 
     useEffect(() => {
         setRepetirSemanas(0);
+        setFavoritoUsado(null);
+        setSalvarFav('nao');
+        setNomeFav('');
+        setOrganizandoFav(false);
         setModo('freela');
         setJustificativa('ferias');
         setPeriodo('dia');
@@ -118,6 +130,34 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     }, [formData, modo, justificativa, periodo, dataFim, repetirSemanas]);
 
     const inicio = formData.data_evento || '';
+
+    // Preenche o formulário com o favorito, mantendo a data escolhida. Depois é só revisar e salvar.
+    const usarFavorito = (fav: Favorito) => {
+        setFormData(prev => ({
+            tipo_servico: TipoServico.Show,
+            categoria: Categoria.Som,
+            declara_mei: false,
+            categoria_customizada: '',
+            ...aplicarFavorito(fav, prev.data_evento || hojeLocal()),
+        }));
+        setFavoritoUsado(fav);
+        setSalvarFav('nao');
+        setNomeFav('');
+    };
+
+    const removerFavorito = (id: string) => {
+        setFavoritos(favoritos.filter(f => f.id !== id));
+        if (favoritoUsado?.id === id) { setFavoritoUsado(null); setSalvarFav('nao'); }
+    };
+
+    // Chamado quando o freela vai mesmo ser salvo: grava o favorito por cima ou como novo
+    const gravarFavorito = () => {
+        if (salvarFav === 'nao') return;
+        const novo = salvarFav === 'atualizar' && favoritoUsado
+            ? favoritoDe(formData, favoritoUsado.nome, favoritoUsado.id)
+            : favoritoDe(formData, nomeFav);
+        setFavoritos(guardarFavorito(favoritos, novo));
+    };
 
     const modoEntrega = !!formData.entrega && !festivalMode;
     const escolherModoAgenda = (entrega: boolean) => setFormData(prev => (
@@ -346,12 +386,14 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                 return ini < exFim && exIni < fim;
             });
             if (conflitante) {
+                gravarFavorito();
                 onConflict(conflitante, formData);
                 return;
             }
         }
 
         const base = montarFreela({});
+        gravarFavorito();
 
         if (ocorrencias.length > 0) {
             const lote = datas.map((d, i) => {
@@ -446,6 +488,29 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         >
                             🚫 Bloquear data
                         </button>
+                    </div>
+                )}
+
+                {modo === 'freela' && !festivalMode && !isEditing && favoritos.length > 0 && (
+                    <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <span data-dica="Freelas que se repetem, guardados como modelo. Toque em um para preencher tudo de uma vez; depois é só revisar." className="text-sm font-bold text-gray-900">⭐ Usar um favorito</span>
+                            <button type="button" onClick={() => setOrganizandoFav(!organizandoFav)} data-dica={organizandoFav ? 'Volta a usar os favoritos.' : 'Mostra a opção de apagar favoritos que você não usa mais.'} className="text-xs font-semibold text-amber-800 underline">{organizandoFav ? 'pronto' : 'organizar'}</button>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            {favoritos.map(fav => (
+                                <div key={fav.id} className="flex items-stretch gap-2">
+                                    <button type="button" onClick={() => usarFavorito(fav)} aria-pressed={favoritoUsado?.id === fav.id} data-dica="Preenche o formulário com os dados deste favorito, na data escolhida. Você pode ajustar antes de salvar." className={`flex-1 min-w-0 text-left px-3 py-2 rounded-lg border-2 transition-colors ${favoritoUsado?.id === fav.id ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-amber-200 text-gray-900'}`}>
+                                        <span className="block text-sm font-bold truncate">{fav.nome}</span>
+                                        <span className={`block text-xs truncate ${favoritoUsado?.id === fav.id ? 'text-white/90' : 'text-gray-500'}`}>{resumoFavorito(fav) || fav.dados.descricao}</span>
+                                    </button>
+                                    {organizandoFav && (
+                                        <button type="button" onClick={() => removerFavorito(fav.id)} aria-label={`Apagar o favorito ${fav.nome}`} data-dica="Apaga este favorito. Os freelas já lançados com ele não mudam." className="w-11 rounded-lg bg-white border border-red-300 text-red-600 font-bold">×</button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                        {favoritoUsado && <p className="text-xs text-amber-900">Preenchido com "{favoritoUsado.nome}". Revise o que precisar e salve.</p>}
                     </div>
                 )}
 
@@ -792,6 +857,30 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                             </div>
                         )}
                     </>
+                )}
+
+                {modo === 'freela' && !festivalMode && (
+                    <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-3 space-y-2">
+                        <span data-dica="Guarda este freela como modelo. Na próxima vez, você escolhe o favorito e o formulário vem preenchido." className="block text-sm font-bold text-gray-900">⭐ Favorito</span>
+                        <div className={`grid gap-1 bg-white border border-amber-200 p-1 rounded-lg ${favoritoUsado ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                            <button type="button" onClick={() => setSalvarFav('nao')} aria-pressed={salvarFav === 'nao'} data-dica="Salva só o freela, sem mexer nos favoritos." className={`py-2 rounded-md text-xs font-bold ${salvarFav === 'nao' ? 'bg-amber-500 text-white' : 'text-gray-600'}`}>Não salvar</button>
+                            {favoritoUsado && (
+                                <button type="button" onClick={() => setSalvarFav('atualizar')} aria-pressed={salvarFav === 'atualizar'} data-dica={`Grava os ajustes por cima do favorito "${favoritoUsado.nome}".`} className={`py-2 rounded-md text-xs font-bold ${salvarFav === 'atualizar' ? 'bg-amber-500 text-white' : 'text-gray-600'}`}>Salvar em cima</button>
+                            )}
+                            <button type="button" onClick={() => setSalvarFav('novo')} aria-pressed={salvarFav === 'novo'} data-dica="Cria um favorito novo com os dados deste freela." className={`py-2 rounded-md text-xs font-bold ${salvarFav === 'novo' ? 'bg-amber-500 text-white' : 'text-gray-600'}`}>{favoritoUsado ? 'Novo favorito' : 'Salvar como favorito'}</button>
+                        </div>
+                        {salvarFav === 'novo' && (
+                            <div data-dica="Nome curto para achar o favorito depois. Em branco, usa a descrição do freela.">
+                                <label htmlFor="nomeFavorito" className={labelClass}>Nome do favorito</label>
+                                <input type="text" id="nomeFavorito" value={nomeFav} onChange={(e) => setNomeFav(e.target.value)} maxLength={40} className={inputClass} placeholder={formData.descricao ? `Ex: ${formData.descricao}` : 'Ex: Sábado no Sartori'} />
+                            </div>
+                        )}
+                        <p className="text-xs text-gray-600">
+                            {salvarFav === 'atualizar' && favoritoUsado ? `Ao salvar, o favorito "${favoritoUsado.nome}" passa a ter estes dados.`
+                                : salvarFav === 'novo' ? 'Ao salvar, este freela também vira um favorito: local, contratante, horário, cachê, despesas e sub.'
+                                    : 'Para freelas que se repetem: mesmo local, mesmo contratante, mesmo cachê.'}
+                        </p>
+                    </div>
                 )}
 
                 <div ref={mensagemRef} className="space-y-4 empty:hidden">
