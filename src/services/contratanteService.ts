@@ -26,6 +26,7 @@ export interface FichaContratante {
 export interface NotasContratante {
     whatsapp?: string;
     notas?: string;
+    membro?: { id: number; nome: string } | null; // perfil deste contratante na Rede de contatos (vínculo fixo)
 }
 
 export const CHAVE_NOTAS_CONTRATANTES = 'controle_freelas_contratantes_ficha';

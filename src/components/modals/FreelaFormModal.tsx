@@ -140,6 +140,13 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
             categoria_customizada: '',
             ...aplicarFavorito(fav, prev.data_evento || hojeLocal()),
         }));
+        // Favorito de festival: abre já no modo de vários dias, com o término calculado
+        if (fav.duracaoDias) {
+            setModo('bloqueio');
+            setJustificativa('festival');
+            setPeriodo('intervalo');
+            setDataFim(addDays(formData.data_evento || hojeLocal(), fav.duracaoDias));
+        }
         setFavoritoUsado(fav);
         setSalvarFav('nao');
         setNomeFav('');
@@ -153,9 +160,10 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     // Chamado quando o freela vai mesmo ser salvo: grava o favorito por cima ou como novo
     const gravarFavorito = () => {
         if (salvarFav === 'nao') return;
+        const dadosParaFavorito = festivalMode ? { ...formData, data_fim: dataFim } : { ...formData, data_fim: null };
         const novo = salvarFav === 'atualizar' && favoritoUsado
-            ? favoritoDe(formData, favoritoUsado.nome, favoritoUsado.id)
-            : favoritoDe(formData, nomeFav);
+            ? favoritoDe(dadosParaFavorito, favoritoUsado.nome, favoritoUsado.id)
+            : favoritoDe(dadosParaFavorito, nomeFav);
         setFavoritos(guardarFavorito(favoritos, novo));
     };
 
@@ -331,6 +339,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
             if (precisaConfirmar(`${texto} ${mantido} e ${outros.length > 1 ? 'essas datas aparecerão' : 'a data aparecerá'} como alterada${outros.length > 1 ? 's' : ''} no calendário. Deseja continuar?`)) return;
         }
 
+        gravarFavorito();
         onSave(montarFreela({ data_fim: dataFim }));
     };
 
@@ -491,7 +500,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                     </div>
                 )}
 
-                {modo === 'freela' && !festivalMode && !isEditing && favoritos.length > 0 && (
+                {(modo === 'freela' || favoritoUsado?.duracaoDias) && !isEditing && favoritos.length > 0 && (
                     <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                             <span data-dica="Freelas que se repetem, guardados como modelo. Toque em um para preencher tudo de uma vez; depois é só revisar." className="text-sm font-bold text-gray-900">⭐ Usar um favorito</span>
@@ -859,7 +868,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                     </>
                 )}
 
-                {modo === 'freela' && !festivalMode && (
+                {mostraCamposFreela && (
                     <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-3 space-y-2">
                         <span data-dica="Guarda este freela como modelo. Na próxima vez, você escolhe o favorito e o formulário vem preenchido." className="block text-sm font-bold text-gray-900">⭐ Favorito</span>
                         <div className={`grid gap-1 bg-white border border-amber-200 p-1 rounded-lg ${favoritoUsado ? 'grid-cols-3' : 'grid-cols-2'}`}>

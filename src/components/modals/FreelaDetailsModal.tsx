@@ -6,7 +6,10 @@ import { repasseSub, liquidoFreela, alternarPagamentoSub, whatsappNumero, totalD
 import { prazoEntrega, alternarEntregue, CORES_URGENCIA } from '../../services/entregaService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 import { brl as formatCurrency } from '../../services/formatoService';
-import { recebidoDe, aReceberDe, temParcial } from '../../services/recebimentoService';
+import { recebidoDe, aReceberDe, temParcial, aplicarBaixa } from '../../services/recebimentoService';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { CHAVE_FAVORITOS, Favorito, favoritoDe, guardarFavorito } from '../../services/favoritoService';
+import { hojeLocal } from '../../services/statusService';
 
 interface FreelaDetailsModalProps {
     isOpen: boolean;
@@ -29,6 +32,27 @@ const DetailItem: React.FC<{ label: string; value: React.ReactNode }> = ({ label
 const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose, freela, onEdit, onDelete, onTogglePayment, onDuplicate, onUpdate }) => {
     const [confirmDelete, setConfirmDelete] = React.useState(false);
     const [copied, setCopied] = React.useState(false);
+    // Favoritar direto daqui: o freela vira modelo para os próximos
+    const [favoritos, setFavoritos] = useLocalStorage<Favorito[]>(CHAVE_FAVORITOS, []);
+    const [favoritado, setFavoritado] = React.useState(false);
+    const favoritar = () => {
+        setFavoritos(guardarFavorito(favoritos, favoritoDe(freela, freela.descricao)));
+        setFavoritado(true);
+        setTimeout(() => setFavoritado(false), 2500);
+    };
+    // Baixa parcial neste freela (sem invoice): recebi só uma parte do cachê
+    const [parteAberta, setParteAberta] = React.useState(false);
+    const [valorParte, setValorParte] = React.useState('');
+    const [dataParte, setDataParte] = React.useState(hojeLocal());
+    const valorDigitado = Math.round((parseFloat(valorParte.replace(',', '.')) || 0) * 100) / 100;
+    const parteValida = valorDigitado > 0 && valorDigitado <= aReceberDe(freela) + 0.004;
+    const receberParte = () => {
+        if (!parteValida) return;
+        onUpdate(aplicarBaixa([freela], [freela.id], valorDigitado, dataParte || hojeLocal()).freelas[0]);
+        setParteAberta(false);
+        setValorParte('');
+    };
+    const zerarParte = () => onUpdate({ ...freela, valor_recebido: null, recebido_em: null, updated_at: new Date().toISOString() });
 
     const formatDate = (dateString?: string | null) => dateString ? new Date(dateString + 'T00:00:00').toLocaleDateString('pt-BR') : '-';
     const festival = isMultiDay(freela);
@@ -128,7 +152,7 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">{freela.descricao}</h2>
                     <p data-dica="Valor do cachê deste freela." className="text-3xl font-bold text-blue-600">{formatCurrency(freela.valor)}</p>
                     {temParcial(freela) && (
-                        <p data-dica="Parte do cachê que já entrou por baixa parcial da invoice. O freela segue em aberto até completar." className="mt-1 text-sm font-semibold text-sky-700">
+                        <p data-dica="Parte do cachê que já entrou. O freela segue em aberto até completar." className="mt-1 text-sm font-semibold text-sky-700">
                             Recebido {formatCurrency(recebidoDe(freela))}{freela.recebido_em ? ` em ${formatDate(freela.recebido_em).slice(0, 5)}` : ''} • falta {formatCurrency(aReceberDe(freela))}
                         </p>
                     )}
@@ -143,6 +167,35 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                         {statusInfo.button}
                     </button>
                 </div>
+
+                {freela.status !== 'pago' && (
+                    parteAberta ? (
+                        <div className="bg-sky-50 border-2 border-sky-200 rounded-lg p-3 space-y-2">
+                            <p className="text-sm font-bold text-gray-900">Recebi uma parte</p>
+                            <div className="grid grid-cols-2 gap-2">
+                                <label className="block text-xs text-gray-700" data-dica="Quanto entrou agora. O freela continua em aberto até completar o cachê.">
+                                    Valor (falta {formatCurrency(aReceberDe(freela))})
+                                    <input type="number" inputMode="decimal" min="0" step="0.01" value={valorParte} onChange={(e) => setValorParte(e.target.value)} className="w-full mt-1 p-2 border border-sky-300 rounded-lg text-sm" placeholder="0,00" autoFocus />
+                                </label>
+                                <label className="block text-xs text-gray-700" data-dica="O dia em que essa parte entrou.">
+                                    Data
+                                    <input type="date" value={dataParte} max={hojeLocal()} onChange={(e) => setDataParte(e.target.value)} className="w-full mt-1 p-2 border border-sky-300 rounded-lg text-sm" />
+                                </label>
+                            </div>
+                            {valorDigitado > aReceberDe(freela) + 0.004 && <p className="text-xs font-semibold text-red-700">O valor é maior do que falta receber.</p>}
+                            {parteValida && <p className="text-xs text-gray-600">{valorDigitado >= aReceberDe(freela) - 0.004 ? 'Com isso o freela fica pago.' : `Depois disso ainda falta ${formatCurrency(aReceberDe(freela) - valorDigitado)}.`}</p>}
+                            <div className="grid grid-cols-2 gap-2">
+                                <button onClick={receberParte} disabled={!parteValida} data-dica="Anota essa parte como recebida." className="bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-semibold">Confirmar</button>
+                                <button onClick={() => setParteAberta(false)} data-dica="Volta sem anotar nada." className="bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-semibold">Voltar</button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="flex items-center justify-between gap-3 -mt-3">
+                            <button onClick={() => setParteAberta(true)} data-dica="O contratante pagou só uma parte do cachê? Anote o valor: o freela segue em aberto pelo que falta." className="text-sm font-semibold text-sky-700 underline">Recebi só uma parte</button>
+                            {temParcial(freela) && <button onClick={zerarParte} data-dica="Apaga a parte anotada como recebida; o freela volta a constar inteiro como a receber." className="text-xs font-semibold text-gray-500 underline">zerar o recebido</button>}
+                        </div>
+                    )
+                )}
 
                 {freela.entrega && (() => {
                     const prazo = prazoEntrega(freela);
@@ -251,6 +304,9 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                     </button>
                     <button onClick={() => onDuplicate(freela)} data-dica="Cria um novo freela copiando os dados deste." className="bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 transition-colors font-semibold flex items-center justify-center gap-2">
                         <span>📄</span> Duplicar
+                    </button>
+                    <button onClick={favoritar} data-dica="Guarda este freela como favorito: na próxima vez o formulário já vem preenchido com local, contratante, horário e cachê." className="col-span-2 bg-amber-400 text-black py-2.5 rounded-lg hover:bg-amber-500 transition-colors font-semibold flex items-center justify-center gap-2">
+                        <span>⭐</span> {favoritado ? 'Salvo nos favoritos!' : 'Favoritar'}
                     </button>
                     <button onClick={() => onEdit(freela)} data-dica="Abre o formulário para mudar os dados deste freela." className="bg-gray-100 text-gray-700 py-2.5 rounded-lg hover:bg-gray-200 transition-colors font-semibold">Editar</button>
                     <button onClick={handleDeleteClick} data-dica={confirmDelete ? 'Toque de novo para apagar este freela de vez.' : 'Apaga este freela. Pede uma segunda confirmação.'} className={`text-white py-2.5 rounded-lg transition-colors font-semibold ${confirmDelete ? 'bg-red-700 hover:bg-red-800' : 'bg-red-500 hover:bg-red-600'}`}>
