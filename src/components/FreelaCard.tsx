@@ -54,7 +54,7 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
                     <div className="text-xs text-gray-500 uppercase font-semibold">{month}</div>
                 </div>
                 <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 truncate mb-1">{freela.descricao}</p>
+                    <p className="font-semibold text-gray-900 leading-snug line-clamp-2 break-words mb-1">{freela.descricao}</p>
                     {festival && (
                         <span data-dica="Freela que dura vários dias e tem um cachê único para o período todo." className="inline-block mb-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800">
                             🎪 Festival • {daysBetween(freela.data_evento, freela.data_fim!) + 1} dias • cachê único

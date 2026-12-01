@@ -54,9 +54,9 @@ const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
             
             <div
                 ref={menuRef}
-                className={`absolute bottom-52 right-4 z-40 transition-all duration-300 ease-[cubic-bezier(0.68,-0.55,0.265,1.55)] origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-80 invisible'}`}
+                className={`absolute bottom-44 right-4 z-40 transition-all duration-300 ease-[cubic-bezier(0.68,-0.55,0.265,1.55)] origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-80 invisible'}`}
             >
-                 <div className="bg-white rounded-2xl shadow-2xl min-w-[280px] max-h-[calc(100dvh-15rem)] overflow-y-auto">
+                 <div className="bg-white rounded-2xl shadow-2xl min-w-[280px] max-h-[calc(100dvh-13rem)] overflow-y-auto">
                      {menuItems.filter(item => !ocultar.includes(item.id)).map((item, index) => (
                          <div
                              key={item.id}
@@ -68,7 +68,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
                              }}
                              className={`flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-100 transition-colors duration-200 ${index > 0 ? 'border-t border-gray-100' : ''}`}
                          >
-                            <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center text-2xl rounded-lg bg-gradient-to-br from-purple-500 to-indigo-500 text-white shadow-md">
+                            <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center text-2xl rounded-lg bg-[#0d0d0d] border border-[#ffbf05]/60 text-white shadow-md">
                                  {item.icon}
                              </div>
                              <div>
@@ -86,9 +86,10 @@ const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
                 aria-label={isOpen ? 'Fechar menu' : 'Abrir menu'}
                 aria-expanded={isOpen}
                 data-dica={isOpen ? 'Fecha o menu.' : 'Abre o menu com as opções do aplicativo.'}
-                className="absolute bottom-36 right-4 w-14 h-14 rounded-full flex items-center justify-center text-white text-3xl font-light cursor-pointer shadow-lg hover:scale-110 transition-transform duration-200 z-50 backdrop-blur-md border-2 border-white/30"
+                className="absolute bottom-28 right-4 w-14 h-14 rounded-full flex items-center justify-center text-black text-3xl font-normal cursor-pointer hover:scale-110 transition-transform duration-200 z-50 border-2 border-black/20"
                 style={{
-                    background: 'linear-gradient(135deg, rgba(102,126,234,0.7) 0%, rgba(118,75,162,0.7) 100%)',
+                    background: 'linear-gradient(135deg, #ffbf05 0%, #ffd24a 55%, #ff9d00 100%)',
+                    boxShadow: '0 8px 28px -6px rgba(255,191,5,0.75)',
                 }}
             >
                 <span className={`transition-transform duration-300 ${isOpen ? 'rotate-45' : 'rotate-0'}`}>+</span>

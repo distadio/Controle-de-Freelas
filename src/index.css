@@ -2,10 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Fundo do app nas cores da Pulo do Gato EAD: preto com um brilho dourado no alto */
 body {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #f5576c 75%, #4facfe 100%);
-  background-size: 400% 400%;
-  animation: gradientShift 15s ease infinite;
+  background: radial-gradient(120% 70% at 50% 0%, #2b1d00 0%, #0d0d0d 62%) #0d0d0d;
+  background-attachment: fixed;
 }
 
 @keyframes gradientShift {

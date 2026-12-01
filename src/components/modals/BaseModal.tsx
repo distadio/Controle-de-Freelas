@@ -21,7 +21,8 @@ const BaseModal: React.FC<BaseModalProps> = ({
     children,
     title,
     titleIcon,
-    headerGradient = 'from-blue-600 to-purple-600',
+    // Mantido por compatibilidade: todas as janelas usam o cabeçalho da marca (preto com filete dourado)
+    headerGradient: _semUso = '',
     maxWidth = 'sm:max-w-[450px]',
     applyPhoneAspectRatio = true,
     compacto = false,
@@ -46,14 +47,14 @@ const BaseModal: React.FC<BaseModalProps> = ({
                 onClick={(e) => e.stopPropagation()}
             >
                 <header
-                    className={`bg-gradient-to-r ${headerGradient} text-white px-4 pb-4 flex items-center justify-between flex-shrink-0 ${telaCheia ? 'rounded-none sm:rounded-t-2xl' : 'rounded-t-2xl'}`}
-                    style={{ paddingTop: telaCheia ? 'max(1rem, env(safe-area-inset-top))' : '1rem' }}
+                    className={`text-white px-4 pb-3.5 flex items-center justify-between flex-shrink-0 border-b-2 border-[#ffbf05] ${telaCheia ? 'rounded-none sm:rounded-t-2xl' : 'rounded-t-2xl'}`}
+                    style={{ background: 'linear-gradient(180deg, #050505 0%, #171204 100%)', paddingTop: telaCheia ? 'max(0.9rem, env(safe-area-inset-top))' : '0.9rem' }}
                 >
-                    <h3 className="text-lg font-bold flex items-center gap-2 min-w-0">
-                        {titleIcon && <span className="text-xl">{titleIcon}</span>}
+                    <h3 className="font-marca text-2xl leading-none tracking-[0.04em] uppercase text-[#ffd24a] flex items-center gap-2 min-w-0">
+                        {titleIcon && <span className="text-lg font-sans">{titleIcon}</span>}
                         <span className="truncate">{title}</span>
                     </h3>
-                    <button onClick={onClose} aria-label="Fechar" data-dica="Fecha esta janela e volta para a tela anterior." className="text-white hover:bg-white/20 p-2 -m-1 rounded-full focus:outline-none focus:ring-2 focus:ring-white/50 flex-shrink-0">
+                    <button onClick={onClose} aria-label="Fechar" data-dica="Fecha esta janela e volta para a tela anterior." className="text-white hover:bg-white/20 p-2 -m-1 rounded-full focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70 flex-shrink-0">
                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
                     </button>
                 </header>
