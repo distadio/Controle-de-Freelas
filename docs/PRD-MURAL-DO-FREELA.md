@@ -1,6 +1,6 @@
 # Controle de Freelas → plataforma: parecer e PRD
 
-Versão 5 · 30/11/2026. Implementado até aqui: "Meu perfil" (seção 3.2), a **fase 1 do Mural**
+Versão 6 · 01/12/2026. Implementado até aqui: "Meu perfil" (seção 3.2), a **fase 1 do Mural**
 (seção 9.1) e as **fases 2 e 3** — contas, parceiros publicando com aprovação, lista de
 interessados, moderação e Rede de contatos — rodando na hospedagem atual, sem custo novo
 (seção 9.3). O estado de cada item está na seção 9.2.
@@ -472,6 +472,22 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Explicação de cada função ao parar o mouse ou segurar o dedo | Feito em 30/11/2026 (`data-dica` em toda tela) |
 | App nas lojas (Capacitor), armazenamento, login e compartilhamento nativos, notificações locais | Não feito: depende das contas de desenvolvedor e de aparelho para testar |
 
+**Entregas de 01/12/2026**
+
+| Item | Situação |
+|---|---|
+| Ícone do app com o olho de gato; favoritar pela tela de detalhes; favorito de festival; baixa parcial num freela avulso | Feito |
+| Vínculo fixo do contratante com um perfil da Rede (Contratantes › ficha › Perfil na Rede) | Feito |
+| Comentários nos posts do Mural, com apagar, denunciar (três denúncias escondem) e moderação em Admin › Comentários | Feito. Revê a decisão D3 |
+| Tela principal com a identidade da marca: cabeçalho preto e dourado, calendário com pontos e legenda, barra de resumo com a faixa do MEI, botão "+" dourado, cabeçalho único nas janelas, título do freela em duas linhas | Feito |
+| Termos de uso e política de privacidade com o nome novo, comentários, contratação, avaliações e lembretes | Feito; **vale uma leitura sua (ou de um advogado) antes das lojas** |
+| **Fase 4, contratação** (menu "+" › Trabalhos): convite a um contato da Rede, aceite que entra na agenda, cobrança com PIX copia e cola, aviso de pagamento, confirmação de recebimento que marca o freela como pago, avaliação de 1 a 5 visível na Rede | Feito, rodando no servidor atual (sem custo novo). A migração para serviço gerenciado fica para quando o volume pedir |
+| **App para as lojas**: projeto Android (`android/`), lembretes que tocam com o app fechado, compartilhar nativo | Preparado, **não testado em aparelho**. Guia e pendências em [LOJAS.md](LOJAS.md) |
+| Login do Google dentro do app das lojas (conta, Drive e Agenda) | Não feito: depende de um ID de cliente Android criado no Google Cloud com a chave de assinatura |
+| Notificações disparadas pelo servidor (push) | Não feito: depende de um projeto no Firebase |
+| **Fase 5, pagamento dentro do app** com taxa | Não feito: depende de escolher e contratar um provedor de pagamento. Hoje o pagamento é por fora, com PIX copia e cola na cobrança |
+| Formulário do freela em duas etapas e máscara de R$ | Pendente: combinado para fazer junto com você |
+
 ### 9.3 Como as fases 2 e 3 funcionam na hospedagem atual
 
 - **Onde roda:** um pequeno servidor em PHP dentro do próprio site (`public/api`), publicado
@@ -504,11 +520,11 @@ Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](
 | PDF, planilha e compartilhar por plugins nativos | Pendente | 0 |
 | Modais em tela cheia, botão voltar do Android, área segura do iPhone | **Feito** (30/11/2026) | 0 |
 | "Desfazer" ao excluir, busca em todos os meses, teclado decimal no valor | **Feito** (30/11/2026) | 0 |
-| Formulário em duas etapas e valor com máscara de R$ | Pendente: muda a tela mais usada do app; fazer com você vendo | 0 |
+| Formulário em duas etapas e valor com máscara de R$ | Pendente: combinado para fazer junto com você | 0 |
 | Notificações de freela, vencimento, entrega e DAS | **Feito em parte** (30/11/2026): lembretes ao abrir o app. Com o app fechado: depende das lojas (push) | 0 e 2 |
 | Ficha do contratante | **Feito** (30/11/2026); o vínculo com a conta do Parceiro fica para a fase 4 | 3 |
 | Despesas por freela, recorrência mensal, visão de semana | **Feito** (30/11/2026) | 0 |
-| Identidade visual única, calendário com pontos, cards com título inteiro, barra no lugar do rodapé | **Suspenso**: mexe na tela principal. O modo escuro foi corrigido em 30/11/2026 | — |
+| Identidade visual única, calendário com pontos, cards com título inteiro, barra no lugar do rodapé | **Feito** (01/12/2026), com a identidade da Pulo do Gato EAD | — |
 | Testes automáticos dos serviços | **Feito** (30/11/2026); rodam antes de cada deploy | 0 |
 | Limpeza de código repetido (categorias, moeda, datas) | **Feito** (30/11/2026) | 0 |
 
@@ -518,7 +534,7 @@ Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](
 
 - ~~**D1.** Perfis~~ — **decidido: uma conta, dois perfis**, em 29/11/2026.
 - ~~**D2.** Modelo de navegação~~ — **decidido: B** (menu "+" e sino no cabeçalho), em 29/11/2026.
-- ~~**D3.** Comentários~~ — **decidido: só interesse e salvar na primeira versão**, em 29/11/2026.
+- ~~**D3.** Comentários~~ — decidido em 29/11/2026 que a primeira versão teria só interesse e salvar; **revisto em 01/12/2026: comentários liberados**, com denúncia e moderação.
 - ~~**D4.** Áreas e funções~~ — **decidido em 29/11/2026:** as 12 áreas do Anexo A aprovadas; funções abertas, com relatório periódico para promover as novas.
 - ~~**D5.** Marca~~ — **decidido em 01/12/2026:** o app passa a se chamar **Controle & Freela**, apresentado como iniciativa da **Pulo do Gato EAD**. O nome mostra os dois pilares: o *controle* (finanças, cobrança, MEI) e o *freela* (agenda hoje; captação e contratação nas próximas fases). O "&" vai em destaque dourado nas artes, para não parecer erro de digitação de "Controle de Freelas". Para a busca, o termo "controle de freelas" fica na descrição do app e da página. A abertura mostra o logo da Pulo do Gato EAD (olho de gato), "apresenta" e o letreiro, em preto e dourado; a tela Sobre explica a iniciativa. **Continuam com o nome antigo, de propósito:** a agenda criada no Google Agenda (trocar criaria uma segunda agenda), a tela de consentimento do login do Google (trocar pode exigir nova verificação) e os termos de uso e a política de privacidade (texto jurídico, a revisar antes das lojas). Logos em `public/marca/`; letreiro em Bebas Neue, empacotada com o app.
 - ~~**D8.** Contas~~ — **decidido: separadas por produto**, em 29/11/2026 (seção 8.2.2).

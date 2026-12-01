@@ -8,7 +8,7 @@ hospedagem que já existe. Não há mensalidade nova.
 
 | Peça | Onde está | Para que serve |
 |---|---|---|
-| Servidor | `public/api/index.php` e `public/api/_lib/base.php` | Recebe os pedidos do app e responde em JSON |
+| Servidor | `public/api/index.php`, `public/api/_lib/base.php` e `public/api/_lib/extras.php` (comentários e contratação) | Recebe os pedidos do app e responde em JSON |
 | Banco de dados | Arquivo `dados.sqlite`, **fora** da pasta pública do site | Guarda contas, perfis, posts, interesses, denúncias e contatos |
 | Lado do app | `src/services/contaService.ts`, `src/contexts/ContaContext.tsx` e as telas em `src/components/modals/` | Login, Publicar, Meus posts, Rede, Admin |
 
@@ -30,8 +30,9 @@ de `estado` diz onde ele ficou:
 ## O que vai e o que não vai para o servidor
 
 **Vai:** nome, e-mail e foto da Conta Google de quem entra; o perfil (tipo, nome, cidade,
-estado, áreas, funções, apresentação, WhatsApp); os posts; os interesses; as denúncias; os
-pedidos e contatos da rede.
+estado, áreas, funções, apresentação, WhatsApp); os posts; os comentários; os interesses; as
+denúncias; os pedidos e contatos da rede; os trabalhos combinados pelo app (o que foi combinado,
+a situação, a cobrança) e as avaliações.
 
 **Não vai, nunca:** freelas, valores, clientes, invoices, relatórios, backups. Isso continua
 no aparelho e no Google Drive da própria pessoa.
@@ -70,6 +71,12 @@ printf '%s' 'email@exemplo.com' | shasum -a 256
   Quem pede não fica sabendo de uma recusa.
 - **Limites.** 6 posts e 12 edições por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
   contato por dia, 20 denúncias por dia.
+- **Comentários.** Qualquer pessoa lê; comentar pede a conta (30 por dia). Quem escreveu, o dono do
+  post e a administração apagam. Três denúncias escondem o comentário até você decidir em
+  Admin › Comentários.
+- **Trabalhos.** Só dá para convidar quem já é contato aceito na Rede (30 convites por dia). O
+  trabalho só fica "pago" quando o freela confirma que recebeu. A avaliação abre depois da data
+  do trabalho, uma por trabalho para cada lado, e pode ser corrigida.
 - **Excluir conta.** Apaga na hora o perfil, os posts, os interesses e os contatos da pessoa.
 
 ## Cópia de segurança

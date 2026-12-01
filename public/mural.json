@@ -7,7 +7,7 @@
       "tipo": "comunicado",
       "titulo": "Chegou o Mural do Freela",
       "texto": "Aqui vão aparecer cursos, workshops, vagas e freelas da sua área de atuação. Para o Mural mostrar só o que interessa a você, preencha o seu perfil no menu + › Meu perfil.\n\nO Mural está em fase de testes: os posts marcados como Exemplo servem para mostrar como tudo funciona.",
-      "autor": { "nome": "Controle de Freelas", "verificado": true },
+      "autor": { "nome": "Controle & Freela", "verificado": true },
       "areas": "todas",
       "publicado_em": "2026-11-29"
     },
@@ -16,7 +16,7 @@
       "tipo": "comunicado",
       "titulo": "Quer divulgar um curso, uma vaga ou um freela?",
       "texto": "Escolas, produtoras, casas de show e marcas podem publicar no Mural para o público certo: você escolhe a área (áudio, iluminação, vídeo, produção...) e a região. Fale com a gente para saber como.",
-      "autor": { "nome": "Controle de Freelas", "verificado": true },
+      "autor": { "nome": "Controle & Freela", "verificado": true },
       "areas": "todas",
       "contato": { "whatsapp": "5511995700408" },
       "publicado_em": "2026-11-29"
