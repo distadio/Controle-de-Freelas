@@ -1,6 +1,9 @@
 import { Freela, Bloqueio, Compromisso } from '../types';
 import type { InvoiceRegistro } from './invoiceService';
 import type { Perfil } from './perfilService';
+import type { Favorito } from './favoritoService';
+import type { NotasContratante } from './contratanteService';
+import type { ClienteCobranca } from './invoiceService';
 
 // Sincronização entre o aparelho e o Google Drive.
 //
@@ -62,6 +65,32 @@ export const mesclarLista = <T extends ComId>(local: T[], nuvem: T[], ex: Exclui
     return [...porId.values()].filter(i => !estaExcluido(ex, i.id, quando ? quando(i) : null));
 };
 
+// O que acompanha os freelas no backup: favoritos e o que foi anotado sobre cada contratante
+export interface ExtrasBackup {
+    favoritos?: Favorito[];
+    contratantes?: Record<string, NotasContratante>; // WhatsApp e anotações da ficha
+    clientes?: Record<string, ClienteCobranca>; // CNPJ, responsável e contato usados na invoice
+}
+
+// Aceita só o que tem o formato certo (arquivo importado ou backup antigo podem não ter nada disso)
+export const lerExtras = (bruto: unknown): ExtrasBackup | undefined => {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return undefined;
+    const b = bruto as Record<string, unknown>;
+    const registro = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v : undefined);
+    const extras: ExtrasBackup = {};
+    if (Array.isArray(b.favoritos)) extras.favoritos = (b.favoritos as Favorito[]).filter(f => f && typeof f.id === 'string' && typeof f.nome === 'string' && f.dados && typeof f.dados === 'object');
+    if (registro(b.contratantes)) extras.contratantes = b.contratantes as Record<string, NotasContratante>;
+    if (registro(b.clientes)) extras.clientes = b.clientes as Record<string, ClienteCobranca>;
+    return Object.keys(extras).length > 0 ? extras : undefined;
+};
+
+// Favoritos: vale o alterado por último e o apagado não volta. Fichas: junta; no mesmo contratante vale a do aparelho.
+export const mesclarExtras = (local: ExtrasBackup = {}, nuvem: ExtrasBackup = {}, ex: Excluidos = {}): ExtrasBackup => ({
+    favoritos: mesclarLista(local.favoritos || [], nuvem.favoritos || [], ex, f => f.updated_at || ''),
+    contratantes: { ...(nuvem.contratantes || {}), ...(local.contratantes || {}) },
+    clientes: { ...(nuvem.clientes || {}), ...(local.clientes || {}) },
+});
+
 export interface DadosSinc {
     freelas: Freela[];
     bloqueios: Bloqueio[];
@@ -69,6 +98,7 @@ export interface DadosSinc {
     compromissos: Compromisso[];
     perfil: Perfil | null;
     excluidos: Excluidos;
+    extras?: ExtrasBackup;
 }
 
 const alteradoEm = (f: Freela): string => f.updated_at || f.created_at || '';
@@ -76,7 +106,10 @@ const alteradoEm = (f: Freela): string => f.updated_at || f.created_at || '';
 // Mesma coisa em qualquer ordem? (para saber se o aparelho ou a nuvem precisam ser atualizados)
 const assinatura = (d: DadosSinc): string => {
     const ord = <T extends ComId>(l: T[]) => [...l].sort((a, b) => a.id.localeCompare(b.id));
-    return JSON.stringify([ord(d.freelas), ord(d.bloqueios), ord(d.invoices), ord(d.compromissos), d.perfil]);
+    const chaves = (r: Record<string, unknown> = {}) => Object.keys(r).sort().map(k => [k, r[k]]);
+    const e = d.extras || {};
+    return JSON.stringify([ord(d.freelas), ord(d.bloqueios), ord(d.invoices), ord(d.compromissos), d.perfil,
+        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes)]);
 };
 
 export interface ResultadoSinc {
@@ -104,6 +137,7 @@ export const mesclarDados = (local: DadosSinc, nuvem: DadosSinc, agora: Date = n
         compromissos: mesclarLista(local.compromissos, nuvem.compromissos, excluidos),
         perfil,
         excluidos,
+        extras: mesclarExtras(local.extras, nuvem.extras, excluidos),
     };
 
     const locais = new Map(local.freelas.map(f => [f.id, f]));

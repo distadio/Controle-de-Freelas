@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Freela } from '../../types';
-import { aoSubstituir, estaExcluido, mesclarDados, mesclarExcluidos, DadosSinc } from '../sincService';
+import { aoSubstituir, estaExcluido, lerExtras, mesclarDados, mesclarExcluidos, DadosSinc } from '../sincService';
 
 const f = (id: string, updated = '2026-11-01T10:00:00.000Z', extra: Partial<Freela> = {}): Freela => ({
     id, descricao: id, valor: 100, data_evento: '2026-12-01', tipo_servico: 'show', categoria: 'som',
@@ -77,5 +77,38 @@ describe('mesclarDados', () => {
             dados({ excluidos: { b: '2026-11-20T00:00:00.000Z' } }), AGORA);
         expect(r.dados.freelas).toHaveLength(1);
         expect(r.dados.freelas[0].conflictWith).toBeUndefined();
+    });
+});
+
+describe('favoritos e fichas de contratantes na sincronização', () => {
+    const fav = (id: string, updated: string, valor: number) => ({ id, nome: id, dados: { valor }, diasParaVencer: 0, updated_at: updated });
+    it('junta os dois lados; no mesmo favorito vale o alterado por último', () => {
+        const r = mesclarDados(
+            dados({ extras: { favoritos: [fav('a', '2026-12-01T10:00:00.000Z', 800)], contratantes: { 'casa x': { notas: 'local' } } } }),
+            dados({ extras: { favoritos: [fav('a', '2026-12-02T10:00:00.000Z', 900), fav('b', '2026-11-01T10:00:00.000Z', 100)], contratantes: { 'casa x': { notas: 'nuvem' }, outro: { whatsapp: '11999990000' } }, clientes: { outro: { documento: '123' } } } }),
+            AGORA);
+        expect(r.dados.extras?.favoritos?.map(f => [f.id, f.dados.valor]).sort()).toEqual([['a', 900], ['b', 100]]);
+        expect(r.dados.extras?.contratantes).toEqual({ 'casa x': { notas: 'local' }, outro: { whatsapp: '11999990000' } });
+        expect(r.dados.extras?.clientes).toEqual({ outro: { documento: '123' } });
+        expect(r.mudouNoAparelho).toBe(true);
+        expect(r.mudouNaNuvem).toBe(true);
+    });
+    it('favorito apagado no aparelho não volta da nuvem', () => {
+        const r = mesclarDados(
+            dados({ excluidos: { b: '2026-11-20T00:00:00.000Z' } }),
+            dados({ extras: { favoritos: [fav('b', '2026-11-01T10:00:00.000Z', 100)] } }), AGORA);
+        expect(r.dados.extras?.favoritos).toEqual([]);
+    });
+    it('backup antigo, sem favoritos nem fichas, não apaga os do aparelho', () => {
+        const local = dados({ freelas: [f('a')], extras: { favoritos: [fav('a1', '2026-12-01T10:00:00.000Z', 800)], contratantes: {}, clientes: {} } });
+        const r = mesclarDados(local, dados({ freelas: [f('a')] }), AGORA);
+        expect(r.dados.extras?.favoritos).toHaveLength(1);
+        expect(r.mudouNoAparelho).toBe(false);
+        expect(r.mudouNaNuvem).toBe(true);
+    });
+    it('lerExtras descarta o que não tem o formato esperado', () => {
+        expect(lerExtras(undefined)).toBeUndefined();
+        expect(lerExtras({ favoritos: 'x', contratantes: [] })).toBeUndefined();
+        expect(lerExtras({ favoritos: [{ id: 'a', nome: 'A', dados: {} }, { nome: 'sem id' }] })?.favoritos).toHaveLength(1);
     });
 });

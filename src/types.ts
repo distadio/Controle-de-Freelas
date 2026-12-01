@@ -123,6 +123,7 @@ export interface Backup {
     invoices?: import('./services/invoiceService').InvoiceRegistro[];
     compromissos?: Compromisso[];
     perfil?: import('./services/perfilService').Perfil | null;
+    extras?: import('./services/sincService').ExtrasBackup; // favoritos e fichas de contratantes
     count: number;
 }
 

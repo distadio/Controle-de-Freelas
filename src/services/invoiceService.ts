@@ -40,6 +40,8 @@ export interface InvoiceData {
     marca?: Marca | null; // logo e cor do cabeçalho
     segundaVia?: boolean;
     pagaEm?: string | null; // invoice já paga: sai como recibo, sem PIX
+    recebido?: number; // paga em parte: quanto já entrou (o PDF mostra o saldo e o PIX sai com o saldo)
+    recebimentos?: { data: string; valor: number }[]; // as partes recebidas, para listar no PDF
 }
 
 // Invoice emitida: fica registrada para consulta, baixa de pagamento e 2ª via
@@ -218,6 +220,10 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
     const H = doc.internal.pageSize.getHeight();
     const M = 15;
     const total = totalInvoice(d.itens);
+    // Paga em parte: o que falta é o que se cobra (no resumo, no total e no PIX)
+    const recebido = d.pagaEm ? 0 : Math.min(total, Math.max(0, Math.round((d.recebido || 0) * 100) / 100));
+    const saldo = Math.round((total - recebido) * 100) / 100;
+    const emParte = recebido > 0;
     const periodo = periodoInvoice(d.itens);
     const n = d.itens.length;
 
@@ -335,11 +341,18 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
     doc.setTextColor(...COR_TEXTO);
-    espacado(d.pagaEm ? 'TOTAL PAGO' : 'TOTAL A PAGAR', M + 6, y + 6.6, 0.25);
+    espacado(d.pagaEm ? 'TOTAL PAGO' : emParte ? 'SALDO A PAGAR' : 'TOTAL A PAGAR', M + 6, y + 6.6, 0.25);
     espacado(d.pagaEm ? 'PAGO EM' : 'VENCIMENTO', W - M - 6, y + 6.6, 0.25, 'right');
     doc.setTextColor(...CINZA_ESCURO);
     doc.setFontSize(17);
-    doc.text(brl(total), M + 6, y + 14);
+    doc.text(brl(emParte ? saldo : total), M + 6, y + 14);
+    if (emParte) {
+        const larguraSaldo = doc.getTextWidth(brl(saldo));
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.text(`de ${brl(total)} (já recebido ${brl(recebido)})`, M + 6 + larguraSaldo + 3, y + 13.6);
+        doc.setFont('helvetica', 'bold');
+    }
     doc.setFontSize(12);
     doc.text(dataBR(d.pagaEm || d.vencimento), W - M - 6, y + 13.6, { align: 'right' });
     y += 18 + 8;
@@ -387,17 +400,32 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
     };
 
     // ---- Total, alinhado à coluna de valores ----
-    garantirEspaco(20);
+    garantirEspaco(emParte ? 36 : 20);
     const largTotal = 86;
+    if (emParte) {
+        // Total e o que já entrou, antes do saldo em destaque
+        const linha = (rotulo: string, valor: string) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(...CINZA_ESCURO);
+            doc.text(rotulo, W - M - largTotal + 5, y + 4);
+            doc.text(valor, W - M - PAD, y + 4, { align: 'right' });
+            y += 6;
+        };
+        linha('Total dos serviços', brl(total));
+        const datas = (d.recebimentos || []).map(r => dataBR(r.data).slice(0, 5));
+        linha(`Já recebido${datas.length > 0 && datas.length <= 3 ? ` (${datas.join(', ')})` : ''}`, `- ${brl(recebido)}`);
+        y += 1;
+    }
     doc.setFillColor(...FUNDO_SUAVE);
     doc.roundedRect(W - M - largTotal, y, largTotal, 12, 2, 2, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(...COR_TEXTO);
-    espacado(d.pagaEm ? 'TOTAL PAGO' : 'TOTAL A PAGAR', W - M - largTotal + 5, y + 7.6, 0.25);
+    espacado(d.pagaEm ? 'TOTAL PAGO' : emParte ? 'SALDO A PAGAR' : 'TOTAL A PAGAR', W - M - largTotal + 5, y + 7.6, 0.25);
     doc.setFontSize(13);
     doc.setTextColor(...CINZA_ESCURO);
-    doc.text(brl(total), W - M - PAD, y + 8, { align: 'right' });
+    doc.text(brl(emParte ? saldo : total), W - M - PAD, y + 8, { align: 'right' });
     y += 12 + 10;
 
     // ---- Invoice paga: selo de quitação no lugar do PIX ----
@@ -420,7 +448,7 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
     // ---- Como pagar: PIX ----
     if (d.pix && !d.pagaEm) {
         const chave = normalizarChavePix(d.pix.tipo, d.pix.chave);
-        const copiaECola = gerarPixCopiaECola({ chave, nome: d.pix.nome, cidade: d.pix.cidade, valor: total, txid: d.numero });
+        const copiaECola = gerarPixCopiaECola({ chave, nome: d.pix.nome, cidade: d.pix.cidade, valor: emParte ? saldo : total, txid: d.numero });
         const qr = await QRCode.toDataURL(copiaECola, { errorCorrectionLevel: 'M', margin: 1, width: 360 });
         const xTexto = M + 48;
         const largCopia = W - M - 5 - xTexto;
@@ -439,7 +467,7 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
         doc.setTextColor(...COR_TEXTO);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(11);
-        doc.text(`PIX de ${brl(total)}`, xTexto, y + 9);
+        doc.text(`PIX de ${brl(emParte ? saldo : total)}`, xTexto, y + 9);
         doc.setTextColor(...CINZA_TEXTO);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
