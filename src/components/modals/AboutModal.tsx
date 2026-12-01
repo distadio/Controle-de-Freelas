@@ -25,21 +25,22 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
                         style={{ filter: 'drop-shadow(0 0 22px rgba(255,191,5,0.5))' }}
                     />
                     <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.3em]" style={{ color: OURO }}>Pulo do Gato EAD apresenta</p>
-                    <h2 className="mt-1 font-marca text-4xl leading-none tracking-[0.03em] uppercase" style={{ color: OURO }}>Controle de Freelas</h2>
+                    <h2 className="mt-1 font-marca text-4xl leading-none tracking-[0.03em] uppercase" style={{ color: '#fff8e1' }} aria-label="Controle e Freela">Controle <span style={{ color: OURO }}>&amp;</span> Freela</h2>
                     <p data-dica="Número da versão do aplicativo instalado." className="text-xs text-white/60 mt-2">Versão {__APP_VERSION__}</p>
                 </div>
 
                 <div className="p-6">
                     <p className="text-sm text-gray-700">
-                        Agenda e finanças do freelancer de eventos num lugar só: freelas, cobranças, invoices e MEI,
-                        com sincronização opcional com Google Agenda e Google Drive.
+                        <strong>Controle</strong> das finanças (cobranças, invoices e MEI) e gestão dos <strong>freelas</strong> (agenda,
+                        contratantes e oportunidades da sua área) num lugar só. É o seu controle de freelas, com sincronização
+                        opcional com Google Agenda e Google Drive.
                     </p>
 
                     <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left">
                         <p className="text-sm font-bold text-gray-900">Uma iniciativa Pulo do Gato EAD</p>
                         <p className="text-xs text-gray-700 mt-1">
                             A Pulo do Gato EAD oferece cursos técnicos gratuitos de audiovisual (iluminação, sonorização e multimídia),
-                            com profissionais do mercado. O Controle de Freelas nasce da mesma ideia: dar a quem vive de eventos as
+                            com profissionais do mercado. O Controle &amp; Freela nasce da mesma ideia: dar a quem vive de eventos as
                             ferramentas para trabalhar melhor.
                         </p>
                         <a

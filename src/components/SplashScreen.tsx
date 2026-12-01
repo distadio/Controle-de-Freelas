@@ -156,7 +156,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                 className="relative h-full max-w-md mx-auto flex flex-col items-center px-6"
                 style={{ paddingTop: 'max(min(3.25rem, 6vh), calc(env(safe-area-inset-top) + 2.2rem))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
             >
-                {/* Marca: Pulo do Gato EAD apresenta o Controle de Freelas */}
+                {/* Marca: Pulo do Gato EAD apresenta o Controle & Freela (controle das finanças + os freelas) */}
                 <div className="flex flex-col items-center text-center">
                     <img
                         src={`${BASE}marca/pulo-do-gato-vertical-branco.png`}
@@ -173,12 +173,13 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                     </div>
                     <h1
                         className="mt-2 font-marca text-[3.4rem] leading-[0.9] tracking-[0.03em] uppercase [@media(max-height:720px)]:text-[2.5rem] [@media(max-height:720px)]:mt-1"
-                        style={{ backgroundImage: `linear-gradient(180deg, #fff6d6 0%, ${OURO_CLARO} 45%, ${OURO} 100%)`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', filter: 'drop-shadow(0 4px 14px rgba(0,0,0,0.65))' }}
+                        style={{ color: '#fff8e1', filter: 'drop-shadow(0 4px 14px rgba(0,0,0,0.65))' }}
+                        aria-label="Controle e Freela"
                     >
-                        Controle de Freelas
+                        Controle <span style={{ color: OURO, textShadow: '0 0 22px rgba(255,191,5,0.55)' }}>&amp;</span> Freela
                     </h1>
                     <p className="mt-2 text-sm text-white/85 font-medium leading-snug max-w-[18rem] [@media(max-height:720px)]:hidden">
-                        Sua vida de freelancer, organizada: agenda, pagamentos e MEI.
+                        O <strong style={{ color: OURO_CLARO }}>controle</strong> das suas finanças e os <strong style={{ color: OURO_CLARO }}>freelas</strong> da sua área, num lugar só.
                     </p>
                 </div>
 

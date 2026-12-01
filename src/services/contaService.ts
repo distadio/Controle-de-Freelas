@@ -232,7 +232,7 @@ export const adminPatrocinio = async () => (await api<{ patrocinadores: Patrocin
 // Texto pronto para mandar ao patrocinador
 export const relatorioDePatrocinio = (p: PatrocinioAdmin): string => {
     const taxa = p.total[0] > 0 ? ` (${((p.total[1] / p.total[0]) * 100).toFixed(1).replace('.', ',')}% tocaram)` : '';
-    return `${p.nome} no app Controle de Freelas\n`
+    return `${p.nome} no app Controle & Freela\n`
         + `Últimos 7 dias: ${p.d7[0]} exibições, ${p.d7[1]} toques\n`
         + `Últimos 30 dias: ${p.d30[0]} exibições, ${p.d30[1]} toques\n`
         + `Desde o início${p.desde ? ` (${p.desde.split('-').reverse().join('/')})` : ''}: ${p.total[0]} exibições, ${p.total[1]} toques${taxa}`;

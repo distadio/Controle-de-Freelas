@@ -1239,7 +1239,7 @@ const App: React.FC = () => {
                 />
                 <FAB ocultar={conta.disponivel ? [] : ['rede']} onMenuClick={(action) => {
                     if (action === 'feedback') {
-                        const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle de Freelas: ');
+                        const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle & Freela: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');
                         return;
                     }

@@ -54,7 +54,7 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
             ? `✅ Pago${freela.data_pagamento ? ` em ${formatDate(freela.data_pagamento)}` : ''}`
             : `⏳ Pagamento pendente${freela.data_vencimento ? ` (vence ${formatDate(freela.data_vencimento)})` : ''}`);
         if (freela.observacoes) linhas.push(`📝 ${freela.observacoes}`);
-        linhas.push('', '_Gerado pelo Controle de Freelas_');
+        linhas.push('', '_Gerado pelo Controle & Freela_');
         const texto = linhas.join('\n');
 
         if (navigator.share) {
