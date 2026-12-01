@@ -8,11 +8,18 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "build:nativo": "tsc && vite build --mode nativo && cap sync",
     "test": "vitest run",
     "test:api": "node scripts/testar-api.mjs",
     "api": "CF_DEV_LOGIN=1 CF_DADOS=.dados-dev php -S 127.0.0.1:8650 -t public"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/ios": "^7.6.11",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/share": "^7.0.4",
     "@fontsource/bebas-neue": "^5.3.0",
     "@google/genai": "^1.29.1",
     "jspdf": "^4.2.1",
@@ -23,6 +30,7 @@
     "recharts": "^3.4.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@types/node": "^18.11.18",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.3",

@@ -2,6 +2,7 @@ import { AREAS, Perfil, areaPorId } from './perfilService';
 import { whatsappNumero } from './subService';
 import { postsDoServidor } from './contaService';
 import type { Compromisso } from '../types';
+import { urlDoSite } from './nativoService';
 
 // Mural do Freela (docs/PRD-MURAL-DO-FREELA.md). Os posts vêm de dois lugares:
 //  - public/mural.json: arquivo publicado junto com o site (posts da administração e patrocinados);
@@ -243,7 +244,7 @@ const carregarDoServidor = async (): Promise<{ posts: PostMural[]; meusInteresse
 export const carregarMural = async (): Promise<MuralCarregado> => {
     const doServidor = carregarDoServidor();
     try {
-        const resposta = await fetch(`${import.meta.env.BASE_URL}mural.json?t=${Date.now()}`, { cache: 'no-store' });
+        const resposta = await fetch(`${urlDoSite('mural.json')}?t=${Date.now()}`, { cache: 'no-store' });
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
         const arq = await resposta.json() as MuralArquivo;
         const servidor = await doServidor;

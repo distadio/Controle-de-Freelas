@@ -6,6 +6,7 @@ import BaseModal from './BaseModal';
 import { uploadBackup, getCloudBackup, getBackupMetadata } from '../../services/googleService';
 import type { InvoiceRegistro } from '../../services/invoiceService';
 import { ExtrasBackup, lerExtras } from '../../services/sincService';
+import { ehNativo, compartilharArquivo } from '../../services/nativoService';
 
 interface BackupModalProps {
     isOpen: boolean;
@@ -160,6 +161,10 @@ const BackupModal: React.FC<BackupModalProps> = ({
     };
     
     const exportData = (data: any, fileName: string) => {
+        if (ehNativo()) {
+            void compartilharArquivo(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), fileName);
+            return;
+        }
         const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data, null, 2))}`;
         const link = document.createElement("a");
         link.href = jsonString;

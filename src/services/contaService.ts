@@ -1,5 +1,6 @@
 import type { Perfil } from './perfilService';
 import type { PostMural } from './muralService';
+import { urlDoSite } from './nativoService';
 
 // Conversa com o servidor das contas (public/api): login, perfil, posts do Mural,
 // interessados, moderação e Rede de contatos. Fases 2 e 3 do PRD.
@@ -7,7 +8,7 @@ import type { PostMural } from './muralService';
 // O que vai para o servidor: o perfil e o que a pessoa publica. Freelas, valores,
 // clientes e invoices NUNCA passam por aqui: continuam só no aparelho (e no Drive dela).
 
-const API = `${import.meta.env.BASE_URL}api/index.php`;
+const API = urlDoSite('api/index.php');
 const TOKEN_KEY = 'controle_freelas_conta_token';
 export const EVENTO_SESSAO_ENCERRADA = 'controle-freelas:sessao-encerrada';
 

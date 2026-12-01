@@ -11,6 +11,7 @@ import {
     PostMural, TipoPost, TIPOS_POST, MuralCarregado,
     postsDoMural, quandoPost, areasDoPost, mensagemInteresse, canalInteresse, instagramEmbed,
 } from '../../services/muralService';
+import { compartilharTexto } from '../../services/nativoService';
 
 interface MuralModalProps {
     isOpen: boolean;
@@ -298,6 +299,7 @@ const CartaoPost: React.FC<{
         if (post.link || post.instagram) linhas.push('', (post.link || post.instagram)!);
         linhas.push('', '_Visto no Mural do Freela — Controle & Freela_');
         const texto = linhas.join('\n');
+        if (await compartilharTexto(post.titulo, texto)) return;
         if (navigator.share) {
             try { await navigator.share({ title: post.titulo, text: texto }); } catch { /* cancelado */ }
             return;

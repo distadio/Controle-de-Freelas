@@ -10,6 +10,7 @@ import { recebidoDe, aReceberDe, temParcial, aplicarBaixa } from '../../services
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { CHAVE_FAVORITOS, Favorito, favoritoDe, guardarFavorito } from '../../services/favoritoService';
 import { hojeLocal } from '../../services/statusService';
+import { compartilharTexto } from '../../services/nativoService';
 
 interface FreelaDetailsModalProps {
     isOpen: boolean;
@@ -81,6 +82,7 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
         linhas.push('', '_Gerado pelo Controle & Freela_');
         const texto = linhas.join('\n');
 
+        if (await compartilharTexto(freela.descricao, texto)) return;
         if (navigator.share) {
             try {
                 await navigator.share({ title: freela.descricao, text: texto });
@@ -115,6 +117,7 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
             window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
             return;
         }
+        if (await compartilharTexto(freela.descricao, texto)) return;
         if (navigator.share) {
             try { await navigator.share({ title: freela.descricao, text: texto }); } catch { /* cancelado */ }
             return;

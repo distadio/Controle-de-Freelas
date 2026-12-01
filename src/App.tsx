@@ -14,6 +14,7 @@ import { CHAVE_FAVORITOS, Favorito } from './services/favoritoService';
 import { CHAVE_NOTAS_CONTRATANTES, NotasContratante } from './services/contratanteService';
 import type { ClienteCobranca } from './services/invoiceService';
 import { brl } from './services/formatoService';
+import { ehNativo, agendarNoAparelho } from './services/nativoService';
 import { aReceberDe, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
@@ -49,7 +50,7 @@ import TrabalhosModal from './components/modals/TrabalhosModal';
 import type { Trabalho } from './services/contaService';
 import SemanaModal from './components/modals/SemanaModal';
 import LembretesModal from './components/modals/LembretesModal';
-import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, avisarNoSistema } from './services/lembreteService';
+import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, lembretesAgendaveis, avisarNoSistema } from './services/lembreteService';
 
 // Carregado sob demanda: o Dashboard puxa Recharts e a lib do Gemini,
 // que são pesadas — assim o app abre mais rápido no celular.
@@ -385,10 +386,18 @@ const App: React.FC = () => {
         const resto = novos.length > 1 ? ` (+${novos.length - 1} lembrete${novos.length > 2 ? 's' : ''})` : '';
         showToast(`${novos[0].icone} ${novos[0].titulo}${resto}`, 'success', 8000, { rotulo: 'Ver', onClick: () => setActiveModal('lembretes') });
         if (configLembretes.sistema) {
-            avisarNoSistema(novos.length === 1 ? novos[0].titulo : `${novos.length} lembretes de hoje`, novos.map(l => l.titulo).slice(0, 4).join('\n'));
+            if (!ehNativo()) avisarNoSistema(novos.length === 1 ? novos[0].titulo : `${novos.length} lembretes de hoje`, novos.map(l => l.titulo).slice(0, 4).join('\n'));
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [showSplash, privacyPolicyAccepted, activeModal, lembretesHoje]);
+
+    // App das lojas: os lembretes dos próximos 30 dias ficam agendados no aparelho e tocam com o app fechado
+    useEffect(() => {
+        if (!ehNativo()) return;
+        const config = { ...LEMBRETES_PADRAO, ...configLembretes };
+        const t = setTimeout(() => { void agendarNoAparelho(config.sistema ? lembretesAgendaveis(freelas, new Date(), config) : []); }, 1500);
+        return () => clearTimeout(t);
+    }, [freelas, configLembretes]);
 
     // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
     useEffect(() => {
