@@ -6,6 +6,7 @@ import { repasseSub, liquidoFreela, alternarPagamentoSub, whatsappNumero, totalD
 import { prazoEntrega, alternarEntregue, CORES_URGENCIA } from '../../services/entregaService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
 import { brl as formatCurrency } from '../../services/formatoService';
+import { recebidoDe, aReceberDe, temParcial } from '../../services/recebimentoService';
 
 interface FreelaDetailsModalProps {
     isOpen: boolean;
@@ -126,6 +127,11 @@ const FreelaDetailsModal: React.FC<FreelaDetailsModalProps> = ({ isOpen, onClose
                     )}
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">{freela.descricao}</h2>
                     <p data-dica="Valor do cachê deste freela." className="text-3xl font-bold text-blue-600">{formatCurrency(freela.valor)}</p>
+                    {temParcial(freela) && (
+                        <p data-dica="Parte do cachê que já entrou por baixa parcial da invoice. O freela segue em aberto até completar." className="mt-1 text-sm font-semibold text-sky-700">
+                            Recebido {formatCurrency(recebidoDe(freela))}{freela.recebido_em ? ` em ${formatDate(freela.recebido_em).slice(0, 5)}` : ''} • falta {formatCurrency(aReceberDe(freela))}
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex items-center justify-between">

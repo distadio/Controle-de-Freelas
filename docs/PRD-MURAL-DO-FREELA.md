@@ -467,6 +467,7 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Lembretes de freela, vencimento, entrega e DAS ao abrir o app, com notificação do aparelho opcional | Feito em 30/11/2026. Aviso com o app fechado depende do app nas lojas (ou do Google Agenda, que já avisa) |
 | Tela de abertura com patrocinadores (oferecimento global e de nicho, apoio), relatório de exibições e toques, página "Anuncie" | Feito em 30/11/2026 (seção 8.5) |
 | Invoice em 3 etapas, dados de cobrança separados, dados do contratante (CNPJ, responsável), PDF redesenhado | Feito em 30/11/2026 |
+| Baixa parcial da invoice: informa o valor recebido e o app divide entre os freelas na proporção do que falta em cada um; o freela segue pendente até completar | Feito em 01/12/2026 (`recebimentoService`). A 2ª via em PDF ainda não mostra o valor já recebido |
 | Explicação de cada função ao parar o mouse ou segurar o dedo | Feito em 30/11/2026 (`data-dica` em toda tela) |
 | App nas lojas (Capacitor), armazenamento, login e compartilhamento nativos, notificações locais | Não feito: depende das contas de desenvolvedor e de aparelho para testar |
 

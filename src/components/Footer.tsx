@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Freela } from '../types';
 import { brl as formatCurrency } from '../services/formatoService';
+import { aReceberDe } from '../services/recebimentoService';
 
 interface FooterProps {
     currentDate: Date;
@@ -28,7 +29,7 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
         const total = monthFreelas.reduce((sum, f) => sum + f.valor, 0);
         const pending = monthFreelas
             .filter(f => f.status === 'pendente' || f.status === 'atrasada')
-            .reduce((sum, f) => sum + f.valor, 0);
+            .reduce((sum, f) => sum + aReceberDe(f), 0); // freela com parte recebida conta só o que falta
 
         const paidCount = monthFreelas.filter(f => f.status === 'pago').length;
         const pendingCount = monthFreelas.length - paidCount;

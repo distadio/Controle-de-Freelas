@@ -5,6 +5,7 @@ import { addDays, formatShortBR, iconeBloqueio, isMultiDay, rotuloBloqueio } fro
 import { hojeLocal } from '../../services/statusService';
 import { diasDaSemana } from '../../services/lembreteService';
 import { brl } from '../../services/formatoService';
+import { aReceberDe } from '../../services/recebimentoService';
 
 interface SemanaModalProps {
     isOpen: boolean;
@@ -27,7 +28,7 @@ const SemanaModal: React.FC<SemanaModalProps> = ({ isOpen, onClose, freelas, blo
         const ids = new Set<string>();
         let valor = 0;
         dias.forEach(d => [...d.freelas, ...d.comSub, ...d.entregas].forEach(f => { if (!ids.has(f.id)) { ids.add(f.id); valor += f.valor; } }));
-        const aVencer = dias.reduce((s, d) => s + d.vencimentos.reduce((t, f) => t + f.valor, 0), 0);
+        const aVencer = dias.reduce((s, d) => s + d.vencimentos.reduce((t, f) => t + aReceberDe(f), 0), 0);
         return { trabalhos: ids.size, valor, aVencer, livres: dias.filter(d => d.livre).length };
     }, [dias]);
 
@@ -85,7 +86,7 @@ const SemanaModal: React.FC<SemanaModalProps> = ({ isOpen, onClose, freelas, blo
                             ))}
                             {d.vencimentos.map(f => (
                                 <button key={`v${f.id}`} type="button" onClick={() => onAbrirFreela(f)} data-dica="Pagamento combinado para este dia e ainda não recebido. Toque para abrir o freela." className="w-full text-left text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2 truncate">
-                                    💰 Vence {brl(f.valor)} • {f.contratante || f.descricao}
+                                    💰 Vence {brl(aReceberDe(f))} • {f.contratante || f.descricao}
                                 </button>
                             ))}
                             {d.livre && d.vencimentos.length === 0 && <p className="text-xs text-gray-400">Dia livre</p>}

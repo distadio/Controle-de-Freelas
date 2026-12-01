@@ -11,6 +11,7 @@ import { useAuth } from './contexts/AuthContext';
 import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
 import { Excluidos, aoSubstituir, mesclarDados } from './services/sincService';
 import { brl } from './services/formatoService';
+import { aReceberDe, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -126,7 +127,7 @@ const App: React.FC = () => {
             .filter(f => freelaCobre(f, today) && !f.entrega)
             .sort((a, b) => (a.horario_inicio || '').localeCompare(b.horario_inicio || ''));
         const overdue = freelas.filter(f => f.status === 'atrasada');
-        const overdueTotal = overdue.reduce((s, f) => s + f.valor, 0);
+        const overdueTotal = overdue.reduce((s, f) => s + aReceberDe(f), 0);
         return { today, todayFreelas, overdueCount: overdue.length, overdueTotal };
     }, [freelas]);
 
@@ -639,6 +640,31 @@ const App: React.FC = () => {
             setInvoices(invoices.map(i => (i.id === id ? { ...i, paga_em: data, pagos_pela_invoice: alterados } : i)));
             showToast(`Invoice ${inv.numero} paga! ${alterados.length} freela${alterados.length !== 1 ? 's' : ''} marcado${alterados.length !== 1 ? 's' : ''} como pago${alterados.length !== 1 ? 's' : ''}.`);
         },
+        // Baixa parcial: o valor é dividido entre os freelas em aberto da invoice, na proporção do que falta em cada um
+        pagarParte: (id, valor, data) => {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+            const r = aplicarBaixa(freelas, inv.itens.map(f => f.id), valor, data);
+            if (r.aplicado <= 0) {
+                showToast('Não há valor em aberto nesta invoice.', 'error');
+                return;
+            }
+            setFreelas(r.freelas);
+            const baixa = { id: `baixa_${Date.now()}`, data, valor: r.aplicado, por_freela: r.porFreela, quitados: r.quitados };
+            const falta = r.freelas.filter(f => inv.itens.some(i => i.id === f.id)).reduce((s, f) => s + aReceberDe(f), 0);
+            setInvoices(invoices.map(i => (i.id === id ? { ...i, baixas: [...(i.baixas || []), baixa] } : i)));
+            showToast(falta > 0.004
+                ? `Baixa de ${brl(r.aplicado)} na invoice ${inv.numero}. Ainda falta ${brl(falta)}.`
+                : `Invoice ${inv.numero} quitada com esta baixa de ${brl(r.aplicado)}!`, 'success', 5000);
+        },
+        desfazerBaixa: (id, baixaId) => {
+            const inv = invoices.find(i => i.id === id);
+            const baixa = inv?.baixas?.find(b => b.id === baixaId);
+            if (!inv || !baixa) return;
+            setFreelas(desfazerBaixa(freelas, baixa.por_freela, baixa.quitados).map(f => comStatusAtual(f)));
+            setInvoices(invoices.map(i => (i.id === id ? { ...i, baixas: (i.baixas || []).filter(b => b.id !== baixaId) } : i)));
+            showToast(`Baixa de ${brl(baixa.valor)} desfeita.`);
+        },
         // Desfaz só o que a baixa alterou; o status volta a pendente ou atrasado pelo vencimento
         desfazerPagamento: (id) => {
             const inv = invoices.find(i => i.id === id);
@@ -670,6 +696,8 @@ const App: React.FC = () => {
             ...freela,
             status: newStatus,
             data_pagamento: newStatus === 'pago' ? hojeLocal() : null,
+            // Voltando a pendente um freela que estava quitado: não sobra "parte recebida"
+            ...(newStatus === 'pendente' && (freela.valor_recebido || 0) >= freela.valor ? { valor_recebido: null, recebido_em: null } : {}),
         };
         handleSaveFreela(updatedFreela);
         setActiveModal(null);

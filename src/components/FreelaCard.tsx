@@ -4,6 +4,7 @@ import { isMultiDay, daysBetween } from '../services/bloqueioService';
 import { prazoEntrega, CORES_URGENCIA } from '../services/entregaService';
 import { brl as formatCurrency } from '../services/formatoService';
 import { infoCategoria } from '../services/rotuloService';
+import { recebidoDe, temParcial } from '../services/recebimentoService';
 
 interface FreelaCardProps {
     freela: Freela;
@@ -93,6 +94,7 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
                          <span className="text-xs text-gray-600 font-medium capitalize truncate max-w-[90px]">{categoria.label}</span>
                     </div>
                     <div data-dica="Valor do cachê deste freela." className="text-lg font-bold text-gray-900">{formatCurrency(freela.valor)}</div>
+                    {temParcial(freela) && <div data-dica="Parte do cachê que já entrou. O freela segue em aberto até completar." className="text-[11px] font-semibold text-sky-700 whitespace-nowrap">recebido {formatCurrency(recebidoDe(freela))}</div>}
                      {freela.contratante && <div data-dica="Quem contratou este freela." className="text-xs text-gray-500 truncate max-w-[80px]">{freela.contratante}</div>}
                 </div>
             </div>

@@ -3,6 +3,7 @@ import { isMultiDay, daysBetween } from './bloqueioService';
 import { PixConfig, TIPOS_CHAVE_PIX, normalizarChavePix, gerarPixCopiaECola } from './pixService';
 import { Marca, MARCA_PADRAO, hexParaRgb, textoSobre, clarear, corDeTexto, fundoDoLogo } from './marcaService';
 import { brl } from './formatoService';
+import { recebidoDe, temParcial } from './recebimentoService';
 
 export interface Prestador {
     nome: string;
@@ -58,13 +59,25 @@ export interface InvoiceRegistro {
     paga_em?: string | null; // baixa da invoice
     pagos_pela_invoice?: string[]; // freelas que a baixa marcou como pagos (para desfazer)
     cancelada?: boolean;
+    baixas?: BaixaInvoice[]; // recebimentos em partes, do mais antigo para o mais novo
     created_at: string;
+}
+
+// Uma parte do pagamento da invoice, já dividida entre os freelas dela
+export interface BaixaInvoice {
+    id: string;
+    data: string; // YYYY-MM-DD
+    valor: number;
+    por_freela: Record<string, number>; // quanto entrou em cada freela (para desfazer)
+    quitados: string[]; // freelas que ficaram pagos com esta baixa
 }
 
 export interface InvoiceOps {
     lista: InvoiceRegistro[];
     registrar: (inv: InvoiceRegistro) => void;
     pagar: (id: string, data: string) => void;
+    pagarParte: (id: string, valor: number, data: string) => void; // baixa parcial, dividida entre os freelas
+    desfazerBaixa: (id: string, baixaId: string) => void;
     desfazerPagamento: (id: string) => void;
     cancelar: (id: string) => void;
     excluir: (id: string) => void;
@@ -81,6 +94,15 @@ export const SITUACAO_INVOICE: Record<SituacaoInvoice, { texto: string; selo: st
 };
 
 // Situação atual, considerando também freelas pagos um a um depois da emissão
+// Quanto da invoice já entrou e quanto falta, olhando os freelas como estão hoje
+export const saldoInvoice = (inv: InvoiceRegistro, freelas: Freela[]): { recebido: number; falta: number } => {
+    const recebido = Math.round(inv.itens.reduce((s, i) => {
+        const atual = freelas.find(f => f.id === i.id);
+        return s + (atual ? Math.min(i.valor, recebidoDe(atual)) : 0);
+    }, 0) * 100) / 100;
+    return { recebido, falta: Math.max(0, Math.round((inv.total - recebido) * 100) / 100) };
+};
+
 export const situacaoInvoice = (inv: InvoiceRegistro, freelas: Freela[], hoje: string): { situacao: SituacaoInvoice; pagaEm: string | null } => {
     if (inv.cancelada) return { situacao: 'cancelada', pagaEm: null };
     if (inv.paga_em) return { situacao: 'paga', pagaEm: inv.paga_em };
@@ -90,7 +112,7 @@ export const situacaoInvoice = (inv: InvoiceRegistro, freelas: Freela[], hoje: s
         const ultima = pagos.reduce((m, f) => ((f.data_pagamento || '') > m ? f.data_pagamento || '' : m), '');
         return { situacao: 'paga', pagaEm: ultima || null };
     }
-    if (pagos.length > 0) return { situacao: 'parcial', pagaEm: null };
+    if (pagos.length > 0 || atuais.some(temParcial)) return { situacao: 'parcial', pagaEm: null };
     return { situacao: inv.vencimento < hoje ? 'vencida' : 'aberta', pagaEm: null };
 };
 
