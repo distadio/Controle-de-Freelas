@@ -1,6 +1,7 @@
 import { Freela } from '../types';
 import { nameKey, normalizeName } from './textService';
 import { daysBetween } from './bloqueioService';
+import { recebidoDe, aReceberDe } from './recebimentoService';
 
 // Ficha do contratante: tudo o que o app já sabe sobre cada um, calculado dos freelas lançados.
 // Nada disso sai do aparelho.
@@ -41,7 +42,7 @@ export const fichasDeContratantes = (freelas: Freela[], hoje: string): FichaCont
         const pagos = ordenados.filter(f => f.status === 'pago');
         const comData = pagos.filter(f => f.data_pagamento);
         const total = ordenados.reduce((s, f) => s + f.valor, 0);
-        const recebido = pagos.reduce((s, f) => s + f.valor, 0);
+        const recebido = ordenados.reduce((s, f) => s + recebidoDe(f), 0);
         const futuros = ordenados.filter(f => f.data_evento >= hoje);
         return {
             chave,
@@ -51,7 +52,7 @@ export const fichasDeContratantes = (freelas: Freela[], hoje: string): FichaCont
             total,
             recebido,
             aberto: total - recebido,
-            atrasado: ordenados.filter(f => f.status === 'atrasada').reduce((s, f) => s + f.valor, 0),
+            atrasado: ordenados.filter(f => f.status === 'atrasada').reduce((s, f) => s + aReceberDe(f), 0),
             ticket: total / ordenados.length,
             ultimo: ordenados.find(f => f.data_evento < hoje)?.data_evento || null,
             proximo: futuros.length > 0 ? futuros[futuros.length - 1].data_evento : null,

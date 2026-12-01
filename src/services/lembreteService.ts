@@ -2,6 +2,7 @@ import { Freela, Compromisso, Bloqueio } from '../types';
 import { addDays, compromissoCobre, findBloqueio, formatShortBR, freelaCobre, isMultiDay } from './bloqueioService';
 import { entregaPendente, prazoEntrega } from './entregaService';
 import { brl } from './formatoService';
+import { aReceberDe } from './recebimentoService';
 
 // Lembretes do app e a visão "Minha semana". Tudo é calculado no aparelho, a partir do que já foi
 // lançado. Sem servidor não existe aviso com o app fechado: o lembrete aparece quando o app é
@@ -66,7 +67,7 @@ export const lembretesDoDia = (freelas: Freela[], hoje: string, config: ConfigLe
             .forEach(f => lista.push({
                 id: `venc:${f.id}:${f.data_vencimento}`,
                 tipo: 'vencimento', icone: '💰', freelaId: f.id,
-                titulo: `Pagamento vence ${f.data_vencimento === hoje ? 'hoje' : 'amanhã'}: ${brl(f.valor)}`,
+                titulo: `Pagamento vence ${f.data_vencimento === hoje ? 'hoje' : 'amanhã'}: ${brl(aReceberDe(f))}`,
                 detalhe: [f.descricao, f.contratante].filter(Boolean).join(' • '),
             }));
     }

@@ -11,6 +11,7 @@ import { repasseSub, liquidoFreela, totalDespesas } from '../../services/subServ
 import { rotuloCategoria, rotuloTipoServico, infoCategoria } from '../../services/rotuloService';
 import { brl as formatCurrency } from '../../services/formatoService';
 import { hojeLocal } from '../../services/statusService';
+import { recebidoDe, aReceberDe, temParcial } from '../../services/recebimentoService';
 
 interface ReportModalProps {
     isOpen: boolean;
@@ -48,9 +49,9 @@ const QUADROS: Record<Exclude<Quadro, ''>, {
     ordena?: (a: Freela, b: Freela) => number;
     soma: (f: Freela) => number; // o rodapé da lista bate com o valor do quadro
 }> = {
-    recebido: { titulo: 'Recebido', filtra: f => f.status === 'pago', soma: f => f.valor },
-    receber: { titulo: 'A receber', filtra: f => f.status !== 'pago', soma: f => f.valor },
-    atrasado: { titulo: 'Atrasado', filtra: f => f.status === 'atrasada', soma: f => f.valor },
+    recebido: { titulo: 'Recebido', filtra: f => recebidoDe(f) > 0, soma: recebidoDe },
+    receber: { titulo: 'A receber', filtra: f => f.status !== 'pago', soma: aReceberDe },
+    atrasado: { titulo: 'Atrasado', filtra: f => f.status === 'atrasada', soma: aReceberDe },
     mei: { titulo: 'MEI declarado', filtra: f => f.declara_mei, soma: f => f.valor },
     ticket: { titulo: 'Acima do ticket médio', filtra: (f, m) => f.valor >= m - 0.005, ordena: (a, b) => b.valor - a.valor, soma: f => f.valor },
     subs: { titulo: 'Gasto com subs', filtra: f => !!f.sub, soma: repasseSub },
@@ -194,8 +195,8 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
 
         const calcStats = (list: Freela[]) => {
             const total = list.reduce((s, f) => s + f.valor, 0);
-            const paid = list.filter(f => f.status === 'pago').reduce((s, f) => s + f.valor, 0);
-            const late = list.filter(f => f.status === 'atrasada').reduce((s, f) => s + f.valor, 0);
+            const paid = list.reduce((s, f) => s + recebidoDe(f), 0); // inclui partes recebidas de freelas ainda pendentes
+            const late = list.filter(f => f.status === 'atrasada').reduce((s, f) => s + aReceberDe(f), 0);
             const mei = list.filter(f => f.declara_mei).reduce((s, f) => s + f.valor, 0);
             const comSub = list.filter(f => f.sub);
             const subs = comSub.reduce((s, f) => s + repasseSub(f), 0);
@@ -309,7 +310,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 esc(rotuloTipoServico(f.tipo_servico)),
                 esc(f.contratante || ''),
                 esc(f.local || ''),
-                f.status === 'pago' ? 'Pago' : f.status === 'atrasada' ? 'Atrasado' : 'Pendente',
+                f.status === 'pago' ? 'Pago' : `${f.status === 'atrasada' ? 'Atrasado' : 'Pendente'}${temParcial(f) ? ` (recebido ${csvNumber(recebidoDe(f))})` : ''}`,
                 f.declara_mei ? 'Sim' : 'Não',
                 csvNumber(f.valor),
                 esc(f.sub?.nome || ''),

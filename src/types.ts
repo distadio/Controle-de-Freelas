@@ -75,6 +75,8 @@ export interface Freela {
     observacoes?: string | null;
     status: FreelaStatus | string;
     data_pagamento?: string | null; // YYYY-MM-DD
+    valor_recebido?: number | null; // parte do cachê que já entrou (baixa parcial); o freela segue pendente até completar
+    recebido_em?: string | null; // YYYY-MM-DD da última parte recebida
     declara_mei: boolean;
     google_calendar_event_id?: string | null;
     sub?: SubFreela | null; // sub no meu lugar: a data fica livre para outro freela

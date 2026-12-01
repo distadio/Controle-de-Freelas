@@ -16,6 +16,7 @@ import {
 import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, textoSobre } from '../../services/marcaService';
 import { brl } from '../../services/formatoService';
 import { hojeLocal } from '../../services/statusService';
+import { aReceberDe } from '../../services/recebimentoService';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -71,7 +72,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
             const k = nameKey(f.contratante);
             if (!k) return;
             const e = mapa.get(k) || { nome: normalizeName(f.contratante), aberto: 0 };
-            if (f.status !== 'pago') e.aberto += f.valor;
+            if (f.status !== 'pago') e.aberto += aReceberDe(f);
             mapa.set(k, e);
         });
         return [...mapa.values()].sort((a, b) => b.aberto - a.aberto || a.nome.localeCompare(b.nome, 'pt-BR'));
