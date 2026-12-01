@@ -47,6 +47,7 @@ na aba **Actions** do repositório.
 | `src/services/` | Regras de negócio sem tela (datas, status, sub e despesas, entregas, PIX, invoices, perfil, mural, conta, sincronização com o Drive, cofre no IndexedDB, lembretes, ficha do contratante) |
 | `src/contexts/` | Login do Google (Drive e Agenda) e a conta do Mural |
 | `src/services/__tests__/` | Testes dos serviços |
+| `public/marca/` | Logos da Pulo do Gato EAD usados na abertura e na tela Sobre |
 | `public/mural.json` | Posts do Mural publicados pela administração |
 | `public/api/` | Servidor das contas (PHP + SQLite): login, posts, interessados, moderação, rede |
 | `scripts/testar-api.mjs` | Testes do servidor |

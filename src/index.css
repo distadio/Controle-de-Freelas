@@ -193,11 +193,17 @@ html.dark { color-scheme: dark; }
     to { opacity: 0.4; transform: translateY(-10px); }
 }
 .abertura-cartao { animation: abertura-chega 0.45s ease-out both; }
+/* O logo da Pulo do Gato chega de leve; nunca fica invisível à espera da animação */
+.abertura-logo { animation: abertura-logo 0.6s ease-out both; }
+@keyframes abertura-logo {
+    from { transform: scale(0.94); }
+    to { transform: scale(1); }
+}
 /* Só desliza: a marca do patrocinador nunca fica invisível à espera de uma animação */
 @keyframes abertura-chega {
     from { transform: translateY(10px); }
     to { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .abertura-feixe, .abertura-poeira, .abertura-cartao { animation: none; }
+    .abertura-feixe, .abertura-poeira, .abertura-cartao, .abertura-logo { animation: none; }
 }
