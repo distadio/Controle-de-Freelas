@@ -9,7 +9,10 @@ import { hojeLocal, comStatusAtual } from './services/statusService';
 import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
 import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
-import { Excluidos, aoSubstituir, mesclarDados } from './services/sincService';
+import { Excluidos, ExtrasBackup, aoSubstituir, mesclarDados } from './services/sincService';
+import { CHAVE_FAVORITOS, Favorito } from './services/favoritoService';
+import { CHAVE_NOTAS_CONTRATANTES, NotasContratante } from './services/contratanteService';
+import type { ClienteCobranca } from './services/invoiceService';
 import { brl } from './services/formatoService';
 import { aReceberDe, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
 import SplashScreen from './components/SplashScreen';
@@ -64,6 +67,30 @@ const App: React.FC = () => {
     const registrarTroca = useCallback((antes: { id: string }[], depois: { id: string }[]) => {
         setExcluidos(prev => aoSubstituir(prev, antes, depois));
     }, [setExcluidos]);
+    // Favoritos e fichas de contratantes: as telas deles gravam direto; aqui entram no backup e na sincronização
+    const [favoritos, setFavoritos] = useLocalStorage<Favorito[]>(CHAVE_FAVORITOS, []);
+    const [notasContratantes, setNotasContratantes] = useLocalStorage<Record<string, NotasContratante>>(CHAVE_NOTAS_CONTRATANTES, {});
+    const [clientesCobranca, setClientesCobranca] = useLocalStorage<Record<string, ClienteCobranca>>('controle_freelas_clientes_cobranca', {});
+    const extras = useMemo<ExtrasBackup>(
+        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca }),
+        [favoritos, notasContratantes, clientesCobranca],
+    );
+    // Backup sem estes dados (versão antiga): fica o que já está no aparelho
+    const aplicarExtras = useCallback((e?: ExtrasBackup) => {
+        if (!e) return;
+        if (e.favoritos) setFavoritos(e.favoritos);
+        if (e.contratantes) setNotasContratantes(e.contratantes);
+        if (e.clientes) setClientesCobranca(e.clientes);
+    }, [setFavoritos, setNotasContratantes, setClientesCobranca]);
+    // Favorito apagado (no formulário do freela) entra no registro de exclusões, para não voltar do Drive
+    const favoritosAntes = useRef(favoritos);
+    useEffect(() => {
+        if (favoritosAntes.current !== favoritos) {
+            registrarTroca(favoritosAntes.current, favoritos);
+            favoritosAntes.current = favoritos;
+        }
+    }, [favoritos, registrarTroca]);
+
     // Restaurar ou importar um backup troca a lista inteira: o que sai entra no registro de exclusões
     // e o que volta deixa de constar como excluído.
     const trocarLista = <T extends { id: string }>(atual: T[], definir: React.Dispatch<React.SetStateAction<T[]>>): React.Dispatch<React.SetStateAction<T[]>> =>
@@ -370,7 +397,7 @@ const App: React.FC = () => {
             debounceTimeoutRef.current = setTimeout(async () => {
                 console.log("Auto-saving to cloud...");
                 try {
-                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
+                    await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos, extras });
                 } catch (error) {
                     console.error("Auto cloud backup failed:", error);
                     showToast(isAuthError(error)
@@ -384,7 +411,7 @@ const App: React.FC = () => {
                 clearTimeout(debounceTimeoutRef.current);
             }
         };
-    }, [freelas, bloqueios, invoices, compromissos, perfil, excluidos, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
+    }, [freelas, bloqueios, invoices, compromissos, perfil, excluidos, extras, isLoggedIn, isCloudAutoBackupEnabled, cloudReconciled, showToast]);
 
     // Ao conectar ao Google, JUNTA o aparelho com o que está no Drive (sincService): vale a versão
     // mais recente de cada freela, o que foi lançado só de um lado passa para o outro, e o que foi
@@ -404,7 +431,7 @@ const App: React.FC = () => {
 
                 if (!cloudBackup) {
                     if (freelas.length > 0 || bloqueios.length > 0) {
-                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos });
+                        await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos, extras });
                         showToast('Backup inicial salvo no Google Drive.', 'success');
                     }
                     setCloudReconciled(true);
@@ -412,7 +439,7 @@ const App: React.FC = () => {
                 }
 
                 const r = mesclarDados(
-                    { freelas, bloqueios, invoices, compromissos, perfil, excluidos },
+                    { freelas, bloqueios, invoices, compromissos, perfil, excluidos, extras },
                     {
                         freelas: cloudBackup.data,
                         bloqueios: cloudBackup.bloqueios || [],
@@ -420,6 +447,7 @@ const App: React.FC = () => {
                         compromissos: cloudBackup.compromissos || [],
                         perfil: cloudBackup.perfil || null,
                         excluidos: cloudBackup.excluidos || {},
+                        extras: cloudBackup.extras,
                     },
                 );
                 setExcluidos(r.dados.excluidos);
@@ -429,10 +457,11 @@ const App: React.FC = () => {
                     setInvoices(r.dados.invoices);
                     setCompromissos(r.dados.compromissos);
                     if (r.dados.perfil) setPerfil(r.dados.perfil);
+                    aplicarExtras(r.dados.extras);
                 }
                 if (r.mudouNaNuvem) {
                     await uploadBackup(r.dados.freelas, r.dados.bloqueios, r.dados.invoices,
-                        { compromissos: r.dados.compromissos, perfil: r.dados.perfil, excluidos: r.dados.excluidos });
+                        { compromissos: r.dados.compromissos, perfil: r.dados.perfil, excluidos: r.dados.excluidos, extras: r.dados.extras });
                 }
                 if (r.mudouNoAparelho) {
                     const partes = [
@@ -864,6 +893,8 @@ const App: React.FC = () => {
                 compromissos={compromissos}
                 setCompromissos={trocarLista(compromissos, setCompromissos)}
                 excluidos={excluidos}
+                extras={extras}
+                onRestaurarExtras={aplicarExtras}
                 perfil={perfil}
                 setPerfil={setPerfil}
                 showToast={showToast}

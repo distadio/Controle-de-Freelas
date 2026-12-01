@@ -255,6 +255,9 @@ const CartaoInvoice: React.FC<{
                 marca: { ...marca, cor: inv.cor || marca.cor },
                 segundaVia: true,
                 pagaEm: situacao === 'paga' ? pagaEm : null,
+                // Paga em parte: a 2ª via cobra só o saldo
+                recebido: situacao === 'paga' ? 0 : saldo.recebido,
+                recebimentos: (inv.baixas || []).map(b => ({ data: b.data, valor: b.valor })),
             };
             const blob = await gerarInvoicePdf(dados);
             setSegundaVia({ blob, arquivo: nomeArquivoInvoice(dados).replace('.pdf', '-2a-via.pdf') });
@@ -295,7 +298,9 @@ const CartaoInvoice: React.FC<{
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
         if (nav.canShare && nav.canShare({ files: [arquivo] })) {
             try {
-                await nav.share({ files: [arquivo], title: `Invoice ${inv.numero} (2ª via)`, text: `Segue a 2ª via da invoice nº ${inv.numero} (${brl(inv.total)}).` });
+                await nav.share({ files: [arquivo], title: `Invoice ${inv.numero} (2ª via)`, text: saldo.recebido > 0 && saldo.falta > 0
+                    ? `Segue a 2ª via da invoice nº ${inv.numero}: total de ${brl(inv.total)}, já recebido ${brl(saldo.recebido)}, saldo de ${brl(saldo.falta)}.`
+                    : `Segue a 2ª via da invoice nº ${inv.numero} (${brl(inv.total)}).` });
             } catch (e) {
                 if ((e as Error).name !== 'AbortError') setAviso('Não foi possível compartilhar. Use "Baixar".');
             }

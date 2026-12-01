@@ -3,6 +3,7 @@ import type { Perfil } from './perfilService';
 import type { InvoiceRegistro } from './invoiceService';
 import { addDays, isMultiDay } from './bloqueioService';
 import { rotuloCategoria, rotuloTipoServico } from './rotuloService';
+import { lerExtras } from './sincService';
 
 declare global {
     interface Window {
@@ -186,6 +187,7 @@ export interface BackupExtras {
     compromissos?: Compromisso[];
     perfil?: Perfil | null;
     excluidos?: Record<string, string>; // registro de exclusões (sincService)
+    extras?: import('./sincService').ExtrasBackup; // favoritos e fichas de contratantes
 }
 
 export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = [], invoices: InvoiceRegistro[] = [], extras: BackupExtras = {}) => {
@@ -198,6 +200,7 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
             compromissos: extras.compromissos || [],
             perfil: extras.perfil || null,
             excluidos: extras.excluidos || {},
+            extras: extras.extras || {},
             timestamp: new Date().toISOString()
         });
         
@@ -238,7 +241,7 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
 };
 
 // null = não existe backup na nuvem. Erros (rede, sessão expirada, arquivo ilegível) são lançados.
-export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; excluidos?: Record<string, string>; timestamp: string } | null> => {
+export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; excluidos?: Record<string, string>; extras?: import('./sincService').ExtrasBackup; timestamp: string } | null> => {
     const fileId = await getFileId();
     if (!fileId) return null;
 
@@ -258,6 +261,7 @@ export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bl
         compromissos: Array.isArray(backupObject.compromissos) ? backupObject.compromissos as Compromisso[] : undefined,
         perfil: backupObject.perfil && Array.isArray(backupObject.perfil.areas) ? backupObject.perfil as Perfil : undefined,
         excluidos: backupObject.excluidos && typeof backupObject.excluidos === 'object' && !Array.isArray(backupObject.excluidos) ? backupObject.excluidos : undefined,
+        extras: lerExtras(backupObject.extras),
         timestamp: backupObject.timestamp || '',
     };
 };
