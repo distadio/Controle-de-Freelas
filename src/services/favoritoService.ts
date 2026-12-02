@@ -11,6 +11,7 @@ export interface Favorito {
     nome: string; // como aparece no botão, ex.: "Sábado no Sartori"
     dados: Partial<Freela>; // só o que se repete; nada de data, status ou pagamento
     diasParaVencer: number | null; // vencimento = data do freela + estes dias
+    duracaoDias?: number | null; // festival / cachê único: quantos dias depois do início ele termina
     updated_at: string;
 }
 
@@ -31,11 +32,13 @@ export const favoritoDe = (f: Partial<Freela>, nome: string, id: string = `fav_$
     // Trabalho com prazo de entrega: guarda só a hora limite
     if (f.entrega) dados.entrega = { hora: f.entrega.hora || null, entregue: false, data_entregue: null };
     const dias = f.data_evento && f.data_vencimento ? daysBetween(f.data_evento, f.data_vencimento) : null;
+    const duracao = f.data_evento && f.data_fim && f.data_fim > f.data_evento ? daysBetween(f.data_evento, f.data_fim) : null;
     return {
         id,
         nome: normalizeName(nome) || normalizeName(f.descricao) || 'Favorito',
         dados,
         diasParaVencer: dias !== null && dias >= 0 ? dias : null,
+        duracaoDias: duracao,
         updated_at: agora,
     };
 };
@@ -47,6 +50,7 @@ export const aplicarFavorito = (fav: Favorito, data: string): Partial<Freela> =>
     sub: fav.dados.sub ? { ...fav.dados.sub, pago: false, data_pagamento: null } : null,
     entrega: fav.dados.entrega ? { ...fav.dados.entrega, entregue: false, data_entregue: null } : null,
     data_evento: data,
+    data_fim: data && fav.duracaoDias ? addDays(data, fav.duracaoDias) : null,
     data_vencimento: data ? addDays(data, fav.diasParaVencer ?? 0) : '',
 });
 
@@ -63,5 +67,6 @@ export const resumoFavorito = (fav: Favorito): string => {
     const d = fav.dados;
     const valor = typeof d.valor === 'number' ? brl(d.valor) : '';
     const hora = d.horario_inicio ? `${d.horario_inicio}${d.horario_fim ? `–${d.horario_fim}` : ''}` : '';
-    return [d.local, hora, valor].filter(Boolean).join(' • ');
+    const dias = fav.duracaoDias ? `festival de ${fav.duracaoDias + 1} dias` : '';
+    return [d.local, dias || hora, valor].filter(Boolean).join(' • ');
 };

@@ -6,6 +6,8 @@ import { hojeLocal } from '../../services/statusService';
 import { formatDateBR, periodoFreelaTexto } from '../../services/bloqueioService';
 import { whatsappNumero } from '../../services/subService';
 import { ClienteCobranca, clienteLimpo } from '../../services/invoiceService';
+import { useConta } from '../../contexts/ContaContext';
+import { Membro, buscarMembros, mensagemDoErro } from '../../services/contaService';
 import { CHAVE_NOTAS_CONTRATANTES, FichaContratante, NotasContratante, fichasDeContratantes, habitoDePagamento } from '../../services/contratanteService';
 import { brl } from '../../services/formatoService';
 
@@ -42,6 +44,30 @@ const ContratantesModal: React.FC<ContratantesModalProps> = ({ isOpen, onClose, 
     const [notas, setNotas] = useLocalStorage<Record<string, NotasContratante>>(CHAVE_NOTAS_CONTRATANTES, {});
     const [rascunho, setRascunho] = useState<{ cliente: ClienteCobranca; notas: NotasContratante } | null>(null);
     const [verTodos, setVerTodos] = useState(false);
+    // Vínculo com um perfil da Rede: busca pelo nome e a pessoa escolhe qual é
+    const { usuario, disponivel } = useConta();
+    const [achados, setAchados] = useState<Membro[] | null>(null);
+    const [buscando, setBuscando] = useState(false);
+    const procurarPerfis = async (nome: string) => {
+        setBuscando(true);
+        try {
+            setAchados((await buscarMembros({ q: nome })).membros);
+        } catch (e) {
+            showToast(mensagemDoErro(e, 'Não foi possível buscar na Rede.'), 'error');
+        } finally {
+            setBuscando(false);
+        }
+    };
+    const vincular = (chave: string, membro: { id: number; nome: string } | null) => {
+        const atual = notas[chave] || {};
+        const novo = { ...atual, membro };
+        const sem = { ...notas };
+        delete sem[chave];
+        setNotas(novo.whatsapp || novo.notas || novo.membro ? { ...sem, [chave]: novo } : sem);
+        setRascunho(r => (r ? { ...r, notas: { ...r.notas, membro } } : r));
+        setAchados(null);
+        showToast(membro ? `Vinculado ao perfil de ${membro.nome} na Rede.` : 'Vínculo removido.');
+    };
 
     const aberta: FichaContratante | null = fichas.find(f => f.chave === abertaChave) || null;
 
@@ -49,6 +75,7 @@ const ContratantesModal: React.FC<ContratantesModalProps> = ({ isOpen, onClose, 
         setAbertaChave(f.chave);
         setRascunho({ cliente: clientes[f.chave] || {}, notas: notas[f.chave] || {} });
         setVerTodos(false);
+        setAchados(null);
     };
 
     const salvar = () => {
@@ -61,10 +88,10 @@ const ContratantesModal: React.FC<ContratantesModalProps> = ({ isOpen, onClose, 
         const semCliente = { ...clientes };
         delete semCliente[aberta.chave];
         setClientes(cliente ? { ...semCliente, [aberta.chave]: cliente } : semCliente);
-        const n = { whatsapp: (rascunho.notas.whatsapp || '').trim(), notas: (rascunho.notas.notas || '').trim() };
+        const n = { whatsapp: (rascunho.notas.whatsapp || '').trim(), notas: (rascunho.notas.notas || '').trim(), membro: rascunho.notas.membro || null };
         const semNotas = { ...notas };
         delete semNotas[aberta.chave];
-        setNotas(n.whatsapp || n.notas ? { ...semNotas, [aberta.chave]: n } : semNotas);
+        setNotas(n.whatsapp || n.notas || n.membro ? { ...semNotas, [aberta.chave]: n } : semNotas);
         showToast('Ficha salva!');
     };
 
@@ -130,6 +157,40 @@ const ContratantesModal: React.FC<ContratantesModalProps> = ({ isOpen, onClose, 
                             <button type="button" onClick={() => onProcurarNaRede(aberta.nome)} data-dica="Procura este nome na Rede de contatos, para ver se ele tem perfil de Parceiro no app." className={`bg-white border border-gray-300 text-gray-800 py-2.5 rounded-lg text-sm font-semibold ${numero ? '' : 'col-span-2'}`}>🤝 Procurar na Rede</button>
                         )}
                     </div>
+
+                    {disponivel && (
+                        <div className="bg-white rounded-xl shadow-sm p-3 space-y-2">
+                            <p className="text-sm font-bold text-gray-900">Perfil na Rede</p>
+                            {rascunho.notas.membro ? (
+                                <div className="flex items-center justify-between gap-2">
+                                    <p data-dica="Este contratante está ligado a um perfil da Rede de contatos." className="text-sm text-gray-800 min-w-0 truncate">🤝 {rascunho.notas.membro.nome}</p>
+                                    <div className="flex gap-3 flex-shrink-0">
+                                        {onProcurarNaRede && <button type="button" onClick={() => onProcurarNaRede(rascunho.notas.membro!.nome)} data-dica="Abre a Rede já com a busca por este perfil." className="text-xs font-semibold text-indigo-600 underline">ver na Rede</button>}
+                                        <button type="button" onClick={() => vincular(aberta.chave, null)} data-dica="Desfaz a ligação deste contratante com o perfil da Rede." className="text-xs font-semibold text-gray-500 underline">desvincular</button>
+                                    </div>
+                                </div>
+                            ) : !usuario ? (
+                                <p className="text-xs text-gray-600">Entre na sua conta (menu "+" › Meu perfil) para ligar este contratante ao perfil dele na Rede.</p>
+                            ) : (
+                                <>
+                                    <p className="text-xs text-gray-600">Se este contratante tem perfil de Parceiro no app, ligue os dois: os convites de trabalho dele passam a cair nesta ficha.</p>
+                                    <button type="button" onClick={() => procurarPerfis(aberta.nome)} disabled={buscando} data-dica="Procura na Rede perfis com o nome deste contratante, para você escolher qual é." className="w-full bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold disabled:opacity-60">
+                                        {buscando ? 'Procurando...' : '🔎 Procurar o perfil dele na Rede'}
+                                    </button>
+                                    {achados !== null && achados.length === 0 && <p className="text-xs text-gray-500">Ninguém com esse nome aparece na Rede. Só aparece quem escolheu ser encontrado.</p>}
+                                    {(achados || []).slice(0, 5).map(m => (
+                                        <div key={m.id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-3 py-2">
+                                            <span className="min-w-0">
+                                                <span className="block text-sm font-semibold text-gray-900 truncate">{m.nome}{m.verificado ? ' ✓' : ''}</span>
+                                                <span className="block text-xs text-gray-500 truncate">{[m.cidade, m.uf].filter(Boolean).join(', ') || 'sem cidade'}</span>
+                                            </span>
+                                            <button type="button" onClick={() => vincular(aberta.chave, { id: m.id, nome: m.nome })} data-dica="Liga este contratante a este perfil da Rede." className="flex-shrink-0 bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">Vincular</button>
+                                        </div>
+                                    ))}
+                                </>
+                            )}
+                        </div>
+                    )}
 
                     <div className="space-y-2">
                         <p className="text-sm font-bold text-gray-900">Freelas com este contratante</p>

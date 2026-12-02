@@ -3,6 +3,7 @@ import { addDays, compromissoCobre, findBloqueio, formatShortBR, freelaCobre, is
 import { entregaPendente, prazoEntrega } from './entregaService';
 import { brl } from './formatoService';
 import { aReceberDe } from './recebimentoService';
+import { ehNativo, permissaoNativaDeAvisos } from './nativoService';
 
 // Lembretes do app e a visão "Minha semana". Tudo é calculado no aparelho, a partir do que já foi
 // lançado. Sem servidor não existe aviso com o app fechado: o lembrete aparece quando o app é
@@ -101,6 +102,53 @@ export const lembretesDoDia = (freelas: Freela[], hoje: string, config: ConfigLe
     return lista;
 };
 
+// Lembretes dos próximos dias, cada um com dia e hora para tocar. No app das lojas eles são
+// agendados no aparelho e tocam com o app fechado: a véspera do freela às 18h, e de manhã (9h)
+// o dia do freela, do vencimento, da entrega e do DAS.
+export interface LembreteAgendavel { id: number; quando: Date; titulo: string; corpo: string }
+
+const noHorario = (dia: string, hora: number): Date => new Date(`${dia}T${String(hora).padStart(2, '0')}:00:00`);
+// Número estável para cada aviso (o aparelho identifica a notificação por um inteiro)
+const numeroDe = (texto: string): number => {
+    let h = 7;
+    for (let i = 0; i < texto.length; i++) h = (h * 31 + texto.charCodeAt(i)) % 2000000000;
+    return h + 1;
+};
+
+export const lembretesAgendaveis = (freelas: Freela[], agora: Date, config: ConfigLembretes = LEMBRETES_PADRAO, dias = 30, maximo = 48): LembreteAgendavel[] => {
+    const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+    const limite = addDays(hoje, dias);
+    const lista: LembreteAgendavel[] = [];
+    const por = (chave: string, quando: Date, titulo: string, corpo: string) => {
+        if (quando.getTime() > agora.getTime()) lista.push({ id: numeroDe(chave), quando, titulo, corpo });
+    };
+    freelas.forEach(f => {
+        const onde = [f.local, f.contratante].filter(Boolean).join(' • ');
+        if (config.freela && !f.sub && !f.entrega && f.data_evento >= hoje && f.data_evento <= limite) {
+            const hora = f.horario_inicio ? ` às ${f.horario_inicio}` : '';
+            por(`vespera:${f.id}:${f.data_evento}`, noHorario(addDays(f.data_evento, -1), 18), `Amanhã${hora}: ${f.descricao}`, onde || 'Freela na agenda');
+            por(`dia:${f.id}:${f.data_evento}`, noHorario(f.data_evento, 9), `Hoje${hora}: ${f.descricao}`, onde || 'Freela na agenda');
+        }
+        if (config.vencimento && f.status !== 'pago' && f.data_vencimento && f.data_vencimento >= hoje && f.data_vencimento <= limite) {
+            por(`venc:${f.id}:${f.data_vencimento}`, noHorario(f.data_vencimento, 9), `Pagamento vence hoje: ${brl(aReceberDe(f))}`, [f.descricao, f.contratante].filter(Boolean).join(' • '));
+        }
+        if (config.entrega && entregaPendente(f) && f.data_evento >= hoje && f.data_evento <= limite) {
+            const ate = f.entrega?.hora ? ` até ${f.entrega.hora}` : '';
+            por(`entrega-vespera:${f.id}:${f.data_evento}`, noHorario(addDays(f.data_evento, -1), 9), `Entrega amanhã${ate}: ${f.descricao}`, f.contratante || 'Prazo de entrega');
+            por(`entrega-dia:${f.id}:${f.data_evento}`, noHorario(f.data_evento, 9), `Entrega hoje${ate}: ${f.descricao}`, f.contratante || 'Prazo de entrega');
+        }
+    });
+    if (config.das && freelas.some(f => f.declara_mei)) {
+        // Este mês e o próximo
+        [hoje, addDays(`${hoje.slice(0, 8)}28`, 7)].forEach(ref => {
+            const vence = vencimentoDoDas(ref);
+            por(`das-antes:${vence}`, noHorario(addDays(vence, -3), 9), `O DAS do MEI vence em ${formatShortBR(vence)}`, 'Pague a guia do mês para manter o CNPJ em dia.');
+            por(`das-dia:${vence}`, noHorario(vence, 9), 'O DAS do MEI vence hoje', 'Pague a guia do mês para manter o CNPJ em dia.');
+        });
+    }
+    return lista.sort((a, b) => a.quando.getTime() - b.quando.getTime()).slice(0, maximo);
+};
+
 // Dos lembretes de hoje, quais ainda não foram mostrados (cada um aparece uma vez)
 export const lembretesNovos = (lista: Lembrete[], jaAvisados: string[]): Lembrete[] => {
     const vistos = new Set(jaAvisados);
@@ -141,9 +189,10 @@ export const diasDaSemana = (inicio: string, freelas: Freela[], bloqueios: Bloqu
 
 export const sistemaSuportaAvisos = (): boolean => typeof window !== 'undefined' && 'Notification' in window;
 export const permissaoDeAvisos = (): NotificationPermission | 'indisponivel' =>
-    (sistemaSuportaAvisos() ? Notification.permission : 'indisponivel');
+    (ehNativo() ? 'default' : sistemaSuportaAvisos() ? Notification.permission : 'indisponivel'); // no app das lojas quem responde é o aparelho
 
 export const pedirPermissaoDeAvisos = async (): Promise<boolean> => {
+    if (ehNativo()) return permissaoNativaDeAvisos(true);
     if (!sistemaSuportaAvisos()) return false;
     try {
         return (await Notification.requestPermission()) === 'granted';

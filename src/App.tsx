@@ -14,6 +14,7 @@ import { CHAVE_FAVORITOS, Favorito } from './services/favoritoService';
 import { CHAVE_NOTAS_CONTRATANTES, NotasContratante } from './services/contratanteService';
 import type { ClienteCobranca } from './services/invoiceService';
 import { brl } from './services/formatoService';
+import { ehNativo, agendarNoAparelho } from './services/nativoService';
 import { aReceberDe, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
@@ -45,9 +46,11 @@ import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
 import ContratantesModal from './components/modals/ContratantesModal';
+import TrabalhosModal from './components/modals/TrabalhosModal';
+import type { Trabalho } from './services/contaService';
 import SemanaModal from './components/modals/SemanaModal';
 import LembretesModal from './components/modals/LembretesModal';
-import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, avisarNoSistema } from './services/lembreteService';
+import { CHAVE_LEMBRETES, LEMBRETES_PADRAO, ConfigLembretes, lembretesDoDia, lembretesNovos, lembretesAgendaveis, avisarNoSistema } from './services/lembreteService';
 
 // Carregado sob demanda: o Dashboard puxa Recharts e a lib do Gemini,
 // que são pesadas — assim o app abre mais rápido no celular.
@@ -117,6 +120,7 @@ const App: React.FC = () => {
     const [telaVeioDoMural, setTelaVeioDoMural] = useState(false);
     const [postEmEdicao, setPostEmEdicao] = useState<PostDoDono | null>(null);
     const [buscaNaRede, setBuscaNaRede] = useState('');
+    const [convidarContato, setConvidarContato] = useState<{ id: number; nome: string } | null>(null);
     const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
@@ -224,8 +228,9 @@ const App: React.FC = () => {
         interessados: Math.max(0, (conta.avisos?.interessados || 0) - interessadosVistos),
         pedidos: conta.avisos?.pedidos_contato || 0,
         admin: (conta.avisos?.pendentes || 0) + (conta.avisos?.denuncias || 0),
+        trabalhos: conta.avisos?.trabalhos || 0,
     }), [conta.avisos, interessadosVistos]);
-    const totalAvisos = avisosMural.interessados + avisosMural.pedidos + avisosMural.admin;
+    const totalAvisos = avisosMural.interessados + avisosMural.pedidos + avisosMural.admin + avisosMural.trabalhos;
 
     // Abre uma tela da conta; ao fechar, volta para o Mural se veio de lá
     const abrirTelaConta = (tela: 'publicar' | 'meusPosts' | 'rede' | 'admin', doMural: boolean) => {
@@ -254,6 +259,40 @@ const App: React.FC = () => {
     const abrirMeusPosts = (doMural: boolean) => {
         setInteressadosVistos(conta.avisos?.interessados || 0);
         abrirTelaConta('meusPosts', doMural);
+    };
+
+    // Convite de trabalho aceito: entra na agenda como um freela, ligado ao trabalho
+    const handleTrabalhoAceito = (t: Trabalho) => {
+        if (freelas.some(f => f.job_id === t.id)) return;
+        const agora = new Date().toISOString();
+        setFreelas([...freelas, comStatusAtual({
+            id: `freela_${Date.now()}`,
+            descricao: t.titulo,
+            valor: t.valor,
+            data_evento: t.data,
+            data_fim: t.data_fim && t.data_fim > t.data ? t.data_fim : null,
+            horario_inicio: t.hora_inicio,
+            horario_fim: t.hora_fim,
+            data_vencimento: t.vencimento || t.data,
+            tipo_servico: TipoServico.Outro,
+            categoria: Categoria.Outro,
+            local: t.local,
+            contratante: t.outro.nome,
+            observacoes: t.descricao || null,
+            status: 'pendente',
+            data_pagamento: null,
+            declara_mei: false,
+            google_calendar_event_id: null,
+            job_id: t.id,
+            created_at: agora,
+            updated_at: agora,
+        })]);
+    };
+
+    // O freela confirmou o recebimento: o freela da agenda ligado ao trabalho fica pago
+    const handleTrabalhoRecebido = (t: Trabalho) => {
+        const agora = new Date().toISOString();
+        setFreelas(freelas.map(f => (f.job_id === t.id && f.status !== 'pago' ? { ...f, status: 'pago', data_pagamento: hojeLocal(), updated_at: agora } : f)));
     };
 
     const handleAdicionarAgenda = (post: PostMural) => {
@@ -347,10 +386,18 @@ const App: React.FC = () => {
         const resto = novos.length > 1 ? ` (+${novos.length - 1} lembrete${novos.length > 2 ? 's' : ''})` : '';
         showToast(`${novos[0].icone} ${novos[0].titulo}${resto}`, 'success', 8000, { rotulo: 'Ver', onClick: () => setActiveModal('lembretes') });
         if (configLembretes.sistema) {
-            avisarNoSistema(novos.length === 1 ? novos[0].titulo : `${novos.length} lembretes de hoje`, novos.map(l => l.titulo).slice(0, 4).join('\n'));
+            if (!ehNativo()) avisarNoSistema(novos.length === 1 ? novos[0].titulo : `${novos.length} lembretes de hoje`, novos.map(l => l.titulo).slice(0, 4).join('\n'));
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [showSplash, privacyPolicyAccepted, activeModal, lembretesHoje]);
+
+    // App das lojas: os lembretes dos próximos 30 dias ficam agendados no aparelho e tocam com o app fechado
+    useEffect(() => {
+        if (!ehNativo()) return;
+        const config = { ...LEMBRETES_PADRAO, ...configLembretes };
+        const t = setTimeout(() => { void agendarNoAparelho(config.sistema ? lembretesAgendaveis(freelas, new Date(), config) : []); }, 1500);
+        return () => clearTimeout(t);
+    }, [freelas, configLembretes]);
 
     // O aparelho recusou gravar (armazenamento cheio/bloqueado): avisa, senão a alteração some ao fechar o app
     useEffect(() => {
@@ -1051,6 +1098,7 @@ const App: React.FC = () => {
                 onClose={fecharTelaConta}
                 perfil={perfil}
                 buscaInicial={buscaNaRede}
+                onConvidar={(membro) => { setConvidarContato(membro); setActiveModal('trabalhos'); }}
                 onAbrirPerfil={() => { setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
                 showToast={showToast}
             />
@@ -1061,6 +1109,20 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={fecharTelaConta}
                 onMudou={recarregarMural}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'trabalhos' && (
+            <TrabalhosModal
+                isOpen={true}
+                onClose={() => { setConvidarContato(null); setActiveModal(null); }}
+                convidar={convidarContato}
+                freelas={freelas}
+                onAceito={handleTrabalhoAceito}
+                onRecebido={handleTrabalhoRecebido}
+                onAbrirRede={() => { setConvidarContato(null); setBuscaNaRede(''); abrirTelaConta('rede', false); }}
+                onMudou={conta.atualizar}
                 showToast={showToast}
             />
         )}
@@ -1120,7 +1182,7 @@ const App: React.FC = () => {
 
     return (
         <div className="font-sans p-0 sm:p-4 h-screen w-screen flex items-center justify-center">
-            <div id="app" className="max-w-md mx-auto bg-white relative rounded-none sm:rounded-2xl shadow-2xl sm:border-4 sm:border-white/30 backdrop-blur-sm overflow-hidden h-full w-full sm:h-auto sm:aspect-[9/16] sm:max-h-[95vh] flex flex-col pt-[env(safe-area-inset-top)]">
+            <div id="app" className="max-w-md mx-auto bg-white relative rounded-none sm:rounded-2xl shadow-2xl sm:border-2 sm:border-[#ffbf05]/40 overflow-hidden h-full w-full sm:h-auto sm:aspect-[9/16] sm:max-h-[95vh] flex flex-col pt-[env(safe-area-inset-top)]">
                 <Header
                     currentDate={currentDate}
                     onPrevMonth={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))}
@@ -1136,9 +1198,9 @@ const App: React.FC = () => {
                     onLoginClick={signIn}
                     onLogoutClick={signOut}
                 />
-                <main className="flex-1 overflow-y-auto pb-32" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+                <main className="flex-1 overflow-y-auto pb-24" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
                     {showTodayBanner && (
-                        <div className="mx-4 mt-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-xl shadow-lg p-3 flex items-start gap-3">
+                        <div className="mx-4 mt-3 text-white rounded-xl shadow-lg p-3 flex items-start gap-3 border border-[#ffbf05]/70" style={{ background: 'linear-gradient(135deg, #171204 0%, #0d0d0d 100%)' }}>
                             <span className="text-2xl">📣</span>
                             <div className="flex-1 min-w-0 text-sm">
                                 {todayInfo.todayFreelas.length > 0 && (
@@ -1237,7 +1299,7 @@ const App: React.FC = () => {
                     meiPopupShown={meiPopupShown}
                     setMeiPopupShown={setMeiPopupShown}
                 />
-                <FAB ocultar={conta.disponivel ? [] : ['rede']} onMenuClick={(action) => {
+                <FAB ocultar={conta.disponivel ? [] : ['rede', 'trabalhos']} onMenuClick={(action) => {
                     if (action === 'feedback') {
                         const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle & Freela: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');
@@ -1251,6 +1313,12 @@ const App: React.FC = () => {
                         setBuscaNaRede('');
                         conta.atualizar();
                         abrirTelaConta('rede', false);
+                        return;
+                    }
+                    if (action === 'trabalhos') {
+                        setConvidarContato(null);
+                        conta.atualizar();
+                        setActiveModal('trabalhos');
                         return;
                     }
                     if (action === 'invoices') {

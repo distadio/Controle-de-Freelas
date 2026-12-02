@@ -1,5 +1,6 @@
 import type { Perfil } from './perfilService';
 import type { PostMural } from './muralService';
+import { urlDoSite } from './nativoService';
 
 // Conversa com o servidor das contas (public/api): login, perfil, posts do Mural,
 // interessados, moderação e Rede de contatos. Fases 2 e 3 do PRD.
@@ -7,7 +8,7 @@ import type { PostMural } from './muralService';
 // O que vai para o servidor: o perfil e o que a pessoa publica. Freelas, valores,
 // clientes e invoices NUNCA passam por aqui: continuam só no aparelho (e no Drive dela).
 
-const API = `${import.meta.env.BASE_URL}api/index.php`;
+const API = urlDoSite('api/index.php');
 const TOKEN_KEY = 'controle_freelas_conta_token';
 export const EVENTO_SESSAO_ENCERRADA = 'controle-freelas:sessao-encerrada';
 
@@ -23,6 +24,7 @@ export interface AvisosConta {
     pedidos_contato: number;
     interessados: number;
     meus_posts: number;
+    trabalhos?: number; // convites a responder, cobranças a pagar e pagamentos a confirmar
     pendentes?: number; // só admin
     denuncias?: number; // só admin
 }
@@ -63,8 +65,70 @@ export interface Membro {
     funcoes: Record<string, string[]>;
     sobre: string;
     verificado: boolean;
+    reputacao?: Reputacao | null; // média das avaliações recebidas em trabalhos pelo app
     relacao?: 'nenhum' | 'pedido_enviado' | 'pedido_recebido' | 'contato';
 }
+
+export interface Reputacao { media: number; n: number }
+
+// ---- comentários e contratação
+
+export interface Comentario {
+    id: number;
+    nome: string;
+    texto: string;
+    quando: number; // segundos
+    autor_do_post: boolean;
+    verificado: boolean;
+    meu: boolean;
+    pode_apagar: boolean;
+}
+
+export interface ComentarioDenunciado {
+    id: number; texto: string; oculto: boolean; quando: number; post: string; autor: string; autor_email: string; denuncias: number;
+}
+
+export type StatusTrabalho = 'convite' | 'aceito' | 'recusado' | 'cancelado' | 'cobrado' | 'pago_informado' | 'pago';
+
+// Trabalho combinado pelo app: quem contrata convida, o freela aceita, cobra e confirma o recebimento
+export interface Trabalho {
+    id: string;
+    papel: 'contratante' | 'freela'; // o meu papel neste trabalho
+    outro: { id: number; nome: string; foto: string };
+    titulo: string;
+    descricao: string;
+    data: string;
+    data_fim: string | null;
+    hora_inicio: string | null;
+    hora_fim: string | null;
+    local: string | null;
+    valor: number;
+    vencimento: string | null;
+    status: StatusTrabalho;
+    motivo: string | null;
+    cobranca_msg: string | null;
+    cobranca_pix: string | null;
+    cobrado_em: number | null;
+    pago_informado_em: number | null;
+    recebido_em: number | null;
+    criado_em: number;
+    minha_nota: number | null;
+    nota_recebida: number | null;
+}
+
+export interface NovoTrabalho {
+    titulo: string;
+    descricao?: string;
+    data: string;
+    data_fim?: string | null;
+    hora_inicio?: string | null;
+    hora_fim?: string | null;
+    local?: string;
+    valor: number;
+    vencimento?: string | null;
+}
+
+export interface AvaliacaoRecebida { nota: number; comentario: string; quando: number; quem: string; como: 'contratante' | 'freela' }
 
 export interface ItemContato {
     contato_id: number;
@@ -208,6 +272,40 @@ export const interessadosDoPost = async (id: string) => (await api<{ interessado
 export const registrarInteresse = (postId: string, mensagem: string, whatsapp: string, comEmail: boolean) =>
     api('interesse', { corpo: { post_id: postId, mensagem, whatsapp, com_email: comEmail } });
 export const denunciarPost = (postId: string, motivo: string) => api('denuncia', { corpo: { post_id: postId, motivo } });
+
+// ---- comentários
+
+export const comentariosDoPost = async (postId: string) => (await api<{ comentarios: Comentario[] }>('comentarios', { consulta: { id: postId } })).comentarios;
+export const comentar = (postId: string, texto: string) => api<{ id?: number; repetido?: boolean }>('comentario', { corpo: { post_id: postId, texto } });
+export const apagarComentario = (id: number) => api('comentario/remover', { corpo: { id } });
+export const denunciarComentario = (id: number) => api('comentario/denunciar', { corpo: { id } });
+export const adminComentarios = async () => (await api<{ comentarios: ComentarioDenunciado[] }>('admin/comentarios')).comentarios;
+export const adminComentario = (id: number, acao: 'liberar' | 'apagar') => api('admin/comentario', { corpo: { id, acao } });
+
+// ---- contratação
+
+export const buscarTrabalhos = async () => (await api<{ jobs: Trabalho[] }>('jobs')).jobs;
+export const convidarParaTrabalho = (para: number, job: NovoTrabalho) => api<{ id: string }>('job/convidar', { corpo: { para, job } });
+export const responderConvite = (id: string, aceitar: boolean, motivo?: string) => api<{ status: StatusTrabalho }>('job/responder', { corpo: { id, aceitar, motivo } });
+export const cancelarTrabalho = (id: string, motivo?: string) => api('job/cancelar', { corpo: { id, motivo } });
+export const cobrarTrabalho = (id: string, mensagem: string, pix: string) => api('job/cobrar', { corpo: { id, mensagem, pix } });
+export const informarPagamento = (id: string) => api('job/pagar', { corpo: { id } });
+export const confirmarRecebimento = (id: string, recebeu: boolean) => api<{ status: StatusTrabalho }>('job/receber', { corpo: { id, recebeu } });
+export const avaliarTrabalho = (id: string, nota: number, comentario: string) => api('job/avaliar', { corpo: { id, nota, comentario } });
+export const avaliacoesDe = (usuarioId: number) => api<{ reputacao: Reputacao | null; avaliacoes: AvaliacaoRecebida[] }>('avaliacoes', { consulta: { id: String(usuarioId) } });
+
+export const STATUS_TRABALHO: Record<StatusTrabalho, { rotulo: string; selo: string }> = {
+    convite: { rotulo: 'Aguardando resposta', selo: 'bg-amber-100 text-amber-800' },
+    aceito: { rotulo: 'Aceito', selo: 'bg-green-100 text-green-800' },
+    recusado: { rotulo: 'Recusado', selo: 'bg-gray-200 text-gray-700' },
+    cancelado: { rotulo: 'Cancelado', selo: 'bg-gray-200 text-gray-700' },
+    cobrado: { rotulo: 'Cobrança enviada', selo: 'bg-sky-100 text-sky-800' },
+    pago_informado: { rotulo: 'Pagamento informado', selo: 'bg-indigo-100 text-indigo-800' },
+    pago: { rotulo: 'Pago', selo: 'bg-emerald-100 text-emerald-800' },
+};
+
+// Estrelas de uma nota, ex.: "★★★★☆"
+export const estrelas = (nota: number): string => '★'.repeat(Math.round(nota)) + '☆'.repeat(Math.max(0, 5 - Math.round(nota)));
 
 // ---- rede de contatos
 

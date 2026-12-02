@@ -13,6 +13,7 @@ import DadosCobrancaModal, { CHAVE_MARCA } from './modals/DadosCobrancaModal';
 import { brl } from '../services/formatoService';
 import { hojeLocal } from '../services/statusService';
 import { ratear, recebidoDe, temParcial } from '../services/recebimentoService';
+import { ehNativo, compartilharArquivo } from '../services/nativoService';
 
 interface InvoicesTabProps {
     freelas: Freela[];
@@ -271,6 +272,8 @@ const CartaoInvoice: React.FC<{
 
     const baixar = () => {
         if (!segundaVia) return;
+        // No app das lojas não existe "download": o PDF sai pelo compartilhar do celular
+        if (ehNativo()) { void compartilharArquivo(segundaVia.blob, segundaVia.arquivo); return; }
         const url = URL.createObjectURL(segundaVia.blob);
         const link = document.createElement('a');
         link.href = url;
@@ -294,6 +297,7 @@ const CartaoInvoice: React.FC<{
 
     const enviar = async () => {
         if (!segundaVia) return;
+        if (await compartilharArquivo(segundaVia.blob, segundaVia.arquivo)) return;
         const arquivo = new File([segundaVia.blob], segundaVia.arquivo, { type: 'application/pdf' });
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
         if (nav.canShare && nav.canShare({ files: [arquivo] })) {

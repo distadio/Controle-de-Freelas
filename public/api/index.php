@@ -7,6 +7,7 @@ ini_set('display_errors', '0'); // erros vão para o registro do servidor, nunca
 error_reporting(E_ALL);
 date_default_timezone_set('America/Sao_Paulo');
 require __DIR__ . '/_lib/base.php';
+require __DIR__ . '/_lib/extras.php';
 
 cf_cors();
 
@@ -30,6 +31,21 @@ $rotas = [
     'interesse' => ['POST', 'rota_interesse'],
     'interesse/remover' => ['POST', 'rota_interesse_remover'],
     'denuncia' => ['POST', 'rota_denuncia'],
+    'comentarios' => ['GET', 'rota_comentarios'],
+    'comentario' => ['POST', 'rota_comentario'],
+    'comentario/remover' => ['POST', 'rota_comentario_remover'],
+    'comentario/denunciar' => ['POST', 'rota_comentario_denunciar'],
+    'jobs' => ['GET', 'rota_jobs'],
+    'job/convidar' => ['POST', 'rota_job_convidar'],
+    'job/responder' => ['POST', 'rota_job_responder'],
+    'job/cancelar' => ['POST', 'rota_job_cancelar'],
+    'job/cobrar' => ['POST', 'rota_job_cobrar'],
+    'job/pagar' => ['POST', 'rota_job_pagar'],
+    'job/receber' => ['POST', 'rota_job_receber'],
+    'job/avaliar' => ['POST', 'rota_job_avaliar'],
+    'avaliacoes' => ['GET', 'rota_avaliacoes'],
+    'admin/comentarios' => ['GET', 'rota_admin_comentarios'],
+    'admin/comentario' => ['POST', 'rota_admin_comentario'],
     'membros' => ['GET', 'rota_membros'],
     'contatos' => ['GET', 'rota_contatos'],
     'contato/pedir' => ['POST', 'rota_contato_pedir'],
@@ -162,10 +178,11 @@ function cf_avisos(array $u): array
     $q = $db->prepare('SELECT COUNT(*) FROM posts WHERE usuario_id = ? AND status IN (\'pendente\', \'aprovado\', \'rejeitado\')');
     $q->execute([$u['id']]);
     $meusPosts = (int) $q->fetchColumn();
-    $avisos = ['pedidos_contato' => $pedidos, 'interessados' => $interessados, 'meus_posts' => $meusPosts];
+    $avisos = ['pedidos_contato' => $pedidos, 'interessados' => $interessados, 'meus_posts' => $meusPosts, 'trabalhos' => cf_avisos_jobs($u['id'])];
     if ($u['admin']) {
         $avisos['pendentes'] = (int) $db->query('SELECT COUNT(*) FROM posts WHERE status = \'pendente\'')->fetchColumn();
-        $avisos['denuncias'] = (int) $db->query('SELECT COUNT(DISTINCT post_id) FROM denuncias WHERE resolvida = 0')->fetchColumn();
+        $avisos['denuncias'] = (int) $db->query('SELECT COUNT(DISTINCT post_id) FROM denuncias WHERE resolvida = 0')->fetchColumn()
+            + (int) $db->query('SELECT COUNT(*) FROM comentarios WHERE oculto = 1')->fetchColumn();
     }
     return $avisos;
 }
@@ -255,6 +272,12 @@ function rota_posts(): void
         ORDER BY p.publicado_em DESC, p.criado_em DESC LIMIT 300');
     $q->execute([$ontem]);
     $posts = array_map('cf_post_saida', $q->fetchAll());
+    // Quantos comentários cada post tem (para o botão do Mural)
+    $n = $db->query('SELECT post_id, COUNT(*) AS n FROM comentarios WHERE oculto = 0 GROUP BY post_id')->fetchAll(PDO::FETCH_KEY_PAIR);
+    foreach ($posts as &$p) {
+        $p['comentarios'] = (int) ($n[$p['id']] ?? 0);
+    }
+    unset($p);
 
     $meus = [];
     $u = cf_usuario(false);
@@ -596,6 +619,7 @@ function cf_cartao(array $linha): array
         'funcoes' => $funcoes ? $funcoes : new stdClass(),
         'sobre' => $linha['sobre'],
         'verificado' => in_array($linha['papel'] ?? '', ['admin', 'verificado'], true),
+        'reputacao' => cf_reputacao((int) $linha['usuario_id']),
     ];
 }
 
@@ -695,6 +719,7 @@ function rota_contatos(): void
             'funcoes' => cf_json($c['funcoes'] ?? '{}', []) ?: new stdClass(),
             'sobre' => $c['sobre'] ?? '',
             'verificado' => in_array($c['papel'], ['admin', 'verificado'], true),
+            'reputacao' => cf_reputacao($outroId),
         ];
         $item = ['contato_id' => (int) $c['contato_id'], 'membro' => $cartao, 'mensagem' => $c['mensagem'], 'quando' => (int) $c['criado_em']];
         if ($c['c_status'] === 'aceito') {

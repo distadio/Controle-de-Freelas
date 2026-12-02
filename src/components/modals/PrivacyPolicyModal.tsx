@@ -66,7 +66,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 30 de novembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 1º de dezembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -101,15 +101,18 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 <li><strong>Interesses:</strong> ao tocar em "Tenho interesse" em um post publicado pelo aplicativo, o anunciante recebe seu nome, sua cidade, a mensagem que você escreveu e os contatos que você escolher incluir</li>
                                 <li><strong>Rede de contatos:</strong> se você escolher aparecer na rede, outros usuários com conta veem seu nome, cidade, áreas, funções e apresentação. Seu WhatsApp e seu e-mail só aparecem para quem você aceitar como contato</li>
                                 <li><strong>Denúncias:</strong> o motivo que você escrever ao denunciar um post, visível apenas para a administração</li>
+            <li><strong>Comentários:</strong> o que você escrever nos comentários de um post fica visível, com o seu nome, para todos que veem aquele post. Você pode apagar os seus; o autor do post e a administração também podem apagá-los</li>
+            <li><strong>Trabalhos combinados pelo aplicativo:</strong> quando um contato convida você (ou você convida um contato) para um trabalho, guardamos o que foi combinado (título, detalhes, data, horário, local, valor e prazo de pagamento), a situação (aceito, recusado, cancelado, cobrado, pago), a mensagem de cobrança e o código PIX copia e cola que o freela enviar. Esses dados são vistos apenas pelas duas pessoas do trabalho</li>
+            <li><strong>Avaliações:</strong> a nota de 1 a 5 e o comentário que você der a quem trabalhou com você aparecem, com o seu nome, no perfil dessa pessoa na Rede de contatos. A média das notas recebidas aparece no cartão de cada perfil</li>
                             </ul>
                             <p className="text-sm text-gray-700 mb-4">
-                                <strong>Seus freelas, valores, clientes, invoices e relatórios não são enviados ao nosso servidor</strong>: continuam apenas no seu aparelho e, se você ativar o backup, no seu próprio Google Drive.
+                                <strong>Seus freelas, valores, clientes, invoices e relatórios não são enviados ao nosso servidor</strong>: continuam apenas no seu aparelho e, se você ativar o backup, no seu próprio Google Drive. A única exceção são os trabalhos combinados pelo aplicativo, descritos acima: o que foi combinado fica no servidor para que as duas pessoas vejam. Os lembretes (freela, vencimento, entrega e DAS) são calculados e agendados no seu próprio aparelho; nenhum servidor é avisado.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
                                 A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você. Para o autor de um post saber o alcance, contamos quantas vezes o post foi aberto no Mural, sem registrar quem abriu.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
-                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, interesses e contatos são apagados do servidor na hora.
+                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados e avaliações são apagados do servidor na hora.
                             </p>
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.4 Patrocinadores na tela de abertura</h3>
@@ -223,11 +226,11 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     ) : (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Termos de Uso</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 30 de novembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 1º de dezembro de 2026</p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">1. Aceitação dos Termos</h2>
                             <p className="text-sm text-gray-700 mb-4">
-                                Ao acessar ou utilizar o aplicativo <strong>Pulo do Gato EAD - Controle de Freelas</strong> ("Aplicativo"), você concorda com estes Termos de Uso ("Termos") e com a nossa Política de Privacidade. Se você não concorda com qualquer parte destes Termos, não deve utilizar o Aplicativo.
+                                Ao acessar ou utilizar o aplicativo <strong>Controle &amp; Freela, da Pulo do Gato EAD (antes chamado Controle de Freelas)</strong> ("Aplicativo"), você concorda com estes Termos de Uso ("Termos") e com a nossa Política de Privacidade. Se você não concorda com qualquer parte destes Termos, não deve utilizar o Aplicativo.
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">2. Descrição do Serviço</h2>
@@ -291,6 +294,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">9. Isenção de Responsabilidade</h2>
+    <p><strong>Contratação e pagamentos entre usuários.</strong> Os convites de trabalho, as cobranças e as avaliações feitos pelo Aplicativo são combinados diretamente entre os usuários. A <strong>Pulo do Gato EAD</strong> não é parte desses acordos, não intermedeia nem processa pagamentos e não garante a execução do trabalho, o pagamento ou a veracidade das informações trocadas. O pagamento é feito por fora do Aplicativo (por exemplo, por PIX): o Aplicativo apenas registra a cobrança enviada, o aviso de pagamento e a confirmação de recebimento informados pelos próprios usuários. Comentários e avaliações expressam a opinião de quem os escreveu e podem ser removidos pela moderação quando violarem estes Termos.</p>
                             <p className="text-sm text-gray-700 mb-2">
                                 O Aplicativo é fornecido "no estado em que se encontra" ("as is"), sem garantias de funcionamento ininterrupto, livre de erros ou adequado a qualquer finalidade específica. Na máxima extensão permitida pela legislação aplicável, a <strong>Pulo do Gato EAD</strong> não se responsabiliza por:
                             </p>

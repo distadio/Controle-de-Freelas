@@ -5,6 +5,7 @@ import {
     linkDoPatrocinador, patrocinadoresDoUsuario, patrocinadoresEmCache, proximaRodada, registrarEvento,
 } from '../services/patrocinioService';
 import { hojeLocal } from '../services/statusService';
+import { urlDoSite } from '../services/nativoService';
 
 interface SplashScreenProps {
     onStart: () => void;
@@ -219,7 +220,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                         </button>
                     ) : (
                         <a
-                            href={`${BASE}anuncie.html`}
+                            href={urlDoSite('anuncie.html')}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -272,11 +273,11 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
 
                 <div className="mt-3 text-center text-[11px] text-white/65">
                     <div className="space-x-2">
-                        <a href={`${BASE}politica-privacidade.html`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a política de privacidade: o que o app guarda e como usa os seus dados.">Privacidade</a>
+                        <a href={urlDoSite('politica-privacidade.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a política de privacidade: o que o app guarda e como usa os seus dados.">Privacidade</a>
                         <span>•</span>
-                        <a href={`${BASE}termos-servico.html`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre os termos de uso do app.">Termos</a>
+                        <a href={urlDoSite('termos-servico.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre os termos de uso do app.">Termos</a>
                         <span>•</span>
-                        <a href={`${BASE}anuncie.html`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a página para empresas que querem patrocinar o app.">Anuncie</a>
+                        <a href={urlDoSite('anuncie.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a página para empresas que querem patrocinar o app.">Anuncie</a>
                     </div>
                     <p className="mt-1.5">
                         Uma iniciativa{' '}

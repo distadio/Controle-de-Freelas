@@ -6,10 +6,12 @@ import { Perfil, areaPorId, lugarDe } from '../../services/perfilService';
 import { hojeLocal } from '../../services/statusService';
 import { useConta } from '../../contexts/ContaContext';
 import { registrarInteresse, denunciarPost, mensagemDoErro } from '../../services/contaService';
+import ComentariosDoPost from '../ComentariosDoPost';
 import {
     PostMural, TipoPost, TIPOS_POST, MuralCarregado,
     postsDoMural, quandoPost, areasDoPost, mensagemInteresse, canalInteresse, instagramEmbed,
 } from '../../services/muralService';
+import { compartilharTexto } from '../../services/nativoService';
 
 interface MuralModalProps {
     isOpen: boolean;
@@ -224,6 +226,8 @@ const CartaoPost: React.FC<{
     onOcultarAutor: () => void;
 }> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast, usuarioId, onEntrar, onMeusPosts, onOcultarAutor }) => {
     const [aberto, setAberto] = useState(false);
+    const [verComentarios, setVerComentarios] = useState(false);
+    const [totalComentarios, setTotalComentarios] = useState(post.comentarios || 0);
     const [confirmando, setConfirmando] = useState(false);
     const [mensagem, setMensagem] = useState('');
     const [comWhats, setComWhats] = useState(true);
@@ -295,6 +299,7 @@ const CartaoPost: React.FC<{
         if (post.link || post.instagram) linhas.push('', (post.link || post.instagram)!);
         linhas.push('', '_Visto no Mural do Freela — Controle & Freela_');
         const texto = linhas.join('\n');
+        if (await compartilharTexto(post.titulo, texto)) return;
         if (navigator.share) {
             try { await navigator.share({ title: post.titulo, text: texto }); } catch { /* cancelado */ }
             return;
@@ -445,6 +450,15 @@ const CartaoPost: React.FC<{
                             📤
                         </button>
                     </div>
+                )}
+
+                {noServidor && (
+                    <>
+                        <button type="button" onClick={() => setVerComentarios(!verComentarios)} aria-expanded={verComentarios} data-dica={verComentarios ? 'Fecha os comentários deste post.' : 'Abre os comentários: dúvidas e respostas de quem viu este post.'} className="w-full text-left text-sm font-semibold text-purple-700">
+                            💬 {totalComentarios > 0 ? `${totalComentarios} comentário${totalComentarios > 1 ? 's' : ''}` : 'Comentar'} {verComentarios ? '▴' : '▾'}
+                        </button>
+                        {verComentarios && <ComentariosDoPost postId={post.id} usuarioId={usuarioId} onEntrar={onEntrar} onMudouTotal={setTotalComentarios} showToast={showToast} />}
+                    </>
                 )}
 
                 {noServidor && !meuPost && (denunciando ? (

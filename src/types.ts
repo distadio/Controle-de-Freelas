@@ -81,6 +81,7 @@ export interface Freela {
     google_calendar_event_id?: string | null;
     sub?: SubFreela | null; // sub no meu lugar: a data fica livre para outro freela
     entrega?: EntregaFreela | null; // prazo de entrega no lugar de horário
+    job_id?: string | null; // trabalho combinado pelo app (convite aceito) que originou este freela
     despesas?: DespesaFreela[] | null; // gastos do freela; descontam só do lucro líquido
     created_at: string; // ISO String
     updated_at: string; // ISO String

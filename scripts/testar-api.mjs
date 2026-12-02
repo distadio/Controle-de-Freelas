@@ -249,6 +249,82 @@ try {
     r = await chamar('contato/pedir', { token: ana.token, corpo: { para: bia.usuario.id } });
     confere('pedidos cruzados viram contato', r.ok && r.status === 'aceito');
 
+    // ---- comentários nos posts
+    confere('comentários abertos para leitura', (await chamar(`comentarios?id=${postBia}`)).comentarios?.length === 0);
+    confere('comentar exige conta', (await chamar('comentario', { corpo: { post_id: postBia, texto: 'Oi' } })).status === 401);
+    confere('comentário vazio recusado', (await chamar('comentario', { token: ana.token, corpo: { post_id: postBia, texto: ' ' } })).status === 400);
+    r = await chamar('comentario', { token: ana.token, corpo: { post_id: postBia, texto: 'Tem certificado?' } });
+    confere('comentário publicado', r.ok && r.id > 0, JSON.stringify(r));
+    const comentarioAna = r.id;
+    r = await chamar('comentario', { token: ana.token, corpo: { post_id: postBia, texto: 'Tem certificado?' } });
+    confere('toque duplo não repete o comentário', r.ok && r.repetido === true);
+    await chamar('comentario', { token: bia.token, corpo: { post_id: postBia, texto: 'Tem sim, de 16 horas.' } });
+    r = await chamar(`comentarios?id=${postBia}`, { token: ana.token });
+    confere('lista em ordem, marca o meu e o do autor do post', r.comentarios.length === 2 && r.comentarios[0].meu === true && r.comentarios[0].nome === 'Ana Souza'
+        && r.comentarios[1].autor_do_post === true && r.comentarios[1].pode_apagar === false, JSON.stringify(r.comentarios));
+    confere('mural mostra a contagem de comentários', (await chamar('posts')).posts.find(p => p.id === postBia)?.comentarios === 2);
+    confere('estranho não apaga comentário', (await chamar('comentario/remover', { token: caio.token, corpo: { id: comentarioAna } })).status === 403);
+    for (const t of [caio.token, dani.token]) await chamar('comentario/denunciar', { token: t, corpo: { id: comentarioAna } });
+    confere('duas denúncias: comentário segue visível', (await chamar(`comentarios?id=${postBia}`)).comentarios.length === 2);
+    await chamar('comentario/denunciar', { token: bia.token, corpo: { id: comentarioAna } });
+    confere('três denúncias escondem o comentário', (await chamar(`comentarios?id=${postBia}`)).comentarios.length === 1);
+    r = await chamar('admin/comentarios', { token: admin.token });
+    confere('admin vê o comentário denunciado', r.ok && r.comentarios.length === 1 && r.comentarios[0].oculto === true && r.comentarios[0].denuncias === 3, JSON.stringify(r));
+    await chamar('admin/comentario', { token: admin.token, corpo: { id: comentarioAna, acao: 'liberar' } });
+    confere('admin libera e o comentário volta', (await chamar(`comentarios?id=${postBia}`)).comentarios.length === 2);
+    confere('dono do post apaga comentário', (await chamar('comentario/remover', { token: bia.token, corpo: { id: comentarioAna } })).ok === true
+        && (await chamar(`comentarios?id=${postBia}`)).comentarios.length === 1);
+
+    // ---- contratação: Bia (contratante) convida Ana (freela)
+    const trabalho = (extra = {}) => ({ titulo: 'Técnico de PA no festival', descricao: 'Montagem às 14h.', data: amanha, hora_inicio: '18:00', hora_fim: '23:00', local: 'Parque', valor: 600, vencimento: amanha, ...extra });
+    confere('convite só para contato da Rede', (await chamar('job/convidar', { token: bia.token, corpo: { para: caio.usuario.id, job: trabalho() } })).status === 403);
+    confere('convite sem data recusado', (await chamar('job/convidar', { token: bia.token, corpo: { para: ana.usuario.id, job: trabalho({ data: '' }) } })).status === 400);
+    r = await chamar('job/convidar', { token: bia.token, corpo: { para: ana.usuario.id, job: trabalho() } });
+    confere('convite enviado', r.ok && /^j[a-f0-9]{16}$/.test(r.id), JSON.stringify(r));
+    const job = r.id;
+    confere('aviso de convite para o freela', (await chamar('eu', { token: ana.token })).avisos.trabalhos === 1);
+    r = await chamar('jobs', { token: ana.token });
+    confere('freela vê o convite com quem convidou', r.jobs.length === 1 && r.jobs[0].papel === 'freela' && r.jobs[0].outro.nome === 'Bia Produções' && r.jobs[0].valor === 600 && r.jobs[0].status === 'convite', JSON.stringify(r.jobs));
+    confere('terceiro não enxerga o trabalho', (await chamar('jobs', { token: caio.token })).jobs.length === 0 && (await chamar('job/responder', { token: caio.token, corpo: { id: job, aceitar: true } })).status === 404);
+    confere('contratante não aceita o próprio convite', (await chamar('job/responder', { token: bia.token, corpo: { id: job, aceitar: true } })).status === 400);
+    confere('não cobra antes de aceitar', (await chamar('job/cobrar', { token: ana.token, corpo: { id: job } })).status === 400);
+    r = await chamar('job/responder', { token: ana.token, corpo: { id: job, aceitar: true } });
+    confere('freela aceita', r.ok && r.status === 'aceito');
+    confere('avaliação só depois da data', (await chamar('job/avaliar', { token: ana.token, corpo: { id: job, nota: 5 } })).status === 400);
+    confere('PIX inválido recusado', (await chamar('job/cobrar', { token: ana.token, corpo: { id: job, pix: 'qualquer coisa' } })).status === 400);
+    const pix = '00020126360014br.gov.bcb.pix0114+55119999900005204000053039865406600.005802BR5903Ana6009Sao Paulo62070503***6304ABCD';
+    r = await chamar('job/cobrar', { token: ana.token, corpo: { id: job, mensagem: 'Segue a cobrança.', pix } });
+    confere('freela entrega a cobrança', r.ok === true, JSON.stringify(r));
+    r = await chamar('jobs', { token: bia.token });
+    confere('contratante recebe a cobrança com o PIX', r.jobs[0].status === 'cobrado' && r.jobs[0].cobranca_pix === pix && (await chamar('eu', { token: bia.token })).avisos.trabalhos === 1);
+    confere('freela não marca "paguei"', (await chamar('job/pagar', { token: ana.token, corpo: { id: job } })).status === 400);
+    confere('contratante informa o pagamento', (await chamar('job/pagar', { token: bia.token, corpo: { id: job } })).ok === true);
+    r = await chamar('job/receber', { token: ana.token, corpo: { id: job, recebeu: false } });
+    confere('freela diz que não entrou: volta a cobrado', r.ok && r.status === 'cobrado');
+    await chamar('job/pagar', { token: bia.token, corpo: { id: job } });
+    r = await chamar('job/receber', { token: ana.token, corpo: { id: job } });
+    confere('freela confirma o recebimento', r.ok && r.status === 'pago');
+    confere('pago não pode ser cancelado', (await chamar('job/cancelar', { token: bia.token, corpo: { id: job } })).status === 400);
+    // Trabalho que já aconteceu (data de ontem é aceita): os dois se avaliam
+    const ontemISO = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const jobOntem = (await chamar('job/convidar', { token: bia.token, corpo: { para: ana.usuario.id, job: trabalho({ data: ontemISO, vencimento: null }) } })).id;
+    await chamar('job/responder', { token: ana.token, corpo: { id: jobOntem, aceitar: true } });
+    confere('nota fora de 1 a 5 recusada', (await chamar('job/avaliar', { token: ana.token, corpo: { id: jobOntem, nota: 9 } })).status === 400);
+    confere('freela avalia o contratante', (await chamar('job/avaliar', { token: ana.token, corpo: { id: jobOntem, nota: 4, comentario: 'Pagou em dia.' } })).ok === true);
+    await chamar('job/avaliar', { token: ana.token, corpo: { id: jobOntem, nota: 5, comentario: 'Pagou em dia.' } });
+    await chamar('job/avaliar', { token: bia.token, corpo: { id: jobOntem, nota: 5 } });
+    r = await chamar(`avaliacoes?id=${bia.usuario.id}`, { token: caio.token });
+    confere('reputação: uma avaliação por trabalho, a última vale', r.ok && r.reputacao.n === 1 && r.reputacao.media === 5 && r.avaliacoes[0].quem === 'Ana Souza' && r.avaliacoes[0].como === 'freela', JSON.stringify(r));
+    confere('nota aparece no cartão da Rede', (await chamar('membros', { token: ana.token })).membros[0].reputacao?.media === 5);
+    r = (await chamar('jobs', { token: ana.token })).jobs.find(j => j.id === jobOntem);
+    confere('cada lado vê a nota que deu e a que recebeu', r.minha_nota === 5 && r.nota_recebida === 5);
+    const jobRecusado = (await chamar('job/convidar', { token: bia.token, corpo: { para: ana.usuario.id, job: trabalho() } })).id;
+    r = await chamar('job/responder', { token: ana.token, corpo: { id: jobRecusado, aceitar: false, motivo: 'Já tenho show nesse dia' } });
+    confere('convite recusado com motivo', r.ok && r.status === 'recusado' && (await chamar('jobs', { token: bia.token })).jobs.find(j => j.id === jobRecusado).motivo === 'Já tenho show nesse dia');
+    const jobCancelado = (await chamar('job/convidar', { token: bia.token, corpo: { para: ana.usuario.id, job: trabalho() } })).id;
+    await chamar('job/cancelar', { token: bia.token, corpo: { id: jobCancelado, motivo: 'Evento adiado' } });
+    confere('cancelamento mostra quem cancelou', (await chamar('jobs', { token: ana.token })).jobs.find(j => j.id === jobCancelado).motivo === 'Cancelado pelo contratante: Evento adiado');
+
     // ---- administração
     // ---- Patrocinadores: contagem de exibições e toques ----
     for (let i = 0; i < 3; i++) await chamar('patro/evento', { corpo: { id: 'audio-pro', tipo: 'v' } });

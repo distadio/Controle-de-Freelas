@@ -88,3 +88,30 @@ describe('ficha do contratante', () => {
         expect(habitoDePagamento(fichas[0])).toBeNull();
     });
 });
+
+describe('lembretes com hora marcada (app das lojas)', () => {
+    const agora = new Date('2026-11-30T12:00:00');
+    it('agenda a véspera às 18h e o dia às 9h, só no futuro e dentro do prazo', async () => {
+        const { lembretesAgendaveis } = await import('../lembreteService');
+        const lista = lembretesAgendaveis([
+            f({ id: 'a', data_evento: '2026-12-02', horario_inicio: '20:00', local: 'Clube' }),
+            f({ id: 'hoje', data_evento: '2026-11-30' }),
+            f({ id: 'longe', data_evento: '2027-03-01' }),
+            f({ id: 'v', data_evento: '2026-11-01', data_vencimento: '2026-12-05', valor: 300 }),
+        ], agora);
+        expect(lista.map(l => [l.titulo, l.quando.getHours(), l.quando.getDate()])).toEqual([
+            ['Amanhã às 20:00: Show', 18, 1],
+            ['Hoje às 20:00: Show', 9, 2],
+            ['Pagamento vence hoje: R$ 300,00', 9, 5],
+        ]);
+        expect(new Set(lista.map(l => l.id)).size).toBe(lista.length);
+        expect(lista.every(l => Number.isInteger(l.id) && l.id > 0)).toBe(true);
+    });
+    it('respeita o que foi desligado e inclui o DAS de quem declara MEI', async () => {
+        const { lembretesAgendaveis, LEMBRETES_PADRAO: P } = await import('../lembreteService');
+        const dados = [f({ id: 'a', data_evento: '2026-12-02', declara_mei: true })];
+        expect(lembretesAgendaveis(dados, agora, { ...P, freela: false, das: false })).toEqual([]);
+        const comDas = lembretesAgendaveis(dados, agora, { ...P, freela: false });
+        expect(comDas.map(l => l.titulo)).toContain('O DAS do MEI vence hoje');
+    });
+});

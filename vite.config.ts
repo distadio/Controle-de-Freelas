@@ -7,10 +7,15 @@ import { fileURLToPath } from 'node:url'
 const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf-8'))
 
 // https://vitejs.dev/config/
-export default defineConfig({
+// `vite build --mode nativo` gera o app que vai dentro do aplicativo das lojas (Capacitor):
+// caminhos relativos e sem service worker (o app já fica todo no aparelho).
+export default defineConfig(({ mode }) => {
+  const nativo = mode === 'nativo'
+  return {
   plugins: [
     react(),
     VitePWA({
+      disable: nativo,
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon.png', 'politica-privacidade.html', 'termos-servico.html', 'anuncie.html'],
       manifest: {
@@ -23,7 +28,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#0d0d0d', // fundo da abertura, nas cores da Pulo do Gato
-        theme_color: '#7c3aed',
+        theme_color: '#0d0d0d',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -46,7 +51,7 @@ export default defineConfig({
       },
     }),
   ],
-  base: '/app/',
+  base: nativo ? './' : '/app/',
   // Em desenvolvimento, o servidor das contas roda à parte (npm run api) e o Vite repassa os pedidos
   server: {
     proxy: {
@@ -67,4 +72,5 @@ export default defineConfig({
     cssCodeSplit: true,
     sourcemap: false,
   }
+}
 })

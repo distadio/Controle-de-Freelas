@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import BaseModal from './BaseModal';
 import { Freela } from '../../types';
 import { ConfigLembretes, Lembrete, permissaoDeAvisos, pedirPermissaoDeAvisos, avisarNoSistema } from '../../services/lembreteService';
+import { ehNativo } from '../../services/nativoService';
 
 interface LembretesModalProps {
     isOpen: boolean;
@@ -22,6 +23,7 @@ const OPCOES: { chave: 'freela' | 'vencimento' | 'entrega' | 'das'; icone: strin
 ];
 
 const LembretesModal: React.FC<LembretesModalProps> = ({ isOpen, onClose, config, onMudar, lembretes, freelas, onAbrirFreela, showToast }) => {
+    const nativo = ehNativo();
     const [permissao, setPermissao] = useState(permissaoDeAvisos());
 
     const alternarSistema = async () => {
@@ -34,7 +36,7 @@ const LembretesModal: React.FC<LembretesModalProps> = ({ isOpen, onClose, config
             return;
         }
         const ok = await pedirPermissaoDeAvisos();
-        setPermissao(permissaoDeAvisos());
+        setPermissao(ok && nativo ? 'granted' : permissaoDeAvisos());
         if (!ok) {
             showToast('Sem permissão, os lembretes continuam aparecendo só dentro do app.', 'error', 5000);
             return;
@@ -92,10 +94,12 @@ const LembretesModal: React.FC<LembretesModalProps> = ({ isOpen, onClose, config
                                 {permissao === 'indisponivel' ? 'Este navegador não tem notificações. No iPhone, adicione o app à Tela de Início primeiro.' : 'Mostra os avisos também como notificação do sistema.'}
                             </span>
                         </span>
-                        <input type="checkbox" checked={config.sistema && permissao === 'granted'} disabled={permissao === 'indisponivel'} onChange={alternarSistema} className="h-5 w-5 rounded text-orange-600 focus:ring-orange-500" />
+                        <input type="checkbox" checked={config.sistema && (nativo || permissao === 'granted')} disabled={permissao === 'indisponivel'} onChange={alternarSistema} className="h-5 w-5 rounded text-orange-600 focus:ring-orange-500" />
                     </label>
                     <p className="text-xs text-gray-600 bg-gray-50 rounded-lg p-2">
-                        Os lembretes aparecem <strong>quando você abre o app</strong>. Para ser avisado com o app fechado, use "Sincronizar com Google" no menu: o Google Agenda avisa na hora certa, mesmo sem abrir o app.
+                        {nativo
+                            ? <>Com a notificação do aparelho ligada, os lembretes tocam <strong>mesmo com o app fechado</strong>: a véspera do freela às 18h, e às 9h o dia do freela, do vencimento, da entrega e do DAS.</>
+                            : <>Os lembretes aparecem <strong>quando você abre o app</strong>. Para ser avisado com o app fechado, instale o app pela loja ou use "Sincronizar com Google" no menu: o Google Agenda avisa na hora certa.</>}
                     </p>
                 </section>
             </div>

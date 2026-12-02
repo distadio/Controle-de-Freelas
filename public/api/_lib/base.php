@@ -176,6 +176,9 @@ function cf_migrar(PDO $db): void
     if ($versao < 3) {
         cf_migrar_v3($db);
     }
+    if ($versao < 4) {
+        cf_migrar_v4($db); // comentários e contratação (extras.php)
+    }
 }
 
 // Versão 3: posts podem ser editados (guarda quando) e contam aberturas (só o total).
