@@ -232,6 +232,7 @@ const CartaoPost: React.FC<{
     const [mensagem, setMensagem] = useState('');
     const [comWhats, setComWhats] = useState(true);
     const [comEmail, setComEmail] = useState(false);
+    const [valorPedido, setValorPedido] = useState('');
     const [verInstagram, setVerInstagram] = useState(false);
     const [denunciando, setDenunciando] = useState(false);
     const [motivo, setMotivo] = useState('');
@@ -262,7 +263,7 @@ const CartaoPost: React.FC<{
         // Abre o WhatsApp/e-mail primeiro, ainda dentro do toque (senão o navegador bloqueia a janela)
         if (destino) window.open(destino.url, '_blank', 'noopener');
         if (registra) {
-            registrarInteresse(post.id, mensagem.trim(), comWhats ? (perfil?.whatsapp || '') : '', comEmail)
+            registrarInteresse(post.id, mensagem.trim(), comWhats ? (perfil?.whatsapp || '') : '', comEmail, valorPedido.trim())
                 .then(() => { if (!destino) showToast('Interesse enviado! O anunciante recebe seu nome e sua mensagem.'); })
                 .catch((e) => showToast(mensagemDoErro(e, 'Não foi possível registrar seu interesse.'), 'error'));
         }
@@ -319,6 +320,7 @@ const CartaoPost: React.FC<{
                 <div className="flex items-center gap-2 flex-wrap">
                     <span data-dica={`Tipo do post: ${tipo.rotulo.toLowerCase()}.`} className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${tipo.selo}`}>{tipo.icone} {tipo.rotulo}</span>
                     {post.patrocinado && <span data-dica="Post de um patrocinador do app, destacado no Mural." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Patrocinado</span>}
+                    {post.preenchida && <span data-dica="Quem publicou já encontrou alguém para esta vaga. Não dá mais para se candidatar." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-800 text-white">✓ Vaga preenchida</span>}
                     {post.exemplo && <span data-dica="Post de exemplo para mostrar como o Mural funciona. Não é uma oportunidade real." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">Exemplo</span>}
                     <span data-dica={post.autor.verificado ? 'Quem publicou. O ✓ indica que o administrador confirmou este parceiro.' : 'Quem publicou este post.'} className="text-[11px] text-gray-500 truncate">
                         {post.autor.nome}{post.autor.verificado ? ' ✓' : ''}
@@ -393,6 +395,12 @@ const CartaoPost: React.FC<{
                                 className="w-full p-2 border border-green-300 rounded-lg text-sm"
                             />
                         )}
+                        {registra && (post.tipo === 'freela' || post.tipo === 'vaga') && (
+                            <div data-dica="Opcional: quanto você pede por este trabalho. Só quem publicou vê, na lista de interessados.">
+                                <label htmlFor={`valor-${post.id}`} className="block text-[11px] font-semibold text-green-900 mb-0.5">Quanto você pede? <span className="font-normal">(opcional)</span></label>
+                                <input id={`valor-${post.id}`} value={valorPedido} onChange={(e) => setValorPedido(e.target.value)} maxLength={30} inputMode="text" className="w-full p-2 border border-green-300 rounded-lg text-sm" placeholder={post.valor ? `O anúncio diz: ${post.valor}` : 'Ex.: R$ 600 a diária'} />
+                            </div>
+                        )}
                         {registra && (
                             <div className="space-y-1.5">
                                 <p className="text-[11px] text-green-900">Seu nome e a mensagem entram na lista de interessados do anunciante. Quer deixar um contato?</p>
@@ -425,11 +433,12 @@ const CartaoPost: React.FC<{
                         {!meuPost && (canal || noServidor) && (
                             <button
                                 type="button"
+                                disabled={!!post.preenchida && !interessado}
                                 onClick={abrirInteresse}
                                 data-dica={interessado ? 'Você já avisou. Toque para enviar outra mensagem a quem publicou.' : 'Avisa quem publicou que você quer participar e abre a conversa.'}
-                                className={`flex-[1.5] py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap transition-colors ${interessado ? 'bg-green-100 text-green-800' : 'bg-green-600 hover:bg-green-700 text-white'}`}
+                                className={`flex-[1.5] py-2 px-1 rounded-lg text-[13px] leading-tight font-semibold whitespace-nowrap transition-colors ${interessado ? 'bg-green-100 text-green-800' : post.preenchida ? 'bg-gray-200 text-gray-500' : 'bg-green-600 hover:bg-green-700 text-white'}`}
                             >
-                                {interessado ? '✓ Enviado' : 'Tenho interesse'}
+                                {interessado ? '✓ Enviado' : post.preenchida ? 'Vaga preenchida' : 'Tenho interesse'}
                             </button>
                         )}
                         {post.data && (

@@ -339,12 +339,8 @@ function rota_job_convidar(): void
     $corpo = cf_corpo();
     $para = (int) ($corpo['para'] ?? 0);
     $j = is_array($corpo['job'] ?? null) ? $corpo['job'] : [];
-    $db = cf_db();
-    $q = $db->prepare('SELECT 1 FROM contatos c JOIN usuarios us ON us.id = ? WHERE c.status = \'aceito\' AND us.papel != \'bloqueado\'
-        AND ((c.de_id = ? AND c.para_id = ?) OR (c.de_id = ? AND c.para_id = ?))');
-    $q->execute([$para, $u['id'], $para, $para, $u['id']]);
-    if ($para === $u['id'] || !$q->fetchColumn()) {
-        cf_erro(403, 'nao_e_contato', 'Só dá para convidar quem já é seu contato na Rede.');
+    if (!cf_pode_convidar($u['id'], $para)) {
+        cf_erro(403, 'nao_e_contato', 'Só dá para convidar quem já é seu contato na Rede ou demonstrou interesse num post seu.');
     }
     $titulo = cf_linha($j['titulo'] ?? '', 90);
     if (mb_strlen($titulo) < 3) {
@@ -367,12 +363,9 @@ function rota_job_convidar(): void
     }
     $vencimento = cf_data($j['vencimento'] ?? null);
     cf_limite('job:' . $u['id'], 30, 86400);
-    $id = 'j' . bin2hex(random_bytes(8));
-    $db->prepare('INSERT INTO jobs (id, de_id, para_id, titulo, descricao, data, data_fim, hora_inicio, hora_fim, local, valor, vencimento, status, criado_em)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'convite\', ?)')
-        ->execute([$id, $u['id'], $para, $titulo, cf_txt($j['descricao'] ?? '', 800), $data, $dataFim,
-            cf_hora($j['hora_inicio'] ?? null), cf_hora($j['hora_fim'] ?? null), cf_linha($j['local'] ?? '', 100) ?: null,
-            $valor, $vencimento, time()]);
+    $id = cf_job_criar($u['id'], $para, ['titulo' => $titulo, 'descricao' => cf_txt($j['descricao'] ?? '', 800), 'data' => $data, 'data_fim' => $dataFim,
+        'hora_inicio' => cf_hora($j['hora_inicio'] ?? null), 'hora_fim' => cf_hora($j['hora_fim'] ?? null), 'local' => cf_linha($j['local'] ?? '', 100),
+        'valor' => $valor, 'vencimento' => $vencimento]);
     cf_ok(['id' => $id]);
 }
 
@@ -391,6 +384,7 @@ function rota_job_responder(): void
         'motivo' => $aceitar ? null : (cf_linha($corpo['motivo'] ?? '', 200) ?: null),
         'respondido_em' => time(),
     ]);
+    cf_escala_apos_job($j['id'], $aceitar ? 'aceito' : 'recusado');
     cf_ok(['status' => $aceitar ? 'aceito' : 'recusado']);
 }
 

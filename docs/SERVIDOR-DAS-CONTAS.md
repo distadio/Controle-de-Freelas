@@ -127,3 +127,17 @@ O banco de teste fica em `.dados-dev/` (fora do git); apagar a pasta zera tudo.
 Este servidor atende bem alguns milhares de contas. Passando disso, ou quando entrar
 contratação e pagamento, o plano é migrar para um serviço gerenciado (PRD, seção 8.2). As
 tabelas e as rotas já estão separadas de um jeito que facilita essa mudança.
+
+## Painel de quem contrata (versão 6 do banco)
+
+Arquivo `public/api/_lib/eventos.php`. Três tabelas novas, criadas sozinhas na primeira chamada depois da publicação:
+
+| Tabela | O que guarda | Quem vê |
+|---|---|---|
+| `eventos` | nome, cliente, local, datas, orçamento e avisos | só o dono |
+| `escala` | as vagas do evento: disciplina, função, cachê, horários e quem ocupa (conta do app, ligada a um trabalho, ou pessoa de fora com nome e WhatsApp) | só o dono; a pessoa com conta vê o convite em Trabalhos |
+| `ocorrencias` | atraso, falta, hora extra, elogio ou outro, por pessoa e evento | só quem registrou |
+
+Regras: só dá para escalar pelo app quem é contato aceito ou demonstrou interesse num post do contratante; vaga com convite enviado não muda função, cachê nem horário; tirar a pessoa cancela o convite e a avisa; vaga já paga não é removida. A vaga publicada no Mural passa pela mesma moderação dos outros posts. Excluir a conta apaga eventos, escalas e ocorrências junto.
+
+Rotas: `eventos`, `evento`, `evento/salvar`, `evento/remover`, `escala/salvar`, `escala/atribuir`, `escala/liberar`, `escala/situacao`, `escala/remover`, `escala/publicar`, `ocorrencia/salvar`, `ocorrencia/remover`, `perfil-publico`, `posts/preenchida`.

@@ -182,6 +182,9 @@ function cf_migrar(PDO $db): void
     if ($versao < 5) {
         cf_migrar_v5($db); // LinkedIn e Instagram no perfil (extras.php)
     }
+    if ($versao < 6) {
+        cf_migrar_v6($db); // painel do contratante: eventos, escala e ocorrências (eventos.php)
+    }
 }
 
 // Versão 3: posts podem ser editados (guarda quando) e contam aberturas (só o total).
@@ -688,6 +691,8 @@ function cf_post_saida(array $p, bool $dono = false): array
         'expira_em' => $p['expira_em'],
         'editado_em' => !empty($p['editado_em']) ? date('Y-m-d', (int) $p['editado_em']) : null,
         'origem' => 'servidor',
+        'preenchida' => !empty($p['preenchida']),
+        'vaga' => !empty($p['vaga_id']),
     ];
     if ($dono) {
         $saida['status'] = $p['status'];

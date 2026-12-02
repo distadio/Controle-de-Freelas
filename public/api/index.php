@@ -8,6 +8,7 @@ error_reporting(E_ALL);
 date_default_timezone_set('America/Sao_Paulo');
 require __DIR__ . '/_lib/base.php';
 require __DIR__ . '/_lib/extras.php';
+require __DIR__ . '/_lib/eventos.php';
 
 cf_cors();
 
@@ -26,6 +27,7 @@ $rotas = [
     'posts/editar' => ['POST', 'rota_post_editar'],
     'posts/vistos' => ['POST', 'rota_posts_vistos'],
     'posts/remover' => ['POST', 'rota_post_remover'],
+    'posts/preenchida' => ['POST', 'rota_post_preenchida'],
     'meus-posts' => ['GET', 'rota_meus_posts'],
     'interessados' => ['GET', 'rota_interessados'],
     'interesse' => ['POST', 'rota_interesse'],
@@ -44,6 +46,19 @@ $rotas = [
     'job/receber' => ['POST', 'rota_job_receber'],
     'job/avaliar' => ['POST', 'rota_job_avaliar'],
     'avaliacoes' => ['GET', 'rota_avaliacoes'],
+    'eventos' => ['GET', 'rota_eventos'],
+    'evento' => ['GET', 'rota_evento'],
+    'evento/salvar' => ['POST', 'rota_evento_salvar'],
+    'evento/remover' => ['POST', 'rota_evento_remover'],
+    'escala/salvar' => ['POST', 'rota_escala_salvar'],
+    'escala/atribuir' => ['POST', 'rota_escala_atribuir'],
+    'escala/liberar' => ['POST', 'rota_escala_liberar'],
+    'escala/situacao' => ['POST', 'rota_escala_situacao'],
+    'escala/remover' => ['POST', 'rota_escala_remover'],
+    'escala/publicar' => ['POST', 'rota_escala_publicar'],
+    'ocorrencia/salvar' => ['POST', 'rota_ocorrencia_salvar'],
+    'ocorrencia/remover' => ['POST', 'rota_ocorrencia_remover'],
+    'perfil-publico' => ['GET', 'rota_perfil_publico'],
     'admin/comentarios' => ['GET', 'rota_admin_comentarios'],
     'admin/comentario' => ['POST', 'rota_admin_comentario'],
     'membros' => ['GET', 'rota_membros'],
@@ -522,6 +537,19 @@ function rota_posts_vistos(): void
     cf_ok();
 }
 
+// O dono avisa que a vaga do post já foi preenchida (ou reabre): o post segue no Mural, sem aceitar novos interessados
+function rota_post_preenchida(): void
+{
+    $u = cf_usuario();
+    $corpo = cf_corpo();
+    $post = cf_post_do_pedido($corpo);
+    if ((int) $post['usuario_id'] !== $u['id'] && !$u['admin']) {
+        cf_erro(403, 'nao_e_seu', 'Esse post não é seu.');
+    }
+    cf_db()->prepare('UPDATE posts SET preenchida = ? WHERE id = ?')->execute([!empty($corpo['preenchida']) ? 1 : 0, $post['id']]);
+    cf_ok();
+}
+
 function rota_meus_posts(): void
 {
     $u = cf_usuario();
@@ -563,10 +591,12 @@ function rota_interessados(): void
             // Links públicos do perfil de quem se interessou, para o anunciante conhecer o trabalho da pessoa
             'linkedin' => ($i['p_linkedin'] ?? '') ?: null,
             'instagram' => ($i['p_instagram'] ?? '') ?: null,
+            'valor_proposto' => ($i['valor_proposto'] ?? '') ?: null,
             'quando' => (int) $i['criado_em'],
         ];
     }
-    cf_ok(['post' => ['id' => $post['id'], 'titulo' => $post['titulo']], 'interessados' => $lista]);
+    cf_ok(['post' => ['id' => $post['id'], 'titulo' => $post['titulo'], 'vaga_id' => !empty($post['vaga_id']) ? (int) $post['vaga_id'] : null,
+        'preenchida' => !empty($post['preenchida'])], 'interessados' => $lista]);
 }
 
 function rota_interesse(): void
@@ -580,11 +610,15 @@ function rota_interesse(): void
     if ((int) $post['usuario_id'] === $u['id']) {
         cf_erro(400, 'proprio', 'Esse post é seu.');
     }
+    if (!empty($post['preenchida'])) {
+        cf_erro(400, 'preenchida', 'Esta vaga já foi preenchida.');
+    }
     cf_limite('interesse:' . $u['id'], 60, 3600);
-    cf_db()->prepare('INSERT INTO interesses (post_id, usuario_id, mensagem, whatsapp, com_email, criado_em) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT (post_id, usuario_id) DO UPDATE SET mensagem = excluded.mensagem, whatsapp = excluded.whatsapp, com_email = excluded.com_email')
+    cf_db()->prepare('INSERT INTO interesses (post_id, usuario_id, mensagem, whatsapp, com_email, criado_em, valor_proposto) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (post_id, usuario_id) DO UPDATE SET mensagem = excluded.mensagem, whatsapp = excluded.whatsapp, com_email = excluded.com_email,
+            valor_proposto = excluded.valor_proposto')
         ->execute([$post['id'], $u['id'], cf_txt($corpo['mensagem'] ?? '', 500), cf_whats($corpo['whatsapp'] ?? ''),
-            !empty($corpo['com_email']) ? 1 : 0, time()]);
+            !empty($corpo['com_email']) ? 1 : 0, time(), cf_linha($corpo['valor_proposto'] ?? '', 30)]);
     cf_ok();
 }
 

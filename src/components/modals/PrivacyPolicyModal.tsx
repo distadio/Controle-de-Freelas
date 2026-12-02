@@ -66,7 +66,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 1º de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 2 de dezembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -104,6 +104,9 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
             <li><strong>Comentários:</strong> o que você escrever nos comentários de um post fica visível, com o seu nome, para todos que veem aquele post. Você pode apagar os seus; o autor do post e a administração também podem apagá-los</li>
             <li><strong>Trabalhos combinados pelo aplicativo:</strong> quando um contato convida você (ou você convida um contato) para um trabalho, guardamos o que foi combinado (título, detalhes, data, horário, local, valor e prazo de pagamento), a situação (aceito, recusado, cancelado, cobrado, pago), a mensagem de cobrança e o código PIX copia e cola que o freela enviar. Esses dados são vistos apenas pelas duas pessoas do trabalho</li>
             <li><strong>Avaliações:</strong> a nota de 1 a 5 e o comentário que você der a quem trabalhou com você aparecem, com o seu nome, no perfil dessa pessoa na Rede de contatos. A média das notas recebidas aparece no cartão de cada perfil</li>
+            <li><strong>Painel de quem contrata (Meus eventos):</strong> guardamos os eventos que você criar (nome, cliente, local, datas, orçamento e avisos), as vagas da equipe (disciplina, função, cachê e horários) e quem ocupa cada uma. Para pessoas que não usam o aplicativo, você anota apenas o nome e, se quiser, o WhatsApp: só anote dados de quem concordou em trabalhar com você. As ocorrências (atraso, falta, hora extra, elogio) são vistas somente por quem as registrou e não aparecem no perfil nem na nota pública de ninguém</li>
+            <li><strong>Valor pedido numa vaga:</strong> ao demonstrar interesse num freela ou vaga do Mural você pode informar quanto pede. Só quem publicou o post vê esse valor</li>
+            <li><strong>Página de perfil:</strong> quem encontra você na Rede, é seu contato, trabalhou com você ou recebeu o seu interesse num post vê a sua página de perfil: nome, cidade, áreas, funções, texto "sobre", links do LinkedIn e do Instagram que você informou, avaliações recebidas e a quantidade de trabalhos feitos pelo aplicativo. WhatsApp e e-mail não aparecem nessa página</li>
                             </ul>
                             <p className="text-sm text-gray-700 mb-4">
                                 <strong>Seus freelas, valores, clientes, invoices e relatórios não são enviados ao nosso servidor</strong>: continuam apenas no seu aparelho e, se você ativar o backup, no seu próprio Google Drive. A única exceção são os trabalhos combinados pelo aplicativo, descritos acima: o que foi combinado fica no servidor para que as duas pessoas vejam. Os lembretes (freela, vencimento, entrega e DAS) são calculados e agendados no seu próprio aparelho; nenhum servidor é avisado.
@@ -112,7 +115,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você. Para o autor de um post saber o alcance, contamos quantas vezes o post foi aberto no Mural, sem registrar quem abriu.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
-                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados e avaliações são apagados do servidor na hora.
+                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados, avaliações, eventos, escalas e ocorrências são apagados do servidor na hora.
                             </p>
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.4 Patrocinadores na tela de abertura</h3>
@@ -226,7 +229,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     ) : (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Termos de Uso</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 1º de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 2 de dezembro de 2026</p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">1. Aceitação dos Termos</h2>
                             <p className="text-sm text-gray-700 mb-4">
