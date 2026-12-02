@@ -37,7 +37,9 @@ const BaseModal: React.FC<BaseModalProps> = ({
     return (
         <div
             className={`fixed inset-0 bg-black/50 flex justify-center z-50 transition-opacity duration-300 ${telaCheia ? 'items-stretch p-0 sm:items-center sm:p-4' : 'items-center p-4'}`}
-            onClick={onClose}
+            // Tocar fora só fecha os avisos pequenos. Nas janelas cheias (formulários, listas) um toque
+            // sem querer no fundo fecharia tudo e levaria embora o que a pessoa estava preenchendo.
+            onClick={compacto ? onClose : undefined}
         >
             <div
                 role="dialog"
