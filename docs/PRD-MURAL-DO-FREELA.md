@@ -486,7 +486,7 @@ folga, a mensalidade do serviço gerenciado. Até lá tudo roda na Hostinger.
 | Login do Google dentro do app das lojas (conta, Drive e Agenda) | Não feito: depende de um ID de cliente Android criado no Google Cloud com a chave de assinatura |
 | Notificações disparadas pelo servidor (push) | Não feito: depende de um projeto no Firebase |
 | **Fase 5, pagamento dentro do app** com taxa | Não feito: depende de escolher e contratar um provedor de pagamento. Hoje o pagamento é por fora, com PIX copia e cola na cobrança |
-| Formulário do freela em duas etapas e máscara de R$ | Pendente: combinado para fazer junto com você |
+| Formulário do freela em duas etapas e máscara de R$ | Feito em 02/12/2026: etapa 1 com o essencial (dá para salvar nela), etapa 2 com os detalhes; obrigatórios só descrição, valor e data; tipo e categoria vêm do último freela; valor com ponto de milhar e vírgula para centavos. Bloqueio e festival seguem em tela única |
 
 ### 9.3 Como as fases 2 e 3 funcionam na hospedagem atual
 
@@ -520,7 +520,7 @@ Detalhes de operação, cópia de segurança e testes: [SERVIDOR-DAS-CONTAS.md](
 | PDF, planilha e compartilhar por plugins nativos | Pendente | 0 |
 | Modais em tela cheia, botão voltar do Android, área segura do iPhone | **Feito** (30/11/2026) | 0 |
 | "Desfazer" ao excluir, busca em todos os meses, teclado decimal no valor | **Feito** (30/11/2026) | 0 |
-| Formulário em duas etapas e valor com máscara de R$ | Pendente: combinado para fazer junto com você | 0 |
+| Formulário em duas etapas e valor com máscara de R$ | **Feito** (02/12/2026) | 0 |
 | Notificações de freela, vencimento, entrega e DAS | **Feito em parte** (30/11/2026): lembretes ao abrir o app. Com o app fechado: depende das lojas (push) | 0 e 2 |
 | Ficha do contratante | **Feito** (30/11/2026); o vínculo com a conta do Parceiro fica para a fase 4 | 3 |
 | Despesas por freela, recorrência mensal, visão de semana | **Feito** (30/11/2026) | 0 |
