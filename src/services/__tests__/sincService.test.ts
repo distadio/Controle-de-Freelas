@@ -112,3 +112,22 @@ describe('favoritos e fichas de contratantes na sincronização', () => {
         expect(lerExtras({ favoritos: [{ id: 'a', nome: 'A', dados: {} }, { nome: 'sem id' }] })?.favoritos).toHaveLength(1);
     });
 });
+
+describe('Meu caixa na sincronização', () => {
+    const custo = (id: string, updated: string, valor: number) => ({ id, nome: id, valor, periodo: 'mensal' as const, inicio: '2026-01', updated_at: updated });
+    it('junta custos e gastos; no mesmo custo vale o alterado por último; o apagado não volta', () => {
+        const r = mesclarDados(
+            dados({ extras: { custosFixos: [custo('net', '2026-12-02T10:00:00.000Z', 130)], metaCaixa: 0 }, excluidos: { velho: '2026-12-01T12:00:00.000Z' } }),
+            dados({ extras: { custosFixos: [custo('net', '2026-12-01T10:00:00.000Z', 120), custo('velho', '2026-11-01T10:00:00.000Z', 50)], gastosAvulsos: [{ id: 'g', descricao: 'Cabo', valor: 80, data: '2026-12-01', updated_at: '' }], metaCaixa: 3000 } }),
+            AGORA);
+        expect(r.dados.extras?.custosFixos?.map(c => [c.id, c.valor])).toEqual([['net', 130]]);
+        expect(r.dados.extras?.gastosAvulsos).toHaveLength(1);
+        expect(r.dados.extras?.metaCaixa).toBe(3000);
+    });
+    it('lerExtras descarta custo sem valor e meta inválida', () => {
+        const e = lerExtras({ custosFixos: [custo('a', '', 10), { id: 'b', nome: 'B', valor: 0, inicio: '2026-01' }, { nome: 'sem id', valor: 5 }], gastosAvulsos: 'x', metaCaixa: -1 });
+        expect(e?.custosFixos?.map(c => c.id)).toEqual(['a']);
+        expect(e?.gastosAvulsos).toBeUndefined();
+        expect(e?.metaCaixa).toBeUndefined();
+    });
+});

@@ -48,6 +48,8 @@ import AdminModal from './components/modals/AdminModal';
 import ContratantesModal from './components/modals/ContratantesModal';
 import TrabalhosModal from './components/modals/TrabalhosModal';
 import EventosModal from './components/modals/EventosModal';
+import CaixaModal from './components/modals/CaixaModal';
+import { CustoFixo, GastoAvulso, CHAVE_CUSTOS_FIXOS, CHAVE_GASTOS_AVULSOS, CHAVE_META_CAIXA } from './services/caixaService';
 import PerfilPublicoModal from './components/modals/PerfilPublicoModal';
 import type { Trabalho } from './services/contaService';
 import SemanaModal from './components/modals/SemanaModal';
@@ -76,9 +78,13 @@ const App: React.FC = () => {
     const [favoritos, setFavoritos] = useLocalStorage<Favorito[]>(CHAVE_FAVORITOS, []);
     const [notasContratantes, setNotasContratantes] = useLocalStorage<Record<string, NotasContratante>>(CHAVE_NOTAS_CONTRATANTES, {});
     const [clientesCobranca, setClientesCobranca] = useLocalStorage<Record<string, ClienteCobranca>>('controle_freelas_clientes_cobranca', {});
+    // Meu caixa: custos fixos, gastos avulsos e a retirada mensal desejada
+    const [custosFixos, setCustosFixos] = useLocalStorage<CustoFixo[]>(CHAVE_CUSTOS_FIXOS, []);
+    const [gastosAvulsos, setGastosAvulsos] = useLocalStorage<GastoAvulso[]>(CHAVE_GASTOS_AVULSOS, []);
+    const [metaCaixa, setMetaCaixa] = useLocalStorage<number>(CHAVE_META_CAIXA, 0);
     const extras = useMemo<ExtrasBackup>(
-        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca }),
-        [favoritos, notasContratantes, clientesCobranca],
+        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca, custosFixos, gastosAvulsos, metaCaixa }),
+        [favoritos, notasContratantes, clientesCobranca, custosFixos, gastosAvulsos, metaCaixa],
     );
     // Backup sem estes dados (versão antiga): fica o que já está no aparelho
     const aplicarExtras = useCallback((e?: ExtrasBackup) => {
@@ -86,7 +92,10 @@ const App: React.FC = () => {
         if (e.favoritos) setFavoritos(e.favoritos);
         if (e.contratantes) setNotasContratantes(e.contratantes);
         if (e.clientes) setClientesCobranca(e.clientes);
-    }, [setFavoritos, setNotasContratantes, setClientesCobranca]);
+        if (e.custosFixos) setCustosFixos(e.custosFixos);
+        if (e.gastosAvulsos) setGastosAvulsos(e.gastosAvulsos);
+        if (typeof e.metaCaixa === 'number') setMetaCaixa(e.metaCaixa);
+    }, [setFavoritos, setNotasContratantes, setClientesCobranca, setCustosFixos, setGastosAvulsos, setMetaCaixa]);
     // Favorito apagado (no formulário do freela) entra no registro de exclusões, para não voltar do Drive
     const favoritosAntes = useRef(favoritos);
     useEffect(() => {
@@ -95,6 +104,13 @@ const App: React.FC = () => {
             favoritosAntes.current = favoritos;
         }
     }, [favoritos, registrarTroca]);
+    // O mesmo para custos e gastos apagados em Meu caixa
+    const custosAntes = useRef(custosFixos);
+    const gastosAntes = useRef(gastosAvulsos);
+    useEffect(() => {
+        if (custosAntes.current !== custosFixos) { registrarTroca(custosAntes.current, custosFixos); custosAntes.current = custosFixos; }
+        if (gastosAntes.current !== gastosAvulsos) { registrarTroca(gastosAntes.current, gastosAvulsos); gastosAntes.current = gastosAvulsos; }
+    }, [custosFixos, gastosAvulsos, registrarTroca]);
 
     // Restaurar ou importar um backup troca a lista inteira: o que sai entra no registro de exclusões
     // e o que volta deixa de constar como excluído.
@@ -1133,6 +1149,21 @@ const App: React.FC = () => {
                 onRecebido={handleTrabalhoRecebido}
                 onAbrirRede={() => { setConvidarContato(null); setBuscaNaRede(''); abrirTelaConta('rede', false); }}
                 onMudou={conta.atualizar}
+                showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'caixa' && (
+            <CaixaModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                freelas={freelas}
+                custos={custosFixos}
+                setCustos={setCustosFixos}
+                gastos={gastosAvulsos}
+                setGastos={setGastosAvulsos}
+                meta={metaCaixa}
+                setMeta={setMetaCaixa}
                 showToast={showToast}
             />
         )}

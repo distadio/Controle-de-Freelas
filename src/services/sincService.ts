@@ -4,6 +4,7 @@ import type { Perfil } from './perfilService';
 import type { Favorito } from './favoritoService';
 import type { NotasContratante } from './contratanteService';
 import type { ClienteCobranca } from './invoiceService';
+import type { CustoFixo, GastoAvulso } from './caixaService';
 
 // Sincronização entre o aparelho e o Google Drive.
 //
@@ -70,6 +71,9 @@ export interface ExtrasBackup {
     favoritos?: Favorito[];
     contratantes?: Record<string, NotasContratante>; // WhatsApp e anotações da ficha
     clientes?: Record<string, ClienteCobranca>; // CNPJ, responsável e contato usados na invoice
+    custosFixos?: CustoFixo[]; // Meu caixa
+    gastosAvulsos?: GastoAvulso[];
+    metaCaixa?: number; // quanto a pessoa quer tirar por mês
 }
 
 // Aceita só o que tem o formato certo (arquivo importado ou backup antigo podem não ter nada disso)
@@ -81,6 +85,10 @@ export const lerExtras = (bruto: unknown): ExtrasBackup | undefined => {
     if (Array.isArray(b.favoritos)) extras.favoritos = (b.favoritos as Favorito[]).filter(f => f && typeof f.id === 'string' && typeof f.nome === 'string' && f.dados && typeof f.dados === 'object');
     if (registro(b.contratantes)) extras.contratantes = b.contratantes as Record<string, NotasContratante>;
     if (registro(b.clientes)) extras.clientes = b.clientes as Record<string, ClienteCobranca>;
+    const comValor = (i: { id?: unknown; valor?: unknown }) => !!i && typeof i.id === 'string' && typeof i.valor === 'number' && i.valor > 0;
+    if (Array.isArray(b.custosFixos)) extras.custosFixos = (b.custosFixos as CustoFixo[]).filter(c => comValor(c) && typeof c.nome === 'string' && typeof c.inicio === 'string');
+    if (Array.isArray(b.gastosAvulsos)) extras.gastosAvulsos = (b.gastosAvulsos as GastoAvulso[]).filter(g => comValor(g) && typeof g.descricao === 'string' && typeof g.data === 'string');
+    if (typeof b.metaCaixa === 'number' && b.metaCaixa >= 0) extras.metaCaixa = b.metaCaixa;
     return Object.keys(extras).length > 0 ? extras : undefined;
 };
 
@@ -89,6 +97,9 @@ export const mesclarExtras = (local: ExtrasBackup = {}, nuvem: ExtrasBackup = {}
     favoritos: mesclarLista(local.favoritos || [], nuvem.favoritos || [], ex, f => f.updated_at || ''),
     contratantes: { ...(nuvem.contratantes || {}), ...(local.contratantes || {}) },
     clientes: { ...(nuvem.clientes || {}), ...(local.clientes || {}) },
+    custosFixos: mesclarLista(local.custosFixos || [], nuvem.custosFixos || [], ex, c => c.updated_at || ''),
+    gastosAvulsos: mesclarLista(local.gastosAvulsos || [], nuvem.gastosAvulsos || [], ex, g => g.updated_at || ''),
+    metaCaixa: local.metaCaixa || nuvem.metaCaixa || 0, // vale a do aparelho; sem ela, a da nuvem
 });
 
 export interface DadosSinc {
@@ -109,7 +120,7 @@ const assinatura = (d: DadosSinc): string => {
     const chaves = (r: Record<string, unknown> = {}) => Object.keys(r).sort().map(k => [k, r[k]]);
     const e = d.extras || {};
     return JSON.stringify([ord(d.freelas), ord(d.bloqueios), ord(d.invoices), ord(d.compromissos), d.perfil,
-        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes)]);
+        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes), ord(e.custosFixos || []), ord(e.gastosAvulsos || []), e.metaCaixa || 0]);
 };
 
 export interface ResultadoSinc {
