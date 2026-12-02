@@ -279,6 +279,15 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                 <input id="perfilWhats" type="tel" inputMode="tel" value={p.whatsapp || ''} onChange={(e) => alterar({ whatsapp: e.target.value })} maxLength={20} className={inputClass} placeholder="11 99999-0000" />
                                 <p className="text-xs text-gray-500 mt-1">Só os contatos que você aceitar veem este número.</p>
                             </div>
+                            <div data-dica="Endereço do seu perfil no LinkedIn. Aparece no seu cartão da Rede e para o anunciante quando você registra interesse numa vaga.">
+                                <label htmlFor="perfilLinkedin" className={labelClass}>LinkedIn <span className="text-gray-400 font-normal">(opcional)</span></label>
+                                <input id="perfilLinkedin" type="url" inputMode="url" autoCapitalize="none" value={p.linkedin || ''} onChange={(e) => alterar({ linkedin: e.target.value })} maxLength={150} className={inputClass} placeholder="linkedin.com/in/seu-nome" />
+                            </div>
+                            <div data-dica="Seu @ do Instagram, para mostrar seu trabalho. Aparece junto com o LinkedIn.">
+                                <label htmlFor="perfilInstagram" className={labelClass}>Instagram <span className="text-gray-400 font-normal">(opcional)</span></label>
+                                <input id="perfilInstagram" type="text" autoCapitalize="none" value={p.instagram || ''} onChange={(e) => alterar({ instagram: e.target.value })} maxLength={150} className={inputClass} placeholder="@seuperfil" />
+                                <p className="text-xs text-gray-500 mt-1">LinkedIn e Instagram são públicos: aparecem no seu cartão da Rede e para quem recebe o seu "Tenho interesse".</p>
+                            </div>
                             <label data-dica="Marcado, os contatos que você aceitar também veem o e-mail da sua conta." className="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" checked={!!p.mostrar_email} onChange={(e) => alterar({ mostrar_email: e.target.checked })} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
                                 <span className="text-sm text-gray-700">Mostrar também meu e-mail aos contatos aceitos</span>

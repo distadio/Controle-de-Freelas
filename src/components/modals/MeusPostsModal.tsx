@@ -4,6 +4,7 @@ import EntrarNaConta from '../EntrarNaConta';
 import { useConta } from '../../contexts/ContaContext';
 import { TIPOS_POST, quandoPost, areasDoPost } from '../../services/muralService';
 import { whatsappNumero } from '../../services/subService';
+import LinksDoPerfil from '../LinksDoPerfil';
 import {
     PostDoDono, Interessado, meusPosts, removerPost, interessadosDoPost, interessadosCsv, quandoFoi, mensagemDoErro,
 } from '../../services/contaService';
@@ -83,7 +84,7 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
     const copiarLista = async () => {
         if (!interessados || !aberto) return;
         const texto = [`Interessados em "${aberto.titulo}" (${interessados.length})`, '',
-            ...interessados.map(i => [i.nome, i.cidade, i.whatsapp, i.email].filter(Boolean).join(' • ') + (i.mensagem ? `\n${i.mensagem}` : '')),
+            ...interessados.map(i => [i.nome, i.cidade, i.whatsapp, i.email, i.linkedin, i.instagram].filter(Boolean).join(' • ') + (i.mensagem ? `\n${i.mensagem}` : '')),
         ].join('\n');
         try {
             await navigator.clipboard.writeText(texto);
@@ -127,6 +128,7 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                             </div>
                                             {i.cidade && <p className="text-xs text-gray-600">📍 {i.cidade}</p>}
                                             {i.mensagem && <p className="text-sm text-gray-700 whitespace-pre-line">{i.mensagem}</p>}
+                                            <LinksDoPerfil linkedin={i.linkedin} instagram={i.instagram} nome={i.nome} />
                                             {(numero || i.email) ? (
                                                 <div className="flex gap-2 pt-1">
                                                     {numero && (

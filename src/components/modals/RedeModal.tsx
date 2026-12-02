@@ -4,6 +4,7 @@ import EntrarNaConta from '../EntrarNaConta';
 import { useConta } from '../../contexts/ContaContext';
 import { Perfil, AREAS, UFS, areaPorId, lugarDe } from '../../services/perfilService';
 import { whatsappNumero } from '../../services/subService';
+import LinksDoPerfil from '../LinksDoPerfil';
 import {
     Membro, Contatos, ItemContato, buscarMembros, buscarContatos, pedirContato, responderContato, removerContato, mensagemDoErro,
 } from '../../services/contaService';
@@ -47,6 +48,7 @@ const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode }> = ({ m, 
                 </div>
             </div>
             {m.sobre && <p className="text-sm text-gray-700 whitespace-pre-line">{m.sobre}</p>}
+            <LinksDoPerfil linkedin={m.linkedin} instagram={m.instagram} nome={m.nome} />
             {children}
         </li>
     );

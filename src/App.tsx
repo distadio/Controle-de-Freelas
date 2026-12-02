@@ -40,7 +40,7 @@ import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, acompanha
 import type { Perfil } from './services/perfilService';
 import type { PostDoDono } from './services/contaService';
 import { useConta } from './contexts/ContaContext';
-import { salvarPerfilNoServidor, avisarPostsVistos } from './services/contaService';
+import { salvarPerfilNoServidor, avisarPostsVistos, ErroApi } from './services/contaService';
 import PublicarModal from './components/modals/PublicarModal';
 import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
@@ -1031,7 +1031,9 @@ const App: React.FC = () => {
                     if (conta.usuario) {
                         salvarPerfilNoServidor(novo)
                             .then((salvo) => { setPerfil(salvo); conta.atualizar(); })
-                            .catch(() => showToast('Perfil salvo no aparelho, mas não foi possível enviar para a sua conta. Tente salvar de novo com internet.', 'error', 6000));
+                            .catch((e) => showToast(e instanceof ErroApi && e.status === 400
+                                ? `${e.message} O resto do perfil ficou salvo no aparelho.`
+                                : 'Perfil salvo no aparelho, mas não foi possível enviar para a sua conta. Tente salvar de novo com internet.', 'error', 7000));
                     }
                     showToast('Perfil salvo!');
                     setActiveModal(perfilVeioDoMural ? 'mural' : null);

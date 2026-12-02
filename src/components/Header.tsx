@@ -50,7 +50,7 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
              <div className="flex items-center gap-0.5 relative z-10">
                 <button
                     onClick={onOpenMural}
-                    className="relative p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70"
+                    className={`relative p-1.5 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70 ${muralNovos > 0 ? 'text-red-500 sino-avisando' : ''}`}
                     data-dica={muralNovos > 0 ? `Abre o Mural do Freela, com ${muralNovos} ${muralNovos === 1 ? 'novidade' : 'novidades'} para você ver.` : 'Abre o Mural do Freela, onde aparecem vagas e avisos de trabalho.'}
                     aria-label={muralNovos > 0 ? `Mural do Freela: ${muralNovos} ${muralNovos === 1 ? 'novidade' : 'novidades'}` : 'Mural do Freela'}
                 >
@@ -58,9 +58,12 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                         <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z" />
                     </svg>
                     {muralNovos > 0 && (
-                        <span data-dica="Quantidade de novidades que você ainda não viu no Mural." className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#ffbf05] text-black text-[10px] font-bold leading-4 text-center">
-                            {muralNovos > 9 ? '9+' : muralNovos}
-                        </span>
+                        <>
+                            <span className="sino-onda absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-red-500" aria-hidden="true" />
+                            <span data-dica="Quantidade de novidades e avisos que você ainda não viu: posts do Mural, pedidos de contato, interessados e trabalhos." className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-4 text-center ring-1 ring-black/40">
+                                {muralNovos > 9 ? '9+' : muralNovos}
+                            </span>
+                        </>
                     )}
                 </button>
                 <button
