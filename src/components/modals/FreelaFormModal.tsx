@@ -9,6 +9,7 @@ import {
 } from '../../services/bloqueioService';
 import { meOcupa, subVazio, normalizarSub, subsConhecidos, normalizarDespesas, totalDespesas, DESPESAS_COMUNS } from '../../services/subService';
 import { hojeLocal } from '../../services/statusService';
+import { mascararValor, textoDoValor, valorDoTexto } from '../../services/formatoService';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { CHAVE_FAVORITOS, Favorito, aplicarFavorito, favoritoDe, guardarFavorito, resumoFavorito } from '../../services/favoritoService';
 import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
@@ -63,6 +64,9 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     // Retrato do formulário ao abrir: se algo mudou, fechar pede confirmação (Esc, voltar e X)
     const inicialRef = useRef('');
     const retrato = (dados: Partial<Freela>, fim: string) => JSON.stringify([dados, fim]);
+    // Formulário do freela em duas etapas: 1 = o essencial, 2 = detalhes. Festival e bloqueio ficam em tela única.
+    const [etapa, setEtapa] = useState<1 | 2>(1);
+    const [valorTexto, setValorTexto] = useState('');
     const confirmadoRef = useRef(false);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -111,17 +115,25 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         setMotivo('');
         setDataFim(freelaToEdit?.data_fim || '');
         const today = hojeLocal();
+        setEtapa(1);
+        // Freela novo já vem com o tipo e a categoria do último lançado (costumam se repetir)
+        const ultimo = allFreelas.reduce<Freela | null>((m, f) => (!m || (f.created_at || '') > (m.created_at || '') ? f : m), null);
         const inicial: Partial<Freela> = freelaToEdit || {
             data_evento: selectedDate || today,
             data_vencimento: selectedDate || today,
-            tipo_servico: TipoServico.Show,
-            categoria: Categoria.Som,
+            tipo_servico: ultimo?.tipo_servico || TipoServico.Show,
+            categoria: ultimo?.categoria || Categoria.Som,
             declara_mei: false,
-            categoria_customizada: '',
+            categoria_customizada: ultimo?.categoria === 'outro' ? (ultimo.categoria_customizada || '') : '',
         };
+        setValorTexto(textoDoValor(inicial.valor));
         setFormData(inicial);
         inicialRef.current = retrato(inicial, freelaToEdit?.data_fim || '');
     }, [freelaToEdit, selectedDate, isOpen]);
+
+    useEffect(() => {
+        setValorTexto(atual => (valorDoTexto(atual) === (formData.valor || 0) ? atual : textoDoValor(formData.valor)));
+    }, [formData.valor]);
 
     // Qualquer alteração invalida mensagens e confirmações anteriores
     useEffect(() => {
@@ -197,15 +209,17 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         setFormData(prev => ({
             ...prev,
             [name]: type === 'checkbox' ? checked : value,
+            // Mudou a data do freela e o vencimento ainda era o mesmo dia (ou estava vazio): o vencimento acompanha
+            ...(name === 'data_evento' && !isEditing && (!prev.data_vencimento || prev.data_vencimento === prev.data_evento) ? { data_vencimento: value } : {}),
         }));
     };
 
+    // Valor com máscara: digitar "1500" mostra "1.500"; a vírgula abre os centavos
     const handleValorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        setFormData(prev => ({
-            ...prev,
-            valor: value === '' ? undefined : parseFloat(value)
-        }));
+        const texto = mascararValor(e.target.value, valorTexto);
+        setValorTexto(texto);
+        const numero = valorDoTexto(texto);
+        setFormData(prev => ({ ...prev, valor: numero > 0 ? numero : undefined }));
     };
 
     const despesas: DespesaFreela[] = formData.despesas || [];
@@ -441,6 +455,21 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
             return;
         }
         if (modo === 'bloqueio' && justificativa !== 'festival') return submitBloqueio();
+        if (!(formData.descricao || '').trim()) {
+            if (duasEtapas) setEtapa(1);
+            setErro(festivalMode ? 'Dê um nome ao festival.' : 'Escreva a descrição do freela.');
+            return;
+        }
+        if (!(formData.valor && formData.valor > 0)) {
+            if (duasEtapas) setEtapa(1);
+            setErro('Informe o valor.');
+            return;
+        }
+        if (formData.categoria === 'outro' && !(formData.categoria_customizada || '').trim()) {
+            if (duasEtapas) setEtapa(2);
+            setErro('Escreva qual é a categoria (você escolheu "Outro").');
+            return;
+        }
         if (festivalMode) return submitFestival();
         return submitFreela();
     };
@@ -480,6 +509,24 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
             ? (periodo === 'intervalo' && diasPeriodo > 1 ? `Bloquear ${diasPeriodo} dias` : 'Bloquear data')
             : 'Salvar Freela';
 
+    const duasEtapas = modo === 'freela' && !festivalMode;
+    const classeEtapa1 = !duasEtapas || etapa === 1 ? 'space-y-4' : 'hidden';
+    const classeEtapa2 = !duasEtapas || etapa === 2 ? 'space-y-4' : 'hidden';
+    const irParaEtapa = (n: 1 | 2) => {
+        setEtapa(n);
+        // A outra etapa começa do alto, como uma tela nova
+        requestAnimationFrame(() => formRef.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 }));
+    };
+    // O que já está preenchido na segunda etapa, para aparecer na primeira sem precisar abrir
+    const resumoDetalhes = [
+        formData.data_vencimento && formData.data_vencimento !== inicio ? `vence ${formatShortBR(formData.data_vencimento)}` : '',
+        formData.observacoes?.trim() ? 'com observações' : '',
+        despesas.length > 0 ? `${despesas.length} despesa${despesas.length > 1 ? 's' : ''}` : '',
+        sub?.nome ? `sub: ${sub.nome}` : '',
+        formData.declara_mei ? 'MEI' : '',
+        repetirSemanas > 0 ? `repete +${repetirSemanas}` : '',
+        salvarFav !== 'nao' ? 'vira favorito' : '',
+    ].filter(Boolean);
     const req = festivalMode; // no festival, todos os campos são obrigatórios (exceto observações)
     const ast = req ? ' *' : '';
 
@@ -487,7 +534,17 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         <BaseModal isOpen={isOpen} onClose={fecharComCuidado} title={titulo} titleIcon={modo === 'bloqueio' ? '🚫' : '📝'}>
             <form ref={formRef} onSubmit={handleSubmit} className="p-6 space-y-4">
 
-                {isNovo && (
+                {duasEtapas && (
+                    <div className="flex items-center justify-between gap-3" data-dica="O formulário tem duas partes: o essencial e os detalhes. Dá para salvar já na primeira.">
+                        <div className="flex items-center gap-1.5" aria-hidden="true">
+                            <span className={`h-1.5 w-8 rounded-full ${etapa === 1 ? 'bg-blue-600' : 'bg-gray-300'}`} />
+                            <span className={`h-1.5 w-8 rounded-full ${etapa === 2 ? 'bg-blue-600' : 'bg-gray-300'}`} />
+                        </div>
+                        <p className="text-xs font-semibold text-gray-600">{etapa === 1 ? 'Etapa 1 de 2 • o essencial' : 'Etapa 2 de 2 • detalhes'}</p>
+                    </div>
+                )}
+
+                {isNovo && etapa === 1 && (
                     <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl">
                         <button
                             type="button"
@@ -508,7 +565,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                     </div>
                 )}
 
-                {(modo === 'freela' || favoritoUsado?.duracaoDias) && !isEditing && favoritos.length > 0 && (
+                {(modo === 'freela' || favoritoUsado?.duracaoDias) && !isEditing && favoritos.length > 0 && (!duasEtapas || etapa === 1) && (
                     <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                             <span data-dica="Freelas que se repetem, guardados como modelo. Toque em um para preencher tudo de uma vez; depois é só revisar." className="text-sm font-bold text-gray-900">⭐ Usar um favorito</span>
@@ -612,13 +669,17 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 🎪 Todos os campos são obrigatórios. O <strong>cachê é único</strong> para todo o período e as datas ficam bloqueadas no calendário.
                             </div>
                         )}
+                        <div className={classeEtapa1}>
                         <div data-dica="Nome do freela para você reconhecer na agenda.">
                             <label htmlFor="descricao" className={labelClass}>{festivalMode ? 'Nome do festival *' : 'Descrição *'}</label>
-                            <input type="text" id="descricao" name="descricao" value={formData.descricao || ''} onChange={handleChange} maxLength={100} required className={inputClass} placeholder={festivalMode ? 'Ex: Rock in Rio' : 'Ex: Show no Bar do João'} />
+                            <input type="text" id="descricao" name="descricao" value={formData.descricao || ''} onChange={handleChange} maxLength={100} className={inputClass} placeholder={festivalMode ? 'Ex: Rock in Rio' : 'Ex: Show no Bar do João'} />
                         </div>
                         <div data-dica="Quanto você vai receber por este freela.">
                             <label htmlFor="valor" className={labelClass}>{festivalMode ? 'Cachê único do período (R$) *' : 'Valor (R$) *'}</label>
-                            <input type="number" inputMode="decimal" id="valor" name="valor" value={formData.valor || ''} onChange={handleValorChange} step="0.01" min="0.01" required className={inputClass} placeholder="0,00" />
+                            <div className="relative">
+                                <span className="absolute inset-y-0 left-3 flex items-center text-gray-500 font-semibold pointer-events-none" aria-hidden="true">R$</span>
+                                <input type="text" inputMode="decimal" autoComplete="off" id="valor" name="valor" value={valorTexto} onChange={handleValorChange} className={`${inputClass} pl-11 font-semibold`} placeholder="0,00" aria-label="Valor em reais" />
+                            </div>
                         </div>
                         {festivalMode ? (
                             <div>
@@ -656,7 +717,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 </div>
                                 <div data-dica={modoEntrega ? 'Dia limite para entregar o trabalho.' : 'Dia em que o freela acontece.'}>
                                     <label htmlFor="dataEvento" className={labelClass}>{modoEntrega ? 'Data de entrega (deadline) *' : 'Data do Evento *'}</label>
-                                    <input type="date" id="dataEvento" name="data_evento" value={inicio} onChange={handleChange} required className={inputClass} />
+                                    <input type="date" id="dataEvento" name="data_evento" value={inicio} onChange={handleChange} className={inputClass} />
                                 </div>
                             </>
                         )}
@@ -691,6 +752,27 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 {cargaHoraria}
                             </div>
                         )}
+                        <div data-dica="Onde o freela acontece. Locais já usados aparecem como sugestão.">
+                            <label htmlFor="local" className={labelClass}>Local{ast}</label>
+                            <input type="text" id="local" name="local" list="locais-sugeridos" value={formData.local || ''} onChange={handleChange} required={req} className={inputClass} placeholder="Ex: Teatro Municipal" />
+                            <datalist id="locais-sugeridos">
+                                {locais.map(l => <option key={l} value={l} />)}
+                            </datalist>
+                        </div>
+                        <div data-dica="Quem contratou você. Nomes já usados aparecem como sugestão.">
+                            <label htmlFor="contratante" className={labelClass}>Contratante{ast}</label>
+                            <input type="text" id="contratante" name="contratante" list="contratantes-sugeridos" value={formData.contratante || ''} onChange={handleChange} required={req} className={inputClass} placeholder="Ex: João Silva" />
+                            <datalist id="contratantes-sugeridos">
+                                {contratantes.map(c => <option key={c} value={c} />)}
+                            </datalist>
+                        </div>
+                            {duasEtapas && resumoDetalhes.length > 0 && (
+                                <button type="button" onClick={() => irParaEtapa(2)} data-dica="O que já está preenchido na segunda etapa. Toque para ver ou mudar." className="w-full text-left text-xs text-gray-700 bg-gray-100 rounded-lg p-2.5">
+                                    <span className="font-semibold text-gray-900">Nos detalhes:</span> {resumoDetalhes.join(' • ')}
+                                </button>
+                            )}
+                        </div>
+                        <div className={classeEtapa2}>
                         <div data-dica="Dia combinado para o contratante pagar você.">
                             <label htmlFor="dataVencimento" className={labelClass}>Vencimento do pagamento{ast}</label>
                             <input type="date" id="dataVencimento" name="data_vencimento" value={formData.data_vencimento || ''} onChange={handleChange} required={req} className={inputClass} />
@@ -710,23 +792,9 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                         {formData.categoria === 'outro' && (
                             <div data-dica="Escreva o nome da sua função, já que não está na lista.">
                                 <label htmlFor="categoria_customizada" className={labelClass}>Especifique a Categoria *</label>
-                                <input type="text" id="categoria_customizada" name="categoria_customizada" value={formData.categoria_customizada || ''} onChange={handleChange} required className={inputClass} placeholder="Ex: Roadie" />
+                                <input type="text" id="categoria_customizada" name="categoria_customizada" value={formData.categoria_customizada || ''} onChange={handleChange} className={inputClass} placeholder="Ex: Roadie" />
                             </div>
                         )}
-                        <div data-dica="Onde o freela acontece. Locais já usados aparecem como sugestão.">
-                            <label htmlFor="local" className={labelClass}>Local{ast}</label>
-                            <input type="text" id="local" name="local" list="locais-sugeridos" value={formData.local || ''} onChange={handleChange} required={req} className={inputClass} placeholder="Ex: Teatro Municipal" />
-                            <datalist id="locais-sugeridos">
-                                {locais.map(l => <option key={l} value={l} />)}
-                            </datalist>
-                        </div>
-                        <div data-dica="Quem contratou você. Nomes já usados aparecem como sugestão.">
-                            <label htmlFor="contratante" className={labelClass}>Contratante{ast}</label>
-                            <input type="text" id="contratante" name="contratante" list="contratantes-sugeridos" value={formData.contratante || ''} onChange={handleChange} required={req} className={inputClass} placeholder="Ex: João Silva" />
-                            <datalist id="contratantes-sugeridos">
-                                {contratantes.map(c => <option key={c} value={c} />)}
-                            </datalist>
-                        </div>
                         <div data-dica="Espaço livre para anotar detalhes do freela.">
                             <label htmlFor="observacoes" className={labelClass}>Observações</label>
                             <textarea id="observacoes" name="observacoes" value={formData.observacoes || ''} onChange={handleChange} rows={3} className={inputClass} placeholder="Informações adicionais..."></textarea>
@@ -873,10 +941,11 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                                 </p>
                             </div>
                         )}
+                        </div>
                     </>
                 )}
 
-                {mostraCamposFreela && (
+                {mostraCamposFreela && (!duasEtapas || etapa === 2) && (
                     <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-3 space-y-2">
                         <span data-dica="Guarda este freela como modelo. Na próxima vez, você escolhe o favorito e o formulário vem preenchido." className="block text-sm font-bold text-gray-900">⭐ Favorito</span>
                         <div className={`grid gap-1 bg-white border border-amber-200 p-1 rounded-lg ${favoritoUsado ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -917,13 +986,31 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
                 )}
                 </div>
 
-                <button
-                    type="submit"
-                    data-dica={festivalMode ? 'Grava este festival na sua agenda.' : modo === 'bloqueio' ? 'Bloqueia as datas escolhidas na sua agenda.' : 'Grava este freela na sua agenda.'}
-                    className={`w-full text-white py-3 rounded-lg transition-colors font-medium ${modo === 'bloqueio' && !festivalMode ? 'bg-gray-700 hover:bg-gray-800' : festivalMode ? 'bg-violet-600 hover:bg-violet-700' : 'bg-blue-600 hover:bg-blue-700'}`}
-                >
-                    {textoBotao}
-                </button>
+                {/* As chaves (key) são necessárias: sem elas o React reaproveita o botão "Mais detalhes" como o
+                    "Salvar" da etapa 2 no meio do clique, e o toque para avançar acaba salvando o freela. */}
+                {duasEtapas ? (
+                    <div className="grid grid-cols-2 gap-2 sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-white border-t border-gray-200" style={{ marginBottom: '-1.5rem' }}>
+                        {etapa === 1 ? (
+                            <>
+                                <button key="salvar-1" type="submit" data-dica="Grava este freela na sua agenda, com o que está preenchido." className="bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg transition-colors font-semibold">{textoBotao}</button>
+                                <button key="avancar" type="button" onClick={() => irParaEtapa(2)} data-dica="Vai para a segunda parte: vencimento, tipo, categoria, observações, despesas, sub, MEI, repetição e favorito." className="bg-gray-100 hover:bg-gray-200 text-gray-800 py-3 rounded-lg transition-colors font-semibold">Mais detalhes ›</button>
+                            </>
+                        ) : (
+                            <>
+                                <button key="voltar" type="button" onClick={() => irParaEtapa(1)} data-dica="Volta para a primeira parte, sem perder o que você preencheu." className="bg-gray-100 hover:bg-gray-200 text-gray-800 py-3 rounded-lg transition-colors font-semibold">‹ Voltar</button>
+                                <button key="salvar-2" type="submit" data-dica="Grava este freela na sua agenda." className="bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg transition-colors font-semibold">{textoBotao}</button>
+                            </>
+                        )}
+                    </div>
+                ) : (
+                    <button
+                        type="submit"
+                        data-dica={festivalMode ? 'Grava este festival na sua agenda.' : 'Bloqueia as datas escolhidas na sua agenda.'}
+                        className={`w-full text-white py-3 rounded-lg transition-colors font-medium ${festivalMode ? 'bg-violet-600 hover:bg-violet-700' : 'bg-gray-700 hover:bg-gray-800'}`}
+                    >
+                        {textoBotao}
+                    </button>
+                )}
             </form>
         </BaseModal>
     );
