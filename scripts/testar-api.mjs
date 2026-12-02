@@ -337,6 +337,97 @@ try {
     await chamar('job/cancelar', { token: bia.token, corpo: { id: jobCancelado, motivo: 'Evento adiado' } });
     confere('cancelamento mostra quem cancelou', (await chamar('jobs', { token: ana.token })).jobs.find(j => j.id === jobCancelado).motivo === 'Cancelado pelo contratante: Evento adiado');
 
+    // ---- painel do contratante: evento, escala, vaga no Mural, ocorrências
+    confere('eventos exigem conta', (await chamar('eventos')).status === 401);
+    confere('evento sem nome recusado', (await chamar('evento/salvar', { token: bia.token, corpo: { evento: { nome: '', data: amanha } } })).status === 400);
+    r = await chamar('evento/salvar', { token: bia.token, corpo: { evento: { nome: 'Festival de Verão', cliente: 'Prefeitura', local: 'Parque Central', data: amanha, orcamento: 5000 } } });
+    confere('evento criado', r.ok && /^e[a-f0-9]{16}$/.test(r.id), JSON.stringify(r));
+    const evento = r.id;
+    confere('outra conta não vê o evento', (await chamar(`evento?id=${evento}`, { token: ana.token })).status === 404 && (await chamar('eventos', { token: ana.token })).eventos.length === 0);
+    confere('vaga sem disciplina recusada', (await chamar('escala/salvar', { token: bia.token, corpo: { evento_id: evento, vaga: { area: 'x', funcao: 'PA' } } })).status === 400);
+    r = await chamar('escala/salvar', { token: bia.token, corpo: { evento_id: evento, vaga: { area: 'audio', funcao: 'Técnico de PA', cache: 600, chamada: '14:00', quantidade: 2 } } });
+    confere('duas vagas criadas de uma vez', r.ok && r.ids.length === 2, JSON.stringify(r));
+    const [vagaPA, vagaPA2] = r.ids;
+    r = await chamar('escala/salvar', { token: bia.token, corpo: { evento_id: evento, vaga: { area: 'iluminacao', funcao: 'Operador de luz', cache: 500, chamada: '15:00', nome_externo: 'Zeca da Luz', contato_externo: '11977776666' } } });
+    confere('vaga criada já com pessoa de fora do app', r.ok && r.ids.length === 1, JSON.stringify(r));
+    const vagaLuz = r.ids[0];
+    r = await chamar(`evento?id=${evento}`, { token: bia.token });
+    confere('evento mostra a escala e o resumo', r.ok && r.escala.length === 3 && r.evento.resumo.vagas === 3 && r.evento.resumo.abertas === 2 && r.evento.resumo.convidados === 1 && r.evento.resumo.confirmados === 0, JSON.stringify(r.evento.resumo));
+    confere('pessoa de fora aparece com nome e contato', r.escala.find(v => v.id === vagaLuz).pessoa.nome === 'Zeca da Luz' && r.escala.find(v => v.id === vagaLuz).pessoa.contato === '11977776666');
+    await chamar('escala/situacao', { token: bia.token, corpo: { id: vagaLuz, status: 'confirmado' } });
+    await chamar('escala/situacao', { token: bia.token, corpo: { id: vagaLuz, pago: true } });
+    r = (await chamar(`evento?id=${evento}`, { token: bia.token })).evento.resumo;
+    confere('de fora: confirmado e pago anotados à mão', r.confirmados === 1 && r.comprometido === 500 && r.pago === 500 && r.a_pagar === 0, JSON.stringify(r));
+
+    // Pessoa com conta: a vaga vira convite de trabalho
+    confere('não escala quem não é contato nem interessado', (await chamar('escala/atribuir', { token: bia.token, corpo: { id: vagaPA, membro_id: caio.usuario.id } })).status === 403);
+    r = await chamar('escala/atribuir', { token: bia.token, corpo: { id: vagaPA, membro_id: ana.usuario.id } });
+    confere('contato escalado', r.ok === true, JSON.stringify(r));
+    r = (await chamar('jobs', { token: ana.token })).jobs.find(j => j.titulo === 'Técnico de PA • Festival de Verão');
+    confere('a pessoa recebe o convite com os dados da vaga', !!r && r.status === 'convite' && r.valor === 600 && r.hora_inicio === '14:00' && r.local === 'Parque Central', JSON.stringify(r));
+    const jobDaVaga = r.id;
+    confere('vaga com convite não aceita outra pessoa', (await chamar('escala/atribuir', { token: bia.token, corpo: { id: vagaPA, nome_externo: 'Outro' } })).status === 400);
+    confere('situação da vaga com convite: convidado', (await chamar(`evento?id=${evento}`, { token: bia.token })).escala.find(v => v.id === vagaPA).status === 'convidado');
+    await chamar('job/responder', { token: ana.token, corpo: { id: jobDaVaga, aceitar: true } });
+    r = await chamar(`evento?id=${evento}`, { token: bia.token });
+    confere('aceite aparece na escala e no resumo', r.escala.find(v => v.id === vagaPA).status === 'confirmado' && r.evento.resumo.confirmados === 2 && r.evento.resumo.comprometido === 1100 && r.evento.resumo.a_pagar === 600, JSON.stringify(r.evento.resumo));
+    await chamar('job/cobrar', { token: ana.token, corpo: { id: jobDaVaga, mensagem: 'Segue.' } });
+    confere('cobrança recebida aparece no evento', (await chamar(`evento?id=${evento}`, { token: bia.token })).evento.resumo.cobrancas === 1);
+    await chamar('job/pagar', { token: bia.token, corpo: { id: jobDaVaga } });
+    await chamar('job/receber', { token: ana.token, corpo: { id: jobDaVaga } });
+    r = (await chamar(`evento?id=${evento}`, { token: bia.token })).evento.resumo;
+    confere('pagamento confirmado entra no pago do evento', r.pago === 1100 && r.a_pagar === 0, JSON.stringify(r));
+
+    // Vaga aberta publicada no Mural (pedido estruturado)
+    r = await chamar('escala/publicar', { token: bia.token, corpo: { id: vagaPA2, regiao: 'São Paulo, SP' } });
+    confere('vaga publicada vai para revisão', r.ok && r.status === 'pendente' && /^s[a-f0-9]{16}$/.test(r.post_id), JSON.stringify(r));
+    const postVaga = r.post_id;
+    confere('não publica a mesma vaga duas vezes', (await chamar('escala/publicar', { token: bia.token, corpo: { id: vagaPA2 } })).status === 400);
+    await chamar('admin/moderar', { token: admin.token, corpo: { id: postVaga, acao: 'aprovar' } });
+    r = (await chamar('posts')).posts.find(p => p.id === postVaga);
+    confere('post da vaga vem estruturado', !!r && r.vaga === true && r.preenchida === false && r.tipo === 'freela' && r.titulo === 'Técnico de PA para Festival de Verão' && r.valor === 'R$ 600,00' && r.hora === '14:00' && r.local === 'Parque Central' && r.areas[0] === 'audio', JSON.stringify(r));
+    await chamar('interesse', { token: caio.token, corpo: { post_id: postVaga, mensagem: 'Tenho PA próprio.', valor_proposto: 'R$ 650' } });
+    r = await chamar(`interessados?id=${postVaga}`, { token: bia.token });
+    confere('interessado manda o valor que pede', r.post.vaga_id === vagaPA2 && r.interessados[0].valor_proposto === 'R$ 650', JSON.stringify(r));
+    confere('interessado pode ser escalado sem ser contato', (await chamar('escala/atribuir', { token: bia.token, corpo: { id: vagaPA2, membro_id: caio.usuario.id } })).ok === true);
+    const jobCaio = (await chamar('jobs', { token: caio.token })).jobs[0].id;
+    confere('vaga só fica preenchida quando a pessoa aceita', (await chamar('posts')).posts.find(p => p.id === postVaga).preenchida === false);
+    await chamar('job/responder', { token: caio.token, corpo: { id: jobCaio, aceitar: true } });
+    confere('aceito: post marca vaga preenchida', (await chamar('posts')).posts.find(p => p.id === postVaga).preenchida === true);
+    confere('vaga preenchida não aceita novo interesse', (await chamar('interesse', { token: dani.token, corpo: { post_id: postVaga, mensagem: 'Eu!' } })).status === 400);
+    await chamar('escala/liberar', { token: bia.token, corpo: { id: vagaPA2, motivo: 'mudança de plano' } });
+    r = (await chamar('jobs', { token: caio.token })).jobs[0];
+    confere('tirar a pessoa cancela o convite e reabre a vaga', r.status === 'cancelado' && r.motivo === 'Cancelado pelo contratante: mudança de plano' && (await chamar('posts')).posts.find(p => p.id === postVaga).preenchida === false);
+    await chamar('posts/preenchida', { token: bia.token, corpo: { id: postVaga, preenchida: true } });
+    confere('dono marca a vaga como preenchida à mão', (await chamar('posts')).posts.find(p => p.id === postVaga).preenchida === true
+        && (await chamar('posts/preenchida', { token: ana.token, corpo: { id: postVaga, preenchida: false } })).status === 403);
+
+    // Ocorrências: só o contratante vê
+    confere('ocorrência sem tipo recusada', (await chamar('ocorrencia/salvar', { token: bia.token, corpo: { evento_id: evento, pessoa_id: ana.usuario.id, tipo: 'x' } })).status === 400);
+    await chamar('ocorrencia/salvar', { token: bia.token, corpo: { evento_id: evento, pessoa_id: ana.usuario.id, tipo: 'atraso', texto: 'Chegou 40 min depois da chamada.' } });
+    await chamar('ocorrencia/salvar', { token: bia.token, corpo: { evento_id: evento, pessoa_nome: 'Zeca da Luz', tipo: 'elogio', texto: 'Resolveu a pane no dimmer.' } });
+    r = await chamar(`evento?id=${evento}`, { token: bia.token });
+    confere('ocorrências aparecem no evento do dono', r.ocorrencias.length === 2 && r.ocorrencias.some(o => o.tipo === 'atraso' && o.pessoa_nome === 'Ana Souza'), JSON.stringify(r.ocorrencias));
+    confere('quem não é dono não registra ocorrência', (await chamar('ocorrencia/salvar', { token: ana.token, corpo: { evento_id: evento, pessoa_nome: 'X', tipo: 'falta' } })).status === 404);
+
+    // Perfil público
+    r = await chamar(`perfil-publico?id=${ana.usuario.id}`, { token: bia.token });
+    confere('perfil público: dados, reputação e histórico pelo app', r.ok && r.perfil.nome === 'Ana Souza' && r.perfil.linkedin === 'https://www.linkedin.com/in/ana-souza' && r.trabalhos_como_freela >= 1 && r.avaliacoes.length >= 1 && !('whatsapp' in r.perfil), JSON.stringify(r));
+    confere('contratante vê o próprio histórico com a pessoa', r.meu_historico.trabalhos >= 2 && r.meu_historico.ocorrencias.atraso === 1, JSON.stringify(r.meu_historico));
+    r = await chamar(`perfil-publico?id=${ana.usuario.id}`, { token: dani.token });
+    confere('terceiro vê o perfil, mas não as ocorrências dos outros', r.ok && !('meu_historico' in r));
+    confere('perfil fechado e sem relação não abre', (await chamar(`perfil-publico?id=${dani.usuario.id}`, { token: ana.token })).status === 404);
+    confere('o próprio perfil sempre abre', (await chamar(`perfil-publico?id=${dani.usuario.id}`, { token: dani.token })).eu === true);
+
+    // Remover vaga e evento
+    await chamar('escala/remover', { token: bia.token, corpo: { id: vagaPA2 } });
+    confere('remover a vaga tira o post do Mural', !(await chamar('posts')).posts.some(p => p.id === postVaga) && (await chamar(`evento?id=${evento}`, { token: bia.token })).escala.length === 2);
+    r = await chamar('evento/salvar', { token: bia.token, corpo: { evento: { nome: 'Evento de teste', data: amanha } } });
+    await chamar('escala/salvar', { token: bia.token, corpo: { evento_id: r.id, vaga: { area: 'audio', funcao: 'PA', cache: 100, membro_id: ana.usuario.id } } });
+    await chamar('evento/remover', { token: bia.token, corpo: { id: r.id } });
+    confere('remover o evento cancela os convites em aberto', (await chamar('jobs', { token: ana.token })).jobs.find(j => j.titulo === 'PA • Evento de teste').status === 'cancelado'
+        && (await chamar('eventos', { token: bia.token })).eventos.length === 1);
+
     // ---- administração
     // ---- Patrocinadores: contagem de exibições e toques ----
     for (let i = 0; i < 3; i++) await chamar('patro/evento', { corpo: { id: 'audio-pro', tipo: 'v' } });
