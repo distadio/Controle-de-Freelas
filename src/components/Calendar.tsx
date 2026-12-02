@@ -36,8 +36,14 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, co
         return acc;
     }, {} as { [key: string]: Freela[] });
 
-    // Dia com freela: fundo neutro e um ponto por freela, na cor da situação
-    // (verde pago, amarelo pendente, vermelho atrasado; azul-petróleo com sub; laranja prazo de entrega)
+    // Dia com freela: o quadrado inteiro fica na cor da situação (a pior do dia: atrasado, depois
+    // pendente, depois pago), levemente translúcido. Embaixo, um ponto por freela, na cor de cada um
+    // (verde pago, amarelo pendente, vermelho atrasado; azul-petróleo com sub; laranja prazo de entrega).
+    const corDoDia = (lista: Freela[]): string => {
+        if (lista.some(f => f.status === 'atrasada')) return 'bg-red-500/85 text-white hover:bg-red-500';
+        if (lista.some(f => f.status === 'pendente')) return 'bg-yellow-400/85 text-yellow-950 hover:bg-yellow-400';
+        return 'bg-green-500/85 text-white hover:bg-green-500';
+    };
     const corDoPonto = (f: Freela): string =>
         f.sub ? 'bg-teal-500' : f.entrega && !f.entrega.entregue ? 'bg-orange-500' : (statusDot[f.status] || statusDot.pendente);
     const situacaoTexto: Record<string, string> = { pago: 'pago', pendente: 'pendente', atrasada: 'atrasado' };
@@ -74,7 +80,7 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, co
                 ? `${festival.descricao} + ${dailyFreelas.length} freela(s) adicional(is)`
                 : festival.descricao;
         } else if (dailyFreelas.length > 0) {
-            cellClasses += ` bg-white text-gray-900 border border-gray-300 shadow-sm hover:bg-gray-100`;
+            cellClasses += ` ${corDoDia(dailyFreelas)}`;
         } else {
             cellClasses += ` bg-gray-100 hover:bg-gray-200 text-gray-700`;
         }
@@ -119,9 +125,9 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, co
                 ) : dailyFreelas.length > 0 && (
                     <div className="absolute bottom-1 left-0 right-0 flex gap-0.5 justify-center items-center">
                         {dailyFreelas.slice(0, 4).map(f => (
-                            <span key={f.id} className={`w-1.5 h-1.5 rounded-full ${corDoPonto(f)}`} data-dica={f.sub ? `${f.descricao}: sub ${f.sub.nome} no seu lugar.` : f.entrega ? `Entrega: ${f.descricao}${f.entrega.entregue ? ' (entregue)' : ''}.` : `${f.descricao}: ${situacaoTexto[f.status] || 'pendente'}.`} />
+                            <span key={f.id} className={`w-1.5 h-1.5 rounded-full ring-1 ring-white/90 ${corDoPonto(f)}`} data-dica={f.sub ? `${f.descricao}: sub ${f.sub.nome} no seu lugar.` : f.entrega ? `Entrega: ${f.descricao}${f.entrega.entregue ? ' (entregue)' : ''}.` : `${f.descricao}: ${situacaoTexto[f.status] || 'pendente'}.`} />
                         ))}
-                        {dailyFreelas.length > 4 && <span className="text-[8px] leading-none font-bold text-gray-500">+</span>}
+                        {dailyFreelas.length > 4 && <span className="text-[8px] leading-none font-bold">+</span>}
                     </div>
                 )}
             </div>
@@ -142,10 +148,10 @@ const Calendar: React.FC<CalendarProps> = ({ currentDate, freelas, bloqueios, co
             <div className="grid grid-cols-7 gap-1">
                 {calendarCells}
             </div>
-            <p className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-gray-500" data-dica="O que cada ponto do calendário quer dizer.">
-                <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500 align-middle" /> pago</span>
-                <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 align-middle" /> pendente</span>
-                <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 align-middle" /> atrasado</span>
+            <p className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-gray-500" data-dica="A cor do dia mostra a situação dos freelas: se houver mais de um, vale a mais urgente. Os pontinhos mostram cada freela.">
+                <span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-green-500/85 align-middle" /> pago</span>
+                <span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-yellow-400/85 align-middle" /> pendente</span>
+                <span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-red-500/85 align-middle" /> atrasado</span>
                 <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-teal-500 align-middle" /> com sub</span>
                 <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-orange-500 align-middle" /> entrega</span>
             </p>
