@@ -60,6 +60,9 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     const [salvarFav, setSalvarFav] = useState<'nao' | 'atualizar' | 'novo'>('nao');
     const [nomeFav, setNomeFav] = useState('');
     const [organizandoFav, setOrganizandoFav] = useState(false);
+    // Retrato do formulário ao abrir: se algo mudou, fechar pede confirmação (Esc, voltar e X)
+    const inicialRef = useRef('');
+    const retrato = (dados: Partial<Freela>, fim: string) => JSON.stringify([dados, fim]);
     const confirmadoRef = useRef(false);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -107,19 +110,17 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
         setPeriodo('dia');
         setMotivo('');
         setDataFim(freelaToEdit?.data_fim || '');
-        if (freelaToEdit) {
-            setFormData(freelaToEdit);
-        } else {
-            const today = hojeLocal();
-            setFormData({
-                data_evento: selectedDate || today,
-                data_vencimento: selectedDate || today,
-                tipo_servico: TipoServico.Show,
-                categoria: Categoria.Som,
-                declara_mei: false,
-                categoria_customizada: '',
-            });
-        }
+        const today = hojeLocal();
+        const inicial: Partial<Freela> = freelaToEdit || {
+            data_evento: selectedDate || today,
+            data_vencimento: selectedDate || today,
+            tipo_servico: TipoServico.Show,
+            categoria: Categoria.Som,
+            declara_mei: false,
+            categoria_customizada: '',
+        };
+        setFormData(inicial);
+        inicialRef.current = retrato(inicial, freelaToEdit?.data_fim || '');
     }, [freelaToEdit, selectedDate, isOpen]);
 
     // Qualquer alteração invalida mensagens e confirmações anteriores
@@ -130,6 +131,13 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     }, [formData, modo, justificativa, periodo, dataFim, repetirSemanas]);
 
     const inicio = formData.data_evento || '';
+
+    // Fechar com coisa preenchida e não salva: pergunta antes de jogar fora
+    const fecharComCuidado = () => {
+        const mexeu = retrato(formData, dataFim) !== inicialRef.current || motivo.trim() !== '';
+        if (mexeu && !window.confirm('Sair sem salvar? O que você preencheu será perdido.')) return;
+        onClose();
+    };
 
     // Preenche o formulário com o favorito, mantendo a data escolhida. Depois é só revisar e salvar.
     const usarFavorito = (fav: Favorito) => {
@@ -476,7 +484,7 @@ const FreelaFormModal: React.FC<FreelaFormModalProps> = ({
     const ast = req ? ' *' : '';
 
     return (
-        <BaseModal isOpen={isOpen} onClose={onClose} title={titulo} titleIcon={modo === 'bloqueio' ? '🚫' : '📝'}>
+        <BaseModal isOpen={isOpen} onClose={fecharComCuidado} title={titulo} titleIcon={modo === 'bloqueio' ? '🚫' : '📝'}>
             <form ref={formRef} onSubmit={handleSubmit} className="p-6 space-y-4">
 
                 {isNovo && (
