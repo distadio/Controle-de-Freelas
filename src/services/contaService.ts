@@ -51,6 +51,8 @@ export interface Interessado {
     mensagem: string;
     whatsapp: string | null;
     email: string | null;
+    linkedin?: string | null; // perfil profissional de quem se interessou
+    instagram?: string | null;
     quando: number; // segundos
 }
 
@@ -65,6 +67,8 @@ export interface Membro {
     funcoes: Record<string, string[]>;
     sobre: string;
     verificado: boolean;
+    linkedin?: string | null;
+    instagram?: string | null;
     reputacao?: Reputacao | null; // média das avaliações recebidas em trabalhos pelo app
     relacao?: 'nenhum' | 'pedido_enviado' | 'pedido_recebido' | 'contato';
 }
@@ -354,6 +358,6 @@ const celula = (v: string) => `"${v.replace(/"/g, '""').replace(/^([=+\-@])/, "'
 
 // Lista de interessados em CSV (abre no Excel e no Planilhas)
 export const interessadosCsv = (lista: Interessado[]): string =>
-    ['Nome;Cidade;WhatsApp;E-mail;Mensagem;Quando',
-        ...lista.map(i => [i.nome, i.cidade, i.whatsapp || '', i.email || '', i.mensagem.replace(/\s+/g, ' '), quandoFoi(i.quando)].map(celula).join(';')),
+    ['Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;Mensagem;Quando',
+        ...lista.map(i => [i.nome, i.cidade, i.whatsapp || '', i.email || '', i.linkedin || '', i.instagram || '', i.mensagem.replace(/\s+/g, ' '), quandoFoi(i.quando)].map(celula).join(';')),
     ].join('\r\n');

@@ -249,6 +249,18 @@ try {
     r = await chamar('contato/pedir', { token: ana.token, corpo: { para: bia.usuario.id } });
     confere('pedidos cruzados viram contato', r.ok && r.status === 'aceito');
 
+    // ---- LinkedIn e Instagram no perfil
+    const perfilAna = (await chamar('eu', { token: ana.token })).perfil; // mantém o resto do perfil como estava
+    r = await chamar('perfil', { token: ana.token, corpo: { perfil: { ...perfilAna, linkedin: 'javascript:alert(1)' } } });
+    confere('LinkedIn inválido recusado', r.status === 400 && r.erro === 'linkedin', JSON.stringify(r));
+    r = await chamar('perfil', { token: ana.token, corpo: { perfil: { ...perfilAna, linkedin: 'https://evil.com/linkedin.com/in/ana' } } });
+    confere('endereço de outro site recusado', r.status === 400, JSON.stringify(r));
+    r = await chamar('perfil', { token: ana.token, corpo: { perfil: { ...perfilAna, linkedin: 'linkedin.com/in/ana-souza/', instagram: '@ana.som' } } });
+    confere('aceita endereço sem https e @ do Instagram', r.ok && r.perfil.linkedin === 'https://www.linkedin.com/in/ana-souza' && r.perfil.instagram === 'https://www.instagram.com/ana.som', JSON.stringify(r.perfil));
+    confere('links aparecem no cartão da Rede', (await chamar('membros', { token: bia.token })).membros.find(m => m.nome === 'Ana Souza')?.linkedin === 'https://www.linkedin.com/in/ana-souza');
+    r = await chamar(`interessados?id=${postBia}`, { token: bia.token });
+    confere('anunciante vê o LinkedIn de quem se interessou', r.interessados.find(i => i.nome === 'Ana Souza')?.linkedin === 'https://www.linkedin.com/in/ana-souza', JSON.stringify(r.interessados));
+
     // ---- comentários nos posts
     confere('comentários abertos para leitura', (await chamar(`comentarios?id=${postBia}`)).comentarios?.length === 0);
     confere('comentar exige conta', (await chamar('comentario', { corpo: { post_id: postBia, texto: 'Oi' } })).status === 401);

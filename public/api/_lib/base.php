@@ -179,6 +179,9 @@ function cf_migrar(PDO $db): void
     if ($versao < 4) {
         cf_migrar_v4($db); // comentários e contratação (extras.php)
     }
+    if ($versao < 5) {
+        cf_migrar_v5($db); // LinkedIn e Instagram no perfil (extras.php)
+    }
 }
 
 // Versão 3: posts podem ser editados (guarda quando) e contam aberturas (só o total).
@@ -638,6 +641,8 @@ function cf_perfil_saida(?array $linha): ?array
         'conteudos' => cf_json($linha['conteudos'], []),
         'sobre' => $linha['sobre'],
         'whatsapp' => $linha['whatsapp'],
+        'linkedin' => $linha['linkedin'] ?? '',
+        'instagram' => $linha['instagram'] ?? '',
         'mostrar_email' => (bool) $linha['mostrar_email'],
         'visivel' => (bool) $linha['visivel'],
         'updated_at' => gmdate('Y-m-d\TH:i:s\Z', (int) $linha['atualizado_em']),

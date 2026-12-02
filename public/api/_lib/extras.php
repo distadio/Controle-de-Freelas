@@ -66,6 +66,47 @@ function cf_migrar_v4(PDO $db): void
     $db->commit();
 }
 
+// Versão 5: links do LinkedIn e do Instagram no perfil.
+function cf_migrar_v5(PDO $db): void
+{
+    $db->beginTransaction();
+    $db->exec('ALTER TABLE perfis ADD COLUMN linkedin TEXT NOT NULL DEFAULT \'\'');
+    $db->exec('ALTER TABLE perfis ADD COLUMN instagram TEXT NOT NULL DEFAULT \'\'');
+    $db->exec('PRAGMA user_version = 5');
+    $db->commit();
+}
+
+// Link de rede social do perfil. Aceita o endereço completo ou só o nome de usuário (com ou sem @)
+// e devolve sempre um endereço https do próprio site da rede. '' = vazio; null = inválido.
+function cf_rede_social($valor, string $rede): ?string
+{
+    $v = trim(is_string($valor) ? $valor : '');
+    if ($v === '') {
+        return '';
+    }
+    $dominio = $rede === 'linkedin' ? 'linkedin.com' : 'instagram.com';
+    if (preg_match('#^(https?://)?([a-z0-9-]+\.)*' . preg_quote($dominio, '#') . '/#i', $v)) {
+        $caminho = (string) parse_url(preg_match('#^https?://#i', $v) ? $v : 'https://' . $v, PHP_URL_PATH);
+        $caminho = trim($caminho, '/');
+    } else {
+        $caminho = ltrim($v, '@');
+        if ($rede === 'linkedin') {
+            $caminho = 'in/' . $caminho;
+        }
+    }
+    // Só letras, números e os sinais que essas redes usam em nomes de usuário e de empresa
+    if ($caminho === '' || strlen($caminho) > 120 || !preg_match('#^[A-Za-z0-9._%/-]+$#', $caminho) || strpos($caminho, '..') !== false) {
+        return null;
+    }
+    if ($rede === 'linkedin' && !preg_match('#^(in|company|school)/[^/]+$#', $caminho)) {
+        return null;
+    }
+    if ($rede === 'instagram' && strpos($caminho, '/') !== false) {
+        return null;
+    }
+    return 'https://www.' . $dominio . '/' . $caminho;
+}
+
 // Nome que aparece para os outros: o do perfil, ou o da conta
 function cf_nome_publico(int $usuarioId): string
 {

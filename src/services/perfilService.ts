@@ -18,6 +18,8 @@ export interface Perfil {
     // Só valem para quem entrou na conta (ficam no servidor):
     sobre?: string; // apresentação curta, mostrada na Rede de contatos
     whatsapp?: string; // só aparece para os contatos aceitos
+    linkedin?: string; // endereço do perfil; aparece no cartão da Rede e para quem recebe o seu interesse
+    instagram?: string; // idem
     mostrar_email?: boolean; // idem
     visivel?: boolean; // aparecer na busca da Rede de contatos
 }
@@ -139,6 +141,8 @@ export const normalizarPerfil = (p: Perfil): Perfil => {
         uf: p.uf && UFS.includes(p.uf) ? p.uf : '',
         sobre: (p.sobre || '').trim().slice(0, MAX_SOBRE),
         whatsapp: (p.whatsapp || '').replace(/\D/g, '').slice(0, 13),
+        linkedin: (p.linkedin || '').trim().slice(0, 150),
+        instagram: (p.instagram || '').trim().slice(0, 150),
         mostrar_email: !!p.mostrar_email,
         visivel: !!p.visivel,
     };

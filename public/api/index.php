@@ -233,18 +233,27 @@ function rota_perfil(): void
     $conteudos = cf_lista($p['conteudos'] ?? [], CF_CONTEUDOS);
     $sobre = cf_txt($p['sobre'] ?? '', 300);
     $whatsapp = cf_whats($p['whatsapp'] ?? '');
+    $linkedin = cf_rede_social($p['linkedin'] ?? '', 'linkedin');
+    if ($linkedin === null) {
+        cf_erro(400, 'linkedin', 'O LinkedIn não parece válido. Cole o endereço do seu perfil, como linkedin.com/in/seu-nome.');
+    }
+    $instagram = cf_rede_social($p['instagram'] ?? '', 'instagram');
+    if ($instagram === null) {
+        cf_erro(400, 'instagram', 'O Instagram não parece válido. Escreva o seu @ ou cole o endereço do perfil.');
+    }
     $mostrarEmail = !empty($p['mostrar_email']) ? 1 : 0;
     // Só aparece na busca quem tem nome e ao menos uma área
     $visivel = (!empty($p['visivel']) && $nome !== '' && $areas) ? 1 : 0;
 
-    cf_db()->prepare('INSERT INTO perfis (usuario_id, tipos, nome, cidade, uf, areas, funcoes, conteudos, sobre, whatsapp, mostrar_email, visivel, atualizado_em)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    cf_db()->prepare('INSERT INTO perfis (usuario_id, tipos, nome, cidade, uf, areas, funcoes, conteudos, sobre, whatsapp, mostrar_email, visivel, atualizado_em, linkedin, instagram)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (usuario_id) DO UPDATE SET tipos = excluded.tipos, nome = excluded.nome, cidade = excluded.cidade,
             uf = excluded.uf, areas = excluded.areas, funcoes = excluded.funcoes, conteudos = excluded.conteudos,
             sobre = excluded.sobre, whatsapp = excluded.whatsapp, mostrar_email = excluded.mostrar_email,
-            visivel = excluded.visivel, atualizado_em = excluded.atualizado_em')
+            visivel = excluded.visivel, atualizado_em = excluded.atualizado_em,
+            linkedin = excluded.linkedin, instagram = excluded.instagram')
         ->execute([$u['id'], json_encode($tipos), $nome, $cidade, $uf, json_encode($areas),
-            json_encode((object) $funcoes, JSON_UNESCAPED_UNICODE), json_encode($conteudos), $sobre, $whatsapp, $mostrarEmail, $visivel, time()]);
+            json_encode((object) $funcoes, JSON_UNESCAPED_UNICODE), json_encode($conteudos), $sobre, $whatsapp, $mostrarEmail, $visivel, time(), $linkedin, $instagram]);
     if ($nome !== '') {
         cf_db()->prepare('UPDATE usuarios SET nome = ? WHERE id = ?')->execute([$nome, $u['id']]);
     }
@@ -538,7 +547,7 @@ function rota_interessados(): void
     if ((int) $post['usuario_id'] !== $u['id'] && !$u['admin']) {
         cf_erro(403, 'nao_e_seu', 'Esse post não é seu.');
     }
-    $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, u.email AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf
+    $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, u.email AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf, pf.linkedin AS p_linkedin, pf.instagram AS p_instagram
         FROM interesses i JOIN usuarios u ON u.id = i.usuario_id LEFT JOIN perfis pf ON pf.usuario_id = u.id
         WHERE i.post_id = ? AND u.papel != \'bloqueado\' ORDER BY i.criado_em DESC LIMIT 500');
     $q->execute([$post['id']]);
@@ -551,6 +560,9 @@ function rota_interessados(): void
             'mensagem' => $i['mensagem'],
             'whatsapp' => $i['whatsapp'] ?: null,
             'email' => $i['com_email'] ? $i['u_email'] : null,
+            // Links públicos do perfil de quem se interessou, para o anunciante conhecer o trabalho da pessoa
+            'linkedin' => ($i['p_linkedin'] ?? '') ?: null,
+            'instagram' => ($i['p_instagram'] ?? '') ?: null,
             'quando' => (int) $i['criado_em'],
         ];
     }
@@ -620,6 +632,8 @@ function cf_cartao(array $linha): array
         'sobre' => $linha['sobre'],
         'verificado' => in_array($linha['papel'] ?? '', ['admin', 'verificado'], true),
         'reputacao' => cf_reputacao((int) $linha['usuario_id']),
+        'linkedin' => ($linha['linkedin'] ?? '') ?: null,
+        'instagram' => ($linha['instagram'] ?? '') ?: null,
     ];
 }
 
@@ -720,6 +734,8 @@ function rota_contatos(): void
             'sobre' => $c['sobre'] ?? '',
             'verificado' => in_array($c['papel'], ['admin', 'verificado'], true),
             'reputacao' => cf_reputacao($outroId),
+            'linkedin' => ($c['linkedin'] ?? '') ?: null,
+            'instagram' => ($c['instagram'] ?? '') ?: null,
         ];
         $item = ['contato_id' => (int) $c['contato_id'], 'membro' => $cartao, 'mensagem' => $c['mensagem'], 'quando' => (int) $c['criado_em']];
         if ($c['c_status'] === 'aceito') {
