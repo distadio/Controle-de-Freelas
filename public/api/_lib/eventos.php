@@ -636,6 +636,7 @@ function rota_perfil_publico(): void
         'trabalhos_como_contratante' => $feitos('de_id'),
         'posts_no_ar' => (int) $q->fetchColumn(),
         'avaliacoes' => $avaliacoes,
+        'pode_convidar' => cf_pode_convidar($u['id'], $id),
     ];
     // Meu histórico particular com esta pessoa (só eu vejo): quantas vezes a contratei e as ocorrências que anotei
     if (!$eu) {

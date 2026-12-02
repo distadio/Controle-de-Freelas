@@ -34,6 +34,8 @@ export interface PostMural {
     publicado_em: string; // YYYY-MM-DD
     expira_em?: string | null; // YYYY-MM-DD; depois disso some do mural
     editado_em?: string | null; // YYYY-MM-DD da última edição (posts do servidor)
+    preenchida?: boolean; // vaga já preenchida: segue no Mural, sem aceitar novos interessados
+    vaga?: boolean; // post gerado pela escala de um evento (pedido estruturado)
     comentarios?: number; // quantos comentários o post tem (posts do servidor)
     origem?: 'servidor'; // publicado por um parceiro pelo app (os do arquivo não têm este campo)
 }

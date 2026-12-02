@@ -17,6 +17,7 @@ interface PerfilModalProps {
     freelas: Freela[];
     onSave: (perfil: Perfil) => void;
     primeiroAcesso?: boolean; // convite na primeira entrada: mostra as boas-vindas e o "Agora não"
+    onVerPublico?: (usuarioId: number) => void; // abre a página de perfil como os outros veem
 }
 
 const TIPOS: { id: TipoPerfil; icone: string; titulo: string; desc: string }[] = [
@@ -29,7 +30,7 @@ const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
 const chip = (ativo: boolean) =>
     `px-3 py-2 rounded-full border-2 text-sm font-semibold transition-colors ${ativo ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
 
-const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, freelas, onSave, primeiroAcesso = false }) => {
+const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, freelas, onSave, primeiroAcesso = false, onVerPublico }) => {
     const [p, setP] = useState<Perfil>(() => perfil || perfilVazio());
     const [novaFuncao, setNovaFuncao] = useState<Record<string, string>>({});
     const [erro, setErro] = useState<string | null>(null);
@@ -269,6 +270,8 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                     <span className="block text-xs text-gray-600">Outras pessoas do setor encontram você pelo nome, cidade, área e função. Seu contato só aparece para quem você aceitar.</span>
                                 </span>
                             </label>
+
+                            {onVerPublico && <button type="button" onClick={() => onVerPublico(conta.usuario!.id)} data-dica="Mostra a sua página de perfil como os outros veem: áreas, funções, links, avaliações e trabalhos pelo app. Salve antes para ver as mudanças." className="w-full bg-white border border-gray-300 text-gray-800 py-2.5 rounded-lg text-sm font-semibold">👁 Ver minha página de perfil</button>}
 
                             <div data-dica="Uma frase sobre você, que aparece para quem vê seu perfil na Rede.">
                                 <label htmlFor="perfilSobre" className={labelClass}>Sobre você <span className="text-gray-400 font-normal">(opcional)</span></label>

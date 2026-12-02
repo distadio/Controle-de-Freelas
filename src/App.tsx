@@ -47,6 +47,8 @@ import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
 import ContratantesModal from './components/modals/ContratantesModal';
 import TrabalhosModal from './components/modals/TrabalhosModal';
+import EventosModal from './components/modals/EventosModal';
+import PerfilPublicoModal from './components/modals/PerfilPublicoModal';
 import type { Trabalho } from './services/contaService';
 import SemanaModal from './components/modals/SemanaModal';
 import LembretesModal from './components/modals/LembretesModal';
@@ -121,6 +123,8 @@ const App: React.FC = () => {
     const [postEmEdicao, setPostEmEdicao] = useState<PostDoDono | null>(null);
     const [buscaNaRede, setBuscaNaRede] = useState('');
     const [convidarContato, setConvidarContato] = useState<{ id: number; nome: string } | null>(null);
+    const [perfilPublicoId, setPerfilPublicoId] = useState<number | null>(null); // página de perfil aberta por cima da tela atual
+    const [trabalhosVeioDosEventos, setTrabalhosVeioDosEventos] = useState(false);
     const [interessadosVistos, setInteressadosVistos] = useLocalStorage<number>('controle_freelas_interessados_vistos', 0);
     // Compromissos sem cachê vindos do Mural (cursos, workshops): só marcam a agenda
     const [compromissos, setCompromissos] = useLocalStorage<Compromisso[]>('controle_freelas_compromissos', []);
@@ -1025,6 +1029,7 @@ const App: React.FC = () => {
                 perfil={perfil}
                 freelas={freelas}
                 primeiroAcesso={perfilPrimeiroAcesso}
+                onVerPublico={conta.disponivel ? setPerfilPublicoId : undefined}
                 onSave={(novo) => {
                     setPerfil(novo);
                     setPerfilPrimeiroAcesso(false);
@@ -1090,6 +1095,8 @@ const App: React.FC = () => {
                 onPublicar={() => { setPostEmEdicao(null); abrirPublicar(telaVeioDoMural); }}
                 onEditar={(post) => { setPostEmEdicao(post); setActiveModal('publicar'); }}
                 onMudou={() => { recarregarMural(); conta.atualizar(); }}
+                onVerPerfil={setPerfilPublicoId}
+                onConvidar={(membro) => { setConvidarContato(membro); setTelaVeioDoMural(false); setActiveModal('trabalhos'); }}
                 showToast={showToast}
             />
         )}
@@ -1101,6 +1108,7 @@ const App: React.FC = () => {
                 perfil={perfil}
                 buscaInicial={buscaNaRede}
                 onConvidar={(membro) => { setConvidarContato(membro); setActiveModal('trabalhos'); }}
+                onVerPerfil={setPerfilPublicoId}
                 onAbrirPerfil={() => { setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
                 showToast={showToast}
             />
@@ -1118,7 +1126,7 @@ const App: React.FC = () => {
         {activeModal === 'trabalhos' && (
             <TrabalhosModal
                 isOpen={true}
-                onClose={() => { setConvidarContato(null); setActiveModal(null); }}
+                onClose={() => { setConvidarContato(null); setActiveModal(trabalhosVeioDosEventos ? 'eventos' : null); setTrabalhosVeioDosEventos(false); }}
                 convidar={convidarContato}
                 freelas={freelas}
                 onAceito={handleTrabalhoAceito}
@@ -1126,6 +1134,26 @@ const App: React.FC = () => {
                 onAbrirRede={() => { setConvidarContato(null); setBuscaNaRede(''); abrirTelaConta('rede', false); }}
                 onMudou={conta.atualizar}
                 showToast={showToast}
+            />
+        )}
+
+        {activeModal === 'eventos' && (
+            <EventosModal
+                isOpen={true}
+                onClose={() => setActiveModal(null)}
+                onAbrirTrabalhos={() => { setConvidarContato(null); setTrabalhosVeioDosEventos(true); conta.atualizar(); setActiveModal('trabalhos'); }}
+                onAbrirPerfil={setPerfilPublicoId}
+                onAbrirRede={() => { setBuscaNaRede(''); abrirTelaConta('rede', false); }}
+                showToast={showToast}
+            />
+        )}
+
+        {perfilPublicoId !== null && (
+            <PerfilPublicoModal
+                usuarioId={perfilPublicoId}
+                onClose={() => setPerfilPublicoId(null)}
+                onEditar={() => { setPerfilPublicoId(null); setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
+                onConvidar={(membro) => { setPerfilPublicoId(null); setConvidarContato(membro); setTrabalhosVeioDosEventos(false); setActiveModal('trabalhos'); }}
             />
         )}
 
@@ -1301,7 +1329,7 @@ const App: React.FC = () => {
                     meiPopupShown={meiPopupShown}
                     setMeiPopupShown={setMeiPopupShown}
                 />
-                <FAB ocultar={conta.disponivel ? [] : ['rede', 'trabalhos']} onMenuClick={(action) => {
+                <FAB ocultar={conta.disponivel ? [] : ['rede', 'trabalhos', 'eventos']} onMenuClick={(action) => {
                     if (action === 'feedback') {
                         const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle & Freela: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');
@@ -1318,6 +1346,7 @@ const App: React.FC = () => {
                         return;
                     }
                     if (action === 'trabalhos') {
+                        setTrabalhosVeioDosEventos(false);
                         setConvidarContato(null);
                         conta.atualizar();
                         setActiveModal('trabalhos');
