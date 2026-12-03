@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode, useCallback } from 'react';
 import { GoogleUser } from '../types';
-import { initGoogleClient, signIn as googleSignIn, signOut as googleSignOut } from '../services/googleService';
+import { initGoogleClient, signIn as googleSignIn, signOut as googleSignOut, lembrarEmailGoogle, esquecerSessaoGoogle, EVENTO_GOOGLE_CONECTADO } from '../services/googleService';
 
 declare const gapi: any;
 
@@ -36,8 +36,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     picture: profile.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name || profile.email)}&background=6366f1&color=fff`
                 });
                 setIsLoggedIn(true);
+                lembrarEmailGoogle(profile.email || '');
+                // A conta do app aproveita o mesmo login (ver ContaContext)
+                window.dispatchEvent(new CustomEvent(EVENTO_GOOGLE_CONECTADO, { detail: tokenResponse.access_token }));
             } catch (error) {
                 console.error("❌ Error fetching user info:", error);
+                esquecerSessaoGoogle(); // a chave guardada não vale mais
                 setIsLoggedIn(false);
                 setUser(null);
             }

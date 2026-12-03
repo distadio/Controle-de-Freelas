@@ -66,7 +66,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 2 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 3 de dezembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -95,7 +95,8 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 O uso da conta é opcional. Sem ela, o aplicativo funciona normalmente e nada do que está descrito nesta seção é enviado ao nosso servidor. Ao entrar na conta com o Google, guardamos no nosso servidor:
                             </p>
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
-                                <li><strong>Identificação da conta:</strong> nome, e-mail e foto da sua Conta Google, usados para reconhecer você. Não recebemos sua senha, e o login desta conta não dá acesso ao seu Google Drive nem à sua Google Agenda</li>
+                                <li><strong>Identificação da conta:</strong> nome, e-mail e foto da sua Conta Google, usados para reconhecer você. Não recebemos sua senha. O aplicativo usa um login só: o mesmo acesso do Google entra na conta e liga, no seu aparelho, o backup no seu Google Drive e a sua Google Agenda. Nosso servidor usa esse acesso apenas no momento do login, para confirmar quem você é; ele não o guarda e não lê seu Drive nem sua Agenda</li>
+            <li><strong>Login lembrado no aparelho:</strong> para você não precisar entrar a cada visita, o navegador guarda o seu e-mail do Google e uma chave de acesso temporária (válida por cerca de uma hora e renovada quando você volta a usar o aplicativo). Esses dados ficam só no seu aparelho e são apagados quando você toca em Sair. Em um computador compartilhado, saia ao terminar</li>
                                 <li><strong>Perfil:</strong> tipo de perfil (Freela ou Parceiro), nome, cidade e estado, áreas de atuação, funções, texto de apresentação e, se você informar, o WhatsApp, o LinkedIn e o Instagram</li>
                                 <li><strong>O que você publica:</strong> os posts que você enviar ao Mural (texto, datas, local e os contatos que você colocar no post), que passam por moderação e ficam visíveis aos usuários das áreas escolhidas</li>
                                 <li><strong>Interesses:</strong> ao tocar em "Tenho interesse" em um post publicado pelo aplicativo, o anunciante recebe seu nome, sua cidade, a mensagem que você escreveu e os contatos que você escolher incluir</li>
@@ -229,7 +230,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     ) : (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Termos de Uso</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 2 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 3 de dezembro de 2026</p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">1. Aceitação dos Termos</h2>
                             <p className="text-sm text-gray-700 mb-4">

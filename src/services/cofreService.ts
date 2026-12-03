@@ -10,7 +10,7 @@ const BANCO = 'controle-freelas-cofre';
 const TABELA = 'kv';
 const PREFIXO = 'controle_freelas_';
 // Fora do cofre: cópias grandes que se refazem sozinhas e a sessão da conta
-const FORA = ['controle_freelas_backup_', 'controle_freelas_mural_cache', 'controle_freelas_conta_token'];
+const FORA = ['controle_freelas_backup_', 'controle_freelas_mural_cache', 'controle_freelas_conta_token', 'controle_freelas_google_sessao'];
 
 interface Registro { k: string; v: string; falhou?: boolean }
 

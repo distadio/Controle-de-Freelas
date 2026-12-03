@@ -464,6 +464,9 @@ try {
     confere('bloqueado perde a sessão', (await chamar('eu', { token: bia.token })).status === 401);
     confere('posts do bloqueado somem', !(await chamar('posts')).posts.some(p => p.autor.nome === 'Bia Produções'));
     confere('bloqueado some da rede', (await chamar('membros', { token: ana.token })).membros.length === 0);
+    r = await chamar('entrar', { corpo: { dev_email: 'ninguem@dev.local', so_existente: true } });
+    confere('login junto com o backup não cria conta nova', r.status === 404 && r.erro === 'sem_conta', JSON.stringify(r));
+    confere('login junto com o backup entra em conta que já existe', (await chamar('entrar', { corpo: { dev_email: 'ana@dev.local', so_existente: true } })).ok === true);
     confere('bloqueado não entra de novo', (await chamar('entrar', { corpo: { dev_email: 'bia@dev.local' } })).status === 403);
 
     // ---- remover post, sair e excluir conta

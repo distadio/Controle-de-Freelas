@@ -47,6 +47,7 @@ import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
 import ContratantesModal from './components/modals/ContratantesModal';
 import TrabalhosModal from './components/modals/TrabalhosModal';
+import BaseModal from './components/modals/BaseModal';
 import EventosModal from './components/modals/EventosModal';
 import CaixaModal from './components/modals/CaixaModal';
 import { CustoFixo, GastoAvulso, CHAVE_CUSTOS_FIXOS, CHAVE_GASTOS_AVULSOS, CHAVE_META_CAIXA } from './services/caixaService';
@@ -161,6 +162,15 @@ const App: React.FC = () => {
     const [meiPopupShown, setMeiPopupShown] = useLocalStorage<Record<string, boolean>>('controle_freelas_mei_avisos', {});
     const { user, isLoggedIn, signIn, signOut } = useAuth();
     const [isSyncing, setIsSyncing] = useState(false);
+    // Aviso, uma vez por aparelho, de que o login do Google fica lembrado aqui
+    const [avisoLoginLembrado, setAvisoLoginLembrado] = useLocalStorage<boolean>('controle_freelas_aviso_login_lembrado', false);
+    const [mostrarAvisoLogin, setMostrarAvisoLogin] = useState(false);
+    useEffect(() => {
+        if (isLoggedIn && !avisoLoginLembrado) {
+            setAvisoLoginLembrado(true);
+            setMostrarAvisoLogin(true);
+        }
+    }, [isLoggedIn, avisoLoginLembrado, setAvisoLoginLembrado]);
     const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasReconciledCloudRef = useRef(false);
     // Só depois de comparar local x nuvem o backup automático pode subir dados (senão sobrescreveria a nuvem)
@@ -1031,6 +1041,20 @@ const App: React.FC = () => {
         )}
 
         {toast && <Toast message={toast.message} type={toast.type} duracao={toast.duracao} acao={toast.acao} />}
+
+        {mostrarAvisoLogin && (
+            <BaseModal isOpen={true} onClose={() => setMostrarAvisoLogin(false)} title="Login lembrado" titleIcon="🔐" compacto applyPhoneAspectRatio={false}>
+                <div className="p-5 space-y-3">
+                    <p className="text-sm text-gray-800">Você entrou{user?.email ? <> como <strong>{user.email}</strong></> : ''}. <strong>Este aparelho vai lembrar do seu login</strong>: nas próximas visitas o app já abre conectado, sem pedir sua conta de novo.</p>
+                    <ul className="text-xs text-gray-600 space-y-1">
+                        <li>• De tempos em tempos o Google confirma o acesso: uma janelinha abre e fecha sozinha no seu primeiro toque.</li>
+                        <li>• O login fica guardado só neste navegador. Se você limpar os dados do navegador, entra de novo uma vez.</li>
+                        <li>• Em computador de outra pessoa, toque na sua foto no topo e em <strong>Sair</strong> ao terminar.</li>
+                    </ul>
+                    <button type="button" onClick={() => setMostrarAvisoLogin(false)} data-dica="Fecha este aviso. Ele aparece só uma vez neste aparelho." className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-lg font-semibold">Entendi</button>
+                </div>
+            </BaseModal>
+        )}
 
         <PrivacyPolicyModal
             isOpen={showPrivacyPolicy}
