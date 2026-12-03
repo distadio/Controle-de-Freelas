@@ -5,7 +5,8 @@
 // login de teste e percorre: contas, perfil, posts, moderação, interesses, denúncias e rede.
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +49,27 @@ const chamar = async (rota, { token, corpo, metodo } = {}) => {
     let json = null;
     try { json = await resposta.json(); } catch { /* resposta sem JSON */ }
     return { status: resposta.status, ...(json || {}) };
+};
+
+// PNG de verdade (w × h, uma cor), para testar o envio do logo
+const pngDataUrl = (w, h) => {
+    const crc = (buf) => {
+        let c = ~0;
+        for (const byte of buf) { c ^= byte; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
+        return (~c) >>> 0;
+    };
+    const bloco = (tipo, dados) => {
+        const t = Buffer.from(tipo, 'ascii');
+        const tam = Buffer.alloc(4); tam.writeUInt32BE(dados.length);
+        const c = Buffer.alloc(4); c.writeUInt32BE(crc(Buffer.concat([t, dados])));
+        return Buffer.concat([tam, t, dados, c]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+    const linhas = Buffer.alloc((w * 3 + 1) * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) linhas.set([14, 165, 233], y * (w * 3 + 1) + 1 + x * 3);
+    const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco('IHDR', ihdr), bloco('IDAT', deflateSync(linhas)), bloco('IEND', Buffer.alloc(0))]);
+    return `data:image/png;base64,${png.toString('base64')}`;
 };
 
 const esperarServidor = async () => {
@@ -232,6 +254,58 @@ try {
     await chamar('contato/pedir', { token: bia.token, corpo: { para: ana.usuario.id } });
     r = await chamar('contato/pedir', { token: ana.token, corpo: { para: bia.usuario.id } });
     confere('pedidos cruzados viram contato', r.ok && r.status === 'aceito');
+
+    // ---- Pedidos de patrocínio pela página Anuncie ----
+    const pedidoDe = (extra = {}) => ({
+        empresa: 'Áudio Pro', contato: 'Marina', whatsapp: '(11) 91234-5678', email: 'marina@audio.pro', site: 'https://audio.pro',
+        frase: 'Sistemas sem fio para técnicos.', cor: '#0EA5E9', mensagem: 'Queremos exclusividade em Áudio.', aceite: true,
+        interesse: { lotes: ['cartao', 'post', 'inventado'], publico: 'uf', areas: ['audio', 'nao-existe'], ufs: ['SP', 'XX'], periodo: 'trimestre', inicio: '2027-01-10' },
+        ...extra,
+    });
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ empresa: ' ' }) });
+    confere('pedido sem marca é recusado', r.status === 400 && r.erro === 'empresa', JSON.stringify(r));
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ whatsapp: '123', email: 'nao-e-email' }) });
+    confere('pedido sem contato é recusado', r.status === 400 && r.erro === 'contato', JSON.stringify(r));
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ aceite: false }) });
+    confere('pedido sem a autorização é recusado', r.status === 400 && r.erro === 'aceite', JSON.stringify(r));
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ logo: `data:image/png;base64,${Buffer.from('<?php echo 1; ?>').toString('base64')}` }) });
+    confere('arquivo que não é imagem é recusado', r.status === 400 && r.erro === 'imagem', JSON.stringify(r));
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ logo: 'data:image/svg+xml;base64,PHN2Zy8+' }) });
+    confere('SVG é recusado', r.status === 400 && r.erro === 'imagem', JSON.stringify(r));
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ site_web: 'http://spam' }) });
+    confere('robô no campo escondido recebe ok e não grava', r.ok === true && r.id === 'ok', JSON.stringify(r));
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ logo: pngDataUrl(40, 20) }) });
+    confere('pedido com logo é guardado sem pedir conta', r.ok === true && /^[a-f0-9]{16}$/.test(r.id || ''), JSON.stringify(r));
+    const pedidoId = r.id;
+    confere('logo fica fora do site, na pasta dos dados', readdirSync(join(dados, 'pedidos')).some(f => f === `${pedidoId}-logo.png`));
+    confere('pedidos são só da administração', (await chamar('admin/pedidos')).status === 401 && (await chamar('admin/pedidos', { token: ana.token })).status === 403);
+    confere('imagem do pedido é só da administração', (await chamar(`admin/pedido-imagem?id=${pedidoId}&tipo=logo`, { token: ana.token })).status === 403);
+    r = await chamar('admin/pedidos', { token: admin.token });
+    {
+        const p = (r.pedidos || [])[0] || {};
+        confere('admin vê o pedido limpo', r.ok && r.pedidos.length === 1 && p.empresa === 'Áudio Pro' && p.whatsapp === '11912345678' && p.cor === '#0ea5e9'
+            && p.tem_logo === true && p.tem_arte === false && p.status === 'novo'
+            && JSON.stringify(p.interesse.lotes) === '["cartao","post"]' && JSON.stringify(p.interesse.areas) === '["audio"]'
+            && JSON.stringify(p.interesse.ufs) === '["SP"]' && p.interesse.periodo === 'trimestre' && p.interesse.inicio === '2027-01-10', JSON.stringify(p));
+    }
+    r = await chamar(`admin/pedido-imagem?id=${pedidoId}&tipo=logo`, { token: admin.token });
+    confere('admin baixa o logo', r.ok && r.imagem === pngDataUrl(40, 20), (r.imagem || '').slice(0, 40));
+    confere('arte que não veio = 404', (await chamar(`admin/pedido-imagem?id=${pedidoId}&tipo=arte`, { token: admin.token })).status === 404);
+    r = await chamar('eu', { token: admin.token });
+    confere('sino do admin conta o pedido novo', r.avisos && r.avisos.pedidos_patrocinio === 1, JSON.stringify(r.avisos));
+    confere('resumo conta o pedido novo', (await chamar('admin/resumo', { token: admin.token })).pedidos_novos === 1);
+    r = await chamar('admin/pedido', { token: admin.token, corpo: { id: pedidoId, status: 'respondido' } });
+    confere('marcar como respondido', r.ok && (await chamar('eu', { token: admin.token })).avisos.pedidos_patrocinio === 0);
+    await chamar('admin/pedido', { token: admin.token, corpo: { id: pedidoId, status: 'arquivado' } });
+    confere('arquivado sai da lista principal', (await chamar('admin/pedidos', { token: admin.token })).pedidos.length === 0
+        && (await chamar('admin/pedidos?arquivados=1', { token: admin.token })).pedidos.length === 1);
+    r = await chamar('admin/pedido', { token: admin.token, corpo: { id: pedidoId, apagar: true } });
+    confere('apagar leva o pedido e o logo', r.ok && (await chamar('admin/pedidos?arquivados=1', { token: admin.token })).pedidos.length === 0
+        && !readdirSync(join(dados, 'pedidos')).some(f => f.startsWith(pedidoId)));
+    confere('pedido inexistente = 404', (await chamar('admin/pedido', { token: admin.token, corpo: { id: 'a'.repeat(16), status: 'novo' } })).status === 404);
+    let ultimoPedido = 200;
+    for (let i = 0; i < 6; i++) ultimoPedido = (await chamar('patro/pedido', { corpo: pedidoDe({ empresa: `Marca ${i}` }) })).status;
+    confere('limite diário de pedidos por visitante', ultimoPedido === 429, String(ultimoPedido));
 
     // ---- administração
     // ---- Patrocinadores: contagem de exibições e toques ----

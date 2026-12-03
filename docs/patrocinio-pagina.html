@@ -1,0 +1,535 @@
+<title>Patrocínio Controle de Freelas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: palco à noite — hero com o celular aberto na tela de abertura, depois seções em faixa única de leitura, credenciais de backstage para as áreas */
+:root {
+  --bg: #f4f5fa;
+  --surface: #ffffff;
+  --sunk: #e9ebf4;
+  --fg: #141629;
+  --muted: #565b78;
+  --line: #d9dcea;
+  --accent: #6d28d9;
+  --accent-soft: #ede7fb;
+  --on-accent: #ffffff;
+  --light: #e8920c;          /* luz de palco */
+  --stage: #0b0f26;          /* fundo do hero nos dois temas */
+  --stage-2: #1b1442;
+  --stage-fg: #f2f1fb;
+  --stage-muted: #b9b6d8;
+  --ok: #138a52;
+  --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0e1d; --surface: #151832; --sunk: #1c2040; --fg: #eceaf8; --muted: #a3a5c4;
+    --line: #2a2e52; --accent: #a98bf5; --accent-soft: #261d4d; --on-accent: #120b2c;
+    --light: #f5a524; --stage: #070a1c; --stage-2: #18103d; --stage-fg: #f2f1fb; --stage-muted: #b9b6d8;
+    --ok: #3ccf8e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0e1d; --surface: #151832; --sunk: #1c2040; --fg: #eceaf8; --muted: #a3a5c4;
+  --line: #2a2e52; --accent: #a98bf5; --accent-soft: #261d4d; --on-accent: #120b2c;
+  --light: #f5a524; --stage: #070a1c; --stage-2: #18103d; --stage-fg: #f2f1fb; --stage-muted: #b9b6d8;
+  --ok: #3ccf8e; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.6; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--light); outline-offset: 2px; border-radius: 6px; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ── HERO ── */
+.hero {
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 3.5rem);
+  padding-bottom: 4rem;
+  color: var(--stage-fg);
+  background:
+    radial-gradient(60% 70% at 78% 8%, rgba(245, 165, 36, .22), transparent 62%),
+    linear-gradient(180deg, var(--stage) 0%, var(--stage-2) 100%);
+  overflow: hidden;
+}
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr); gap: 3rem; align-items: center; }
+.eyebrow { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.hero .eyebrow { color: var(--light); }
+.hero h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(44px, 8vw, 88px); line-height: .92; letter-spacing: .005em; margin: .9rem 0 1.2rem; }
+.hero h1 em { font-style: normal; color: var(--light); }
+.hero .lead { font-size: 19px; color: var(--stage-muted); max-width: 32em; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 2rem; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; text-decoration: none; padding: 14px 22px; border-radius: 12px; border: 1px solid transparent; font-size: 15px; cursor: pointer; font-family: var(--body); }
+.btn-light { background: var(--light); color: #1a1100; }
+.btn-ghost { color: var(--stage-fg); border-color: rgba(255,255,255,.28); background: transparent; }
+.btn-ghost:hover { border-color: rgba(255,255,255,.6); }
+.btn-light:hover { filter: brightness(1.06); }
+
+/* celular com a tela de abertura */
+.phone { justify-self: center; width: min(300px, 100%); aspect-ratio: 9 / 18.5; max-width: 100%; border-radius: 40px; padding: 12px; background: #1d1f2e; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.55), 0 0 120px rgba(245,165,36,.18); }
+.screen { height: 100%; border-radius: 30px; overflow: hidden; background: linear-gradient(180deg, #070b1f 0%, #15113d 50%, #3b1d5e 100%); display: flex; flex-direction: column; padding: 26px 16px 16px; gap: 12px; color: #fff; }
+.screen .app { text-align: center; font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 22px; letter-spacing: .03em; }
+.screen .app small { display: block; font-family: var(--mono); font-weight: 500; font-size: 9px; letter-spacing: .2em; opacity: .65; }
+.offer { margin-top: auto; border-radius: 18px; background: #fff; color: #111; padding: 14px; display: grid; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); border-left: 5px solid var(--light); }
+.offer .tag { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #6b6f86; }
+.offer .brand { font-family: var(--display); font-weight: 900; font-size: 26px; text-transform: uppercase; line-height: 1; }
+.offer .phrase { font-size: 12.5px; line-height: 1.35; color: #333; }
+.offer .go { justify-self: start; background: #111; color: #fff; font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 8px; }
+.support { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.support span { border-radius: 8px; background: rgba(255,255,255,.1); border: 1px dashed rgba(255,255,255,.3); font-family: var(--mono); font-size: 8.5px; text-align: center; padding: 8px 2px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+.enter { text-align: center; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.14); border-radius: 10px; padding: 10px; }
+
+/* ── SEÇÕES ── */
+section.band { padding-block: 4.5rem; }
+section.band + section.band { border-top: 1px solid var(--line); }
+.sec-head { display: grid; gap: .6rem; margin-bottom: 2.2rem; max-width: 46rem; }
+.sec-head .eyebrow { color: var(--accent); }
+.sec-head h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(32px, 5vw, 52px); line-height: 1; }
+.sec-head p { color: var(--muted); font-size: 17px; }
+
+/* problema */
+.problem { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem 2.5rem; }
+.problem p { color: var(--muted); }
+.problem strong { color: var(--fg); display: block; font-size: 18px; margin-bottom: .35rem; }
+
+/* camadas */
+.layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.layer { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.layer .kind { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.layer h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 30px; line-height: 1; }
+.layer .role { color: var(--muted); font-size: 15px; }
+.layer ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; }
+.layer li { padding-left: 18px; position: relative; }
+.layer li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 2px; background: var(--accent); }
+.layer.main { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.privacy { margin-top: 20px; display: flex; gap: 14px; align-items: flex-start; background: var(--accent-soft); border-radius: 16px; padding: 18px 20px; }
+.privacy b { white-space: nowrap; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); padding-top: 2px; }
+
+/* credenciais */
+.passes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.pass { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 16px 16px; min-width: 0; }
+.pass::before { content: ""; position: absolute; top: 9px; left: 50%; width: 34px; height: 6px; margin-left: -17px; border-radius: 4px; background: var(--sunk); box-shadow: inset 0 1px 2px rgba(0,0,0,.18); }
+.pass .crew { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--light); font-weight: 700; }
+.pass h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 22px; line-height: 1.05; margin: 2px 0 6px; }
+.pass p { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.bubble-note { margin-top: 18px; color: var(--muted); font-size: 15px; max-width: 46rem; }
+.bubble-note strong { color: var(--fg); }
+
+/* espaços */
+.spaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.space { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 18px; align-items: start; }
+.mini { width: 74px; aspect-ratio: 9 / 17; border-radius: 12px; background: #15113d; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.mini i { display: block; border-radius: 4px; background: rgba(255,255,255,.14); }
+.mini .t { height: 6px; width: 60%; margin: 2px auto 0; }
+.mini .card { margin-top: auto; height: 34%; }
+.mini .row { height: 9%; }
+.mini .post { height: 16%; }
+.mini .hot { background: var(--light); }
+.space .where { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.space h3 { font-size: 20px; margin: 2px 0 6px; }
+.space p { color: var(--muted); font-size: 15px; }
+.space .who { margin-top: 10px; font-size: 13.5px; font-weight: 600; color: var(--fg); }
+
+/* tabela de encaixes */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
+th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); background: var(--sunk); font-weight: 700; }
+td:first-child { font-weight: 600; }
+
+/* entregas + relatório */
+.gets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 2.5rem; align-items: start; }
+.get-list { display: grid; gap: 18px; }
+.get-list div { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; }
+.check { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 13px; font-weight: 800; margin-top: 2px; }
+.get-list strong { display: block; }
+.get-list span { color: var(--muted); font-size: 15px; }
+.report { background: var(--stage); color: var(--stage-fg); border-radius: 18px; padding: 20px; font-family: var(--mono); font-size: 13px; line-height: 1.7; min-width: 0; }
+.report .rh { display: flex; justify-content: space-between; gap: 12px; color: var(--stage-muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,.14); padding-bottom: 10px; margin-bottom: 10px; }
+.report .ex { color: var(--light); }
+.report table { min-width: 0; font-size: 13px; }
+.report th, .report td { padding: 6px 4px; border-color: rgba(255,255,255,.1); background: transparent; color: var(--stage-fg); font-variant-numeric: tabular-nums; }
+.report th { color: var(--stage-muted); font-size: 10px; }
+.report td:not(:first-child), .report th:not(:first-child) { text-align: right; }
+.report .utm { margin-top: 12px; font-size: 11.5px; color: var(--stage-muted); word-break: break-all; }
+
+/* formatos */
+.formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.format { border-top: 3px solid var(--fg); padding-top: 14px; }
+.format h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 24px; line-height: 1; margin-bottom: 6px; }
+.format p { color: var(--muted); font-size: 15px; }
+.format.founder { border-top-color: var(--light); }
+.format.founder h3 { color: var(--light); }
+.weight-note { margin-top: 22px; color: var(--muted); font-size: 15px; }
+
+/* por que agora + próximas etapas */
+.why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2.5rem; margin-bottom: 3rem; }
+.why strong { display: block; font-size: 18px; margin-bottom: .3rem; }
+.why p { color: var(--muted); }
+.road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); }
+.step { padding: 20px; border-right: 1px solid var(--line); min-width: 0; }
+.step:last-child { border-right: 0; }
+.step .n { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.step h3 { font-size: 18px; margin: 4px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+.step.now { background: var(--accent-soft); }
+.step.now .n { color: var(--ok); }
+
+/* começar + final */
+.final { background: linear-gradient(180deg, var(--stage) 0%, var(--stage-2) 100%); color: var(--stage-fg); border-radius: 24px; padding: 40px 28px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem; align-items: center; margin-top: 3rem; }
+.final h2 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(34px, 5vw, 54px); line-height: .95; margin-bottom: .8rem; }
+.final p { color: var(--stage-muted); }
+.contact { display: grid; gap: 12px; }
+.number { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 14px 16px; }
+.number .lbl { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--stage-muted); display: block; }
+.number .val { font-family: var(--mono); font-size: 18px; font-weight: 700; user-select: all; }
+.copy { background: transparent; color: var(--stage-fg); border: 1px solid rgba(255,255,255,.3); border-radius: 10px; padding: 8px 12px; font: 600 13px var(--body); cursor: pointer; }
+.copy:hover { border-color: rgba(255,255,255,.6); }
+
+footer { padding-block: 2.5rem; color: var(--muted); font-size: 13px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .hero .wrap, .gets, .final { grid-template-columns: minmax(0, 1fr); }
+  .phone { width: min(260px, 100%); }
+  .layers, .spaces, .why { grid-template-columns: minmax(0, 1fr); }
+  .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step:nth-child(2) { border-right: 0; }
+  .step:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 480px) {
+  .road { grid-template-columns: minmax(0, 1fr); }
+  .step { border-right: 0; border-bottom: 1px solid var(--line); }
+  .step:last-child { border-bottom: 0; }
+  .space { grid-template-columns: minmax(0, 1fr); }
+  .mini { display: none; }
+  .final { padding: 30px 20px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .offer { animation: rise .7s cubic-bezier(.2,.8,.2,1) both .2s; }
+  @keyframes rise { from { transform: translateY(14px); } to { transform: none; } }
+}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Para marcas e empresas do setor de eventos</span>
+      <h1>A primeira tela de quem faz o <em>evento</em> acontecer</h1>
+      <p class="lead">O Controle de Freelas é o app em que técnicos, produtores e artistas organizam a agenda, os cachês, as cobranças e o MEI. Toda vez que alguém abre o app, a tela de abertura pode ser da sua marca, e falar só com a área que interessa a ela.</p>
+      <div class="cta-row">
+        <a class="btn btn-light" href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Quero%20saber%20como%20patrocinar%20o%20app%20Controle%20de%20Freelas." target="_blank" rel="noopener">Quero patrocinar</a>
+        <a class="btn btn-ghost" href="https://pulodogatoead.com.br/app/?demo-patrocinio" target="_blank" rel="noopener">Ver a abertura com marcas de exemplo</a>
+      </div>
+    </div>
+    <div class="phone" aria-label="Exemplo da tela de abertura do app com um oferecimento">
+      <div class="screen">
+        <div class="app">Controle de Freelas<small>agenda · cachês · MEI</small></div>
+        <div class="offer">
+          <span class="tag">Oferecimento · Áudio</span>
+          <span class="brand">Sua marca</span>
+          <span class="phrase">Microfones e sistemas sem fio com condição especial para técnicos.</span>
+          <span class="go">Ver ofertas</span>
+        </div>
+        <div class="support"><span>Apoio</span><span>Apoio</span><span>Apoio</span></div>
+        <div class="enter">Entrar no app</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">O problema</span>
+        <h2>Quem vive de freela vive de improviso</h2>
+      </div>
+      <div class="problem">
+        <p><strong>Vários contratantes por mês</strong>Produtoras, casas, locadoras e artistas, cada um pagando numa data, às vezes com um substituto no meio.</p>
+        <p><strong>Tudo espalhado</strong>Bloco de notas, WhatsApp, planilha e memória. Cachê esquecido é dinheiro que não volta.</p>
+        <p><strong>Oportunidade que não chega</strong>Cursos, vagas e lançamentos do setor circulam em grupos genéricos, misturados com tudo e raramente para a pessoa certa.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">O app</span>
+        <h2>Uma ferramenta que virou plataforma</h2>
+        <p>A ferramenta resolve o dia a dia sozinha, mesmo sem rede. É ela que traz o profissional e faz ele abrir o app todo dia. O espaço de patrocínio fica em cima dessa rotina.</p>
+      </div>
+      <div class="layers">
+        <article class="layer main">
+          <span class="kind">Uso diário</span>
+          <h3>Ferramenta</h3>
+          <p class="role">A agenda e o dinheiro do freela.</p>
+          <ul>
+            <li>Calendário com freelas, horários, locais e prazos de entrega</li>
+            <li>Bloqueio de datas e "sub no meu lugar" com o repasse</li>
+            <li>Sincronização com o Google Agenda</li>
+            <li>Dashboard: quem deve, caixa e previsão</li>
+            <li>Invoice em PDF com a logo do freela e cobrança por PIX</li>
+            <li>Controle do limite do MEI</li>
+          </ul>
+        </article>
+        <article class="layer">
+          <span class="kind">Oportunidades</span>
+          <h3>Mural do Freela</h3>
+          <p class="role">Cursos, vagas, freelas, workshops e novidades, só da área de cada um.</p>
+          <ul>
+            <li>"Tenho interesse" gera a lista de interessados para quem publicou</li>
+            <li>"Adicionar à agenda" leva o curso ou workshop ao calendário</li>
+            <li>Filtro por área e por estado</li>
+            <li>Escolas, produtoras e marcas publicam com aprovação</li>
+            <li>Sino de novidades no cabeçalho</li>
+          </ul>
+        </article>
+        <article class="layer">
+          <span class="kind">Relacionamento</span>
+          <h3>Rede de contatos</h3>
+          <p class="role">O setor se encontrando por área, função e cidade.</p>
+          <ul>
+            <li>Busca de profissionais por nome, função e estado</li>
+            <li>Aparecer na rede é escolha de cada um</li>
+            <li>Contato liberado só depois do aceite</li>
+            <li>Base para convite, contratação e avaliação no app</li>
+          </ul>
+        </article>
+      </div>
+      <div class="privacy">
+        <b>Privacidade</b>
+        <p>Freelas, valores, clientes e invoices ficam no aparelho do profissional, com backup opcional no Google Drive dele. Ele confia no app e usa de verdade, todo dia.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">O público</span>
+        <h2>Doze áreas, uma credencial para cada</h2>
+        <p>Cada profissional informa no perfil a área e as funções em que trabalha. O app sugere a área a partir dos freelas que ele já lançou.</p>
+      </div>
+      <div class="passes">
+        <div class="pass"><span class="crew">Crew</span><h3>Áudio</h3><p>Técnico de PA, monitor, RF, gravação, mixagem e masterização</p></div>
+        <div class="pass"><span class="crew">Crew</span><h3>Iluminação</h3><p>Iluminador, operador, programador de console, eletricista de palco</p></div>
+        <div class="pass"><span class="crew">Crew</span><h3>Vídeo e LED</h3><p>Operador de corte, painel de LED, mapping, câmera ao vivo, transmissão</p></div>
+        <div class="pass"><span class="crew">Crew</span><h3>Palco e estrutura</h3><p>Diretor de palco, roadie, backline, rigger, cenotécnico</p></div>
+        <div class="pass"><span class="crew">Produção</span><h3>Produção</h3><p>Produtor executivo, técnico, de campo, coordenador, tour manager</p></div>
+        <div class="pass"><span class="crew">Artista</span><h3>Artistas e performance</h3><p>Músico, cantor, DJ, ator, apresentador, dançarino</p></div>
+        <div class="pass"><span class="crew">Crew</span><h3>Foto e filmagem</h3><p>Fotógrafo, videomaker, operador de drone</p></div>
+        <div class="pass"><span class="crew">Crew</span><h3>Pós-produção</h3><p>Editor de vídeo, colorista, motion, editor de áudio</p></div>
+        <div class="pass"><span class="crew">Serviço</span><h3>Bar e alimentação</h3><p>Garçom, bartender, cozinha e copa, maître</p></div>
+        <div class="pass"><span class="crew">Staff</span><h3>Segurança e brigada</h3><p>Bombeiro civil, segurança, controle de acesso, socorrista</p></div>
+        <div class="pass"><span class="crew">Staff</span><h3>Recepção e promoção</h3><p>Recepcionista, promotor, credenciamento, cerimonialista</p></div>
+        <div class="pass"><span class="crew">Apoio</span><h3>Logística e apoio</h3><p>Motorista, técnico de gerador, montagem e decoração</p></div>
+      </div>
+      <p class="bubble-note"><strong>Isso nenhuma mídia genérica oferece:</strong> falar com os técnicos de áudio de São Paulo, e não com um público anônimo. A campanha também pode ser limitada a um ou mais estados.</p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Os espaços</span>
+        <h2>Onde a sua marca aparece</h2>
+        <p>A tela de abertura é o espaço principal: todo profissional passa por ela cada vez que abre o app. Dá para contratar um espaço ou combinar.</p>
+      </div>
+      <div class="spaces">
+        <article class="space">
+          <div class="mini" aria-hidden="true"><i class="t"></i><i class="card hot"></i><i class="row"></i></div>
+          <div>
+            <span class="where">Abertura</span>
+            <h3>Oferecimento global</h3>
+            <p>O cartão principal da abertura, com logo, arte, frase e botão para o seu site.</p>
+            <p class="who">Quem vê: todos os profissionais</p>
+          </div>
+        </article>
+        <article class="space">
+          <div class="mini" aria-hidden="true"><i class="t"></i><i class="card hot"></i><i class="row"></i></div>
+          <div>
+            <span class="where">Abertura</span>
+            <h3>Oferecimento de nicho</h3>
+            <p>O mesmo cartão, mostrado só para quem trabalha na área da sua marca.</p>
+            <p class="who">Quem vê: a área escolhida, e se quiser só em alguns estados</p>
+          </div>
+        </article>
+        <article class="space">
+          <div class="mini" aria-hidden="true"><i class="t"></i><i class="card"></i><i class="row hot"></i></div>
+          <div>
+            <span class="where">Abertura</span>
+            <h3>Apoio</h3>
+            <p>Sua marca na faixa de apoiadores, logo abaixo do oferecimento, com link para o seu site.</p>
+            <p class="who">Quem vê: todos, ou só uma área</p>
+          </div>
+        </article>
+        <article class="space">
+          <div class="mini" aria-hidden="true"><i class="t"></i><i class="post hot"></i><i class="post"></i><i class="post"></i></div>
+          <div>
+            <span class="where">Mural do Freela</span>
+            <h3>Post patrocinado</h3>
+            <p>Curso, vaga, lançamento ou promoção em destaque no topo do Mural, marcado como patrocinado.</p>
+            <p class="who">Quem vê: a área do post, e você recebe a lista de interessados</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Exemplos de encaixe</span>
+        <h2>Cada marca na área dela</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tipo de marca</th><th>Espaço indicado</th><th>Com quem fala</th></tr></thead>
+          <tbody>
+            <tr><td>Fabricante de microfones e sistemas sem fio</td><td>Oferecimento de nicho</td><td>Áudio</td></tr>
+            <tr><td>Fabricante de moving heads e consoles de luz</td><td>Oferecimento de nicho</td><td>Iluminação</td></tr>
+            <tr><td>Locadora de equipamentos</td><td>Apoio global ou por área técnica</td><td>Áudio, Iluminação, Vídeo e LED, Palco</td></tr>
+            <tr><td>Escola de cursos técnicos</td><td>Post patrocinado com lista de interessados</td><td>A área do curso</td></tr>
+            <tr><td>Distribuidora de bebidas</td><td>Oferecimento de nicho</td><td>Bar e alimentação</td></tr>
+            <tr><td>Banco digital, contabilidade para MEI, seguradora</td><td>Oferecimento global</td><td>Todos, no momento em que cuidam do próprio dinheiro</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Resultado</span>
+        <h2>O que o patrocinador recebe</h2>
+      </div>
+      <div class="gets">
+        <div class="get-list">
+          <div><span class="check">✓</span><p><strong>Segmentação real</strong><span>A marca só aparece para quem tem relação com ela.</span></p></div>
+          <div><span class="check">✓</span><p><strong>Relatório de exibições e toques</strong><span>Por dia, nos últimos 7 e 30 dias e no total da campanha.</span></p></div>
+          <div><span class="check">✓</span><p><strong>Visitas identificadas</strong><span>O link sai marcado, então as visitas vindas do app aparecem separadas no Google Analytics ou no painel do seu site.</span></p></div>
+          <div><span class="check">✓</span><p><strong>Lista de interessados</strong><span>Nos posts patrocinados: contato qualificado, dado com consentimento.</span></p></div>
+          <div><span class="check">✓</span><p><strong>Período combinado</strong><span>A campanha entra e sai do ar sozinha nas datas acertadas.</span></p></div>
+          <div><span class="check">✓</span><p><strong>Exclusividade por área</strong><span>No oferecimento de nicho, quando combinada.</span></p></div>
+          <div><span class="check">✓</span><p><strong>Ambiente limpo</strong><span>Sem rede de anúncios: só marcas escolhidas e ligadas ao setor. Ninguém é rastreado; o servidor soma só totais por dia, de acordo com a LGPD.</span></p></div>
+        </div>
+        <div class="report" aria-label="Exemplo de relatório">
+          <div class="rh"><span>Relatório de patrocínio</span><span class="ex">exemplo</span></div>
+          <table>
+            <thead><tr><th>Sua marca</th><th>Exibições</th><th>Toques</th></tr></thead>
+            <tbody>
+              <tr><td>Hoje</td><td>—</td><td>—</td></tr>
+              <tr><td>7 dias</td><td>—</td><td>—</td></tr>
+              <tr><td>30 dias</td><td>—</td><td>—</td></tr>
+              <tr><td>Total</td><td>—</td><td>—</td></tr>
+            </tbody>
+          </table>
+          <p class="utm">utm_source=controle_de_freelas<br>utm_medium=abertura<br>utm_campaign=sua-marca</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Formatos</span>
+        <h2>Cotas de patrocínio</h2>
+      </div>
+      <div class="formats">
+        <div class="format"><h3>Oferecimento global</h3><p>O maior alcance do app.</p></div>
+        <div class="format"><h3>Oferecimento de nicho</h3><p>O melhor investimento por público qualificado.</p></div>
+        <div class="format"><h3>Apoio</h3><p>Presença contínua da marca na abertura.</p></div>
+        <div class="format"><h3>Pacote</h3><p>Oferecimento e post patrocinado no mesmo período.</p></div>
+        <div class="format founder"><h3>Cota de fundador</h3><p>Condição especial para os primeiros patrocinadores, com período mais longo e a marca ligada ao lançamento.</p></div>
+      </div>
+      <p class="weight-note">Quando há mais de uma marca para o mesmo público, elas se revezam a cada abertura. Uma cota maior aparece mais vezes.</p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Momento</span>
+        <h2>Por que patrocinar agora</h2>
+      </div>
+      <div class="why">
+        <p><strong>O produto já está no ar</strong>Ferramenta, Mural, contas, parceiros publicando, moderação e Rede de contatos funcionando, com testes automáticos a cada publicação.</p>
+        <p><strong>O investimento vai para crescer</strong>A plataforma é leve e roda sem custo fixo alto. O patrocínio acelera a expansão, não paga servidor caro.</p>
+        <p><strong>O próximo passo depende de quem entra agora</strong>O lançamento nas lojas, as notificações e a contratação dentro do app são as próximas etapas.</p>
+        <p><strong>Quem entra primeiro vira referência</strong>Para um público que até hoje não tinha um lugar próprio.</p>
+      </div>
+      <div class="road">
+        <div class="step now"><span class="n">No ar</span><h3>Ferramenta, Mural e Rede</h3><p>Versão web no celular e no computador.</p></div>
+        <div class="step"><span class="n">Próxima etapa</span><h3>Lojas de aplicativos</h3><p>App nativo no Android e no iPhone, com notificações.</p></div>
+        <div class="step"><span class="n">Depois</span><h3>Contratação</h3><p>Convite, confirmação, cobrança entregue ao contratante e avaliação.</p></div>
+        <div class="step"><span class="n">Depois</span><h3>Pagamento</h3><p>Pagar e receber dentro do app.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Como começar</span>
+        <h2>O que precisamos da sua marca</h2>
+        <p>Depois de aprovada, a marca entra no ar em poucos minutos.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Item</th><th>Formato</th></tr></thead>
+          <tbody>
+            <tr><td>Logo</td><td>PNG com fundo transparente, cerca de 600 × 240 pixels</td></tr>
+            <tr><td>Arte do cartão (opcional)</td><td>Imagem de 1200 × 800 pixels; sem ela, o cartão usa a cor da marca</td></tr>
+            <tr><td>Frase</td><td>Até 90 caracteres</td></tr>
+            <tr><td>Botão e link</td><td>O texto do botão, por exemplo "Ver ofertas", e o endereço de destino</td></tr>
+            <tr><td>Público e período</td><td>Todas as áreas ou quais delas, os estados se houver e as datas de início e fim</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="final">
+        <div>
+          <h2>Vamos conversar?</h2>
+          <p>Conte qual é a sua marca e com quem você quer falar. Enviamos os números atuais de audiência e uma proposta.</p>
+        </div>
+        <div class="contact">
+          <div class="number">
+            <span><span class="lbl">WhatsApp</span><span class="val" id="zap">+55 11 99570-0408</span></span>
+            <button class="copy" id="copyZap" type="button">Copiar</button>
+          </div>
+          <a class="btn btn-light" href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Quero%20saber%20como%20patrocinar%20o%20app%20Controle%20de%20Freelas." target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>
+          <a class="btn btn-ghost" href="https://pulodogatoead.com.br/app/" target="_blank" rel="noopener">Conhecer o app</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Controle de Freelas · o app de quem faz o evento acontecer</span>
+    <span>pulodogatoead.com.br/app</span>
+  </div>
+</footer>
+
+<script>
+document.getElementById('copyZap').addEventListener('click', function () {
+  var btn = this, txt = document.getElementById('zap').textContent;
+  function done(ok) { btn.textContent = ok ? 'Copiado' : 'Selecione e copie'; setTimeout(function () { btn.textContent = 'Copiar'; }, 1800); }
+  function selectIt() { var r = document.createRange(); r.selectNodeContents(document.getElementById('zap')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); done(false); }
+  try { navigator.clipboard.writeText(txt).then(function () { done(true); }, selectIt); } catch (e) { selectIt(); }
+});
+</script>

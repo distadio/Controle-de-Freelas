@@ -34,7 +34,11 @@ $rotas = [
     'contato/responder' => ['POST', 'rota_contato_responder'],
     'contato/remover' => ['POST', 'rota_contato_remover'],
     'patro/evento' => ['POST', 'rota_patro_evento'],
+    'patro/pedido' => ['POST', 'rota_patro_pedido'],
     'admin/patrocinio' => ['GET', 'rota_admin_patrocinio'],
+    'admin/pedidos' => ['GET', 'rota_admin_pedidos'],
+    'admin/pedido' => ['POST', 'rota_admin_pedido'],
+    'admin/pedido-imagem' => ['GET', 'rota_admin_pedido_imagem'],
     'admin/resumo' => ['GET', 'rota_admin_resumo'],
     'admin/pendentes' => ['GET', 'rota_admin_pendentes'],
     'admin/moderar' => ['POST', 'rota_admin_moderar'],
@@ -164,6 +168,7 @@ function cf_avisos(array $u): array
     if ($u['admin']) {
         $avisos['pendentes'] = (int) $db->query('SELECT COUNT(*) FROM posts WHERE status = \'pendente\'')->fetchColumn();
         $avisos['denuncias'] = (int) $db->query('SELECT COUNT(DISTINCT post_id) FROM denuncias WHERE resolvida = 0')->fetchColumn();
+        $avisos['pedidos_patrocinio'] = (int) $db->query('SELECT COUNT(*) FROM patro_pedidos WHERE status = \'novo\'')->fetchColumn();
     }
     return $avisos;
 }
@@ -728,6 +733,144 @@ function rota_patro_evento(): void
     cf_ok();
 }
 
+// ================================================================ pedidos de patrocínio
+
+// Pedido de proposta enviado pela página "Anuncie": a marca, o que interessa e o contato.
+// Não pede conta. Nada vai ao ar: o pedido só chega à administração para ser cotado.
+function rota_patro_pedido(): void
+{
+    $corpo = cf_corpo(4 * 1024 * 1024);
+    // Campo escondido: quem preenche é robô. Responde como se tivesse dado certo.
+    if (cf_linha($corpo['site_web'] ?? '', 200) !== '') {
+        cf_ok(['id' => 'ok']);
+    }
+    $empresa = cf_linha($corpo['empresa'] ?? '', 80);
+    $contato = cf_linha($corpo['contato'] ?? '', 80);
+    $whatsapp = cf_whats($corpo['whatsapp'] ?? '');
+    $email = cf_email($corpo['email'] ?? '');
+    if (mb_strlen($empresa) < 2) {
+        cf_erro(400, 'empresa', 'Escreva o nome da marca ou da empresa.');
+    }
+    if ($whatsapp === '' && $email === '') {
+        cf_erro(400, 'contato', 'Deixe um WhatsApp ou um e-mail para receber a proposta.');
+    }
+    if (($corpo['aceite'] ?? false) !== true) {
+        cf_erro(400, 'aceite', 'Confirme que podemos usar o contato para enviar a proposta.');
+    }
+    $i = is_array($corpo['interesse'] ?? null) ? $corpo['interesse'] : [];
+    $publico = in_array($i['publico'] ?? '', ['todos', 'area', 'uf'], true) ? $i['publico'] : 'todos';
+    $interesse = [
+        'lotes' => cf_lista($i['lotes'] ?? [], CF_LOTES),
+        'publico' => $publico,
+        'areas' => $publico === 'todos' ? [] : array_slice(cf_lista($i['areas'] ?? [], CF_AREAS), 0, 12),
+        'ufs' => $publico === 'uf' ? cf_lista($i['ufs'] ?? [], CF_UFS) : [],
+        'periodo' => in_array($i['periodo'] ?? '', CF_PERIODOS, true) ? $i['periodo'] : 'nao_sei',
+        'inicio' => cf_data($i['inicio'] ?? '') ?? '',
+    ];
+    $cor = (is_string($corpo['cor'] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/', $corpo['cor'])) ? strtolower($corpo['cor']) : '';
+    $logo = cf_imagem($corpo['logo'] ?? '', 1024 * 1024);
+    $arte = cf_imagem($corpo['arte'] ?? '', 2 * 1024 * 1024);
+
+    cf_limite('pedido:' . cf_visitante(), 5, 86400);
+    $db = cf_db();
+    $dir = cf_pasta_pedidos();
+    $id = bin2hex(random_bytes(8));
+    $nomeLogo = '';
+    $nomeArte = '';
+    if ($logo) {
+        $nomeLogo = $id . '-logo.' . $logo[1];
+        if (@file_put_contents($dir . '/' . $nomeLogo, $logo[0]) === false) {
+            cf_erro(500, 'interno', 'Não foi possível guardar a imagem. Tente de novo.');
+        }
+    }
+    if ($arte) {
+        $nomeArte = $id . '-arte.' . $arte[1];
+        if (@file_put_contents($dir . '/' . $nomeArte, $arte[0]) === false) {
+            cf_erro(500, 'interno', 'Não foi possível guardar a imagem. Tente de novo.');
+        }
+    }
+    $db->prepare('INSERT INTO patro_pedidos (id, empresa, contato, whatsapp, email, site, interesse, frase, cor, mensagem, logo, arte, status, criado_em)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'novo\', ?)')->execute([
+        $id, $empresa, $contato, $whatsapp, $email, cf_url($corpo['site'] ?? '') ?? '',
+        json_encode($interesse, JSON_UNESCAPED_UNICODE), cf_linha($corpo['frase'] ?? '', 90), $cor,
+        cf_txt($corpo['mensagem'] ?? '', 800), $nomeLogo, $nomeArte, time(),
+    ]);
+    cf_ok(['id' => $id]);
+}
+
+function cf_pedido_publico(array $p): array
+{
+    return [
+        'id' => $p['id'], 'empresa' => $p['empresa'], 'contato' => $p['contato'], 'whatsapp' => $p['whatsapp'],
+        'email' => $p['email'], 'site' => $p['site'], 'interesse' => cf_json($p['interesse'], []),
+        'frase' => $p['frase'], 'cor' => $p['cor'], 'mensagem' => $p['mensagem'],
+        'tem_logo' => $p['logo'] !== '', 'tem_arte' => $p['arte'] !== '',
+        'status' => $p['status'], 'criado_em' => (int) $p['criado_em'],
+        'respondido_em' => $p['respondido_em'] !== null ? (int) $p['respondido_em'] : null,
+    ];
+}
+
+function rota_admin_pedidos(): void
+{
+    cf_admin();
+    $arquivados = ($_GET['arquivados'] ?? '') === '1';
+    $q = cf_db()->query('SELECT * FROM patro_pedidos WHERE status ' . ($arquivados ? '= \'arquivado\'' : '!= \'arquivado\'') . '
+        ORDER BY (status = \'novo\') DESC, criado_em DESC LIMIT 200');
+    cf_ok(['pedidos' => array_map('cf_pedido_publico', $q->fetchAll())]);
+}
+
+// Muda a situação do pedido (novo, respondido, arquivado) ou apaga, com o logo e a arte
+function rota_admin_pedido(): void
+{
+    cf_admin();
+    $corpo = cf_corpo();
+    $id = is_string($corpo['id'] ?? null) && preg_match('/^[a-f0-9]{16}$/', $corpo['id']) ? $corpo['id'] : '';
+    $db = cf_db();
+    $q = $db->prepare('SELECT * FROM patro_pedidos WHERE id = ?');
+    $q->execute([$id]);
+    $p = $q->fetch();
+    if (!$p) {
+        cf_erro(404, 'pedido', 'Pedido não encontrado.');
+    }
+    if (($corpo['apagar'] ?? false) === true) {
+        $dir = cf_pasta_pedidos();
+        foreach ([$p['logo'], $p['arte']] as $arquivo) {
+            if ($arquivo !== '' && preg_match('/^[a-f0-9]{16}-(logo|arte)\.(png|jpg|webp)$/', $arquivo)) {
+                @unlink($dir . '/' . $arquivo);
+            }
+        }
+        $db->prepare('DELETE FROM patro_pedidos WHERE id = ?')->execute([$id]);
+        cf_ok();
+    }
+    $status = $corpo['status'] ?? '';
+    if (!in_array($status, ['novo', 'respondido', 'arquivado'], true)) {
+        cf_erro(400, 'invalido', 'Pedido inválido.');
+    }
+    $db->prepare('UPDATE patro_pedidos SET status = ?, respondido_em = ? WHERE id = ?')
+        ->execute([$status, $status === 'respondido' ? time() : $p['respondido_em'], $id]);
+    cf_ok();
+}
+
+// O logo ou a arte de um pedido, como data URL (a imagem não fica no site público)
+function rota_admin_pedido_imagem(): void
+{
+    cf_admin();
+    $id = is_string($_GET['id'] ?? null) && preg_match('/^[a-f0-9]{16}$/', $_GET['id']) ? $_GET['id'] : '';
+    $tipo = ($_GET['tipo'] ?? '') === 'arte' ? 'arte' : 'logo';
+    $q = cf_db()->prepare('SELECT ' . $tipo . ' FROM patro_pedidos WHERE id = ?');
+    $q->execute([$id]);
+    $arquivo = (string) $q->fetchColumn();
+    if ($arquivo === '' || !preg_match('/^[a-f0-9]{16}-(logo|arte)\.(png|jpg|webp)$/', $arquivo, $m)) {
+        cf_erro(404, 'imagem', 'Imagem não encontrada.');
+    }
+    $bytes = @file_get_contents(cf_pasta_pedidos() . '/' . $arquivo);
+    if ($bytes === false) {
+        cf_erro(404, 'imagem', 'Imagem não encontrada.');
+    }
+    $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'][$m[2]];
+    cf_ok(['imagem' => 'data:' . $mime . ';base64,' . base64_encode($bytes)]);
+}
+
 // Relatório para o patrocinador: exibições e toques de hoje, dos últimos 7 e 30 dias e do total
 function rota_admin_patrocinio(): void
 {
@@ -789,6 +932,7 @@ function rota_admin_resumo(): void
         'interesses' => $um('SELECT COUNT(*) FROM interesses'),
         'contatos' => $um('SELECT COUNT(*) FROM contatos WHERE status = \'aceito\''),
         'ativos_7d' => $um('SELECT COUNT(*) FROM usuarios WHERE visto_em > ' . (time() - 7 * 86400)),
+        'pedidos_novos' => $um('SELECT COUNT(*) FROM patro_pedidos WHERE status = \'novo\''),
     ]);
 }
 

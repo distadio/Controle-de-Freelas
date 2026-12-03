@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Onde a sua marca aparece · Controle de Freelas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Guia em A4 retrato: uma página por passo; as telas do app desenhadas em escala com o lote destacado em âmbar */
+:root {
+  --ink: #14162a; --muted: #5a5f7c; --line: #dcdfec; --paper: #ffffff; --soft: #f3f4f9;
+  --violet: #6d28d9; --violet-soft: #efe9fc; --amber: #e8920c; --amber-soft: #fdf1dc;
+  --stage: #0b0f26; --stage-2: #1b1442;
+  --display: "Big Shoulders Display", "Arial Narrow", Arial, sans-serif;
+  --body: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; background: #888; }
+body { font-family: var(--body); color: var(--ink); font-size: 10pt; line-height: 1.45; }
+.page { width: 210mm; height: 297mm; background: var(--paper); position: relative; overflow: hidden; padding: 16mm 16mm 14mm; page-break-after: always; display: flex; flex-direction: column; margin: 0 auto 8mm; }
+.page:last-child { page-break-after: auto; }
+@media print { html, body { background: none; } .page { margin: 0; } }
+h1, h2, h3, p { margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: 8pt; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--violet); }
+h2 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 30pt; line-height: .95; margin: 2mm 0 3mm; }
+.lead { color: var(--muted); font-size: 10.5pt; max-width: 150mm; }
+.step { display: inline-flex; align-items: center; gap: 2mm; }
+.step b { display: inline-grid; place-items: center; width: 7mm; height: 7mm; border-radius: 50%; background: var(--violet); color: #fff; font-family: var(--mono); font-size: 9pt; }
+.foot { margin-top: auto; padding-top: 4mm; border-top: 1px solid var(--line); display: flex; justify-content: space-between; color: var(--muted); font-size: 7.5pt; font-family: var(--mono); letter-spacing: .06em; }
+.status { display: inline-block; white-space: nowrap; font-family: var(--mono); font-size: 7pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: .6mm 2mm; border-radius: 1.2mm; vertical-align: middle; }
+.status.on { background: #e1f5ea; color: #0f7a46; }
+.status.soon { background: var(--amber-soft); color: #9a5a00; }
+
+.row { display: flex; gap: 8mm; align-items: flex-start; }
+.col { flex: 1; min-width: 0; }
+.center { display: flex; justify-content: center; }
+
+/* fichas ao lado das telas */
+.spec { display: grid; gap: 3mm; }
+.spec .it { border-left: 1.2mm solid var(--amber); padding: 1mm 0 1mm 3.5mm; }
+.spec .it h3 { font-size: 11pt; font-weight: 800; display: flex; align-items: center; gap: 2mm; }
+.spec .it p { color: var(--muted); font-size: 9pt; margin-top: .8mm; }
+.letter { display: inline-grid; place-items: center; width: 6mm; height: 6mm; border-radius: 50%; background: var(--amber); color: #1a1100; font-family: var(--mono); font-weight: 700; font-size: 8.5pt; flex: none; }
+.kv { display: grid; grid-template-columns: 30mm 1fr; gap: 1.2mm 3mm; font-size: 9pt; margin-top: 3mm; }
+.kv dt { color: var(--muted); font-family: var(--mono); font-size: 7.5pt; letter-spacing: .08em; text-transform: uppercase; padding-top: .5mm; }
+.kv dd { margin: 0; }
+.box { background: var(--soft); border-radius: 3mm; padding: 4mm 5mm; }
+.box h3 { font-size: 10.5pt; margin-bottom: 1.5mm; }
+.box p, .box li { color: var(--muted); font-size: 9pt; }
+.box ul { margin: 0; padding-left: 4mm; }
+.caption { text-align: center; font-size: 8.5pt; color: var(--muted); margin-top: 2.5mm; }
+.caption b { color: var(--ink); }
+
+/* ── celular ── */
+.phone-wrap { position: relative; display: inline-block; }
+.phone { position: relative; border-radius: 4.6em; background: #1d1f2e; padding: 1.1em; }
+.screen { position: relative; border-radius: 3.6em; overflow: hidden; aspect-ratio: 9 / 19.5; display: flex; flex-direction: column; color: #fff; }
+.screen.splash { background: linear-gradient(180deg, #070b1f 0%, #15113d 38%, #2c1553 72%, #4a1d5f 100%); padding: 3.6em 2.2em 2.2em; align-items: stretch; }
+.zone { position: relative; border-radius: 1.6em; transition: none; }
+.zone.hl { outline: .32em dashed var(--amber); outline-offset: .5em; }
+.zone.dim { opacity: .28; }
+.badge { position: absolute; right: .7em; top: .7em; }
+.badge .letter { width: 5mm; height: 5mm; font-size: 7.5pt; }
+.zA { text-align: center; padding: .6em 0; }
+.zA .icon { width: 5.6em; height: 5.6em; margin: 0 auto; border-radius: 1.6em; background: linear-gradient(135deg, #f0abfc, #8b5cf6 55%, #312e81); position: relative; }
+.zA .icon::after { content: ""; position: absolute; inset: 1.4em; border: .35em solid rgba(255,255,255,.9); border-radius: .6em; border-top-width: 1.1em; }
+.zA .t { font-weight: 900; font-size: 2.35em; letter-spacing: -.02em; line-height: 1; margin-top: .45em; position: relative; }
+.zA .s { font-size: .95em; opacity: .85; margin: .7em auto 0; max-width: 18em; position: relative; }
+.zA .wm { position: absolute; inset: -.2em -.6em; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 5.4em; line-height: .85; text-transform: uppercase; color: rgba(255,255,255,.07); letter-spacing: .02em; text-align: center; pointer-events: none; }
+.mid { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.6em; padding: 1.6em 0; }
+.zB { border-radius: 2em; border: .08em solid rgba(255,255,255,.25); padding: 1.6em 1.6em 1.7em 2em; overflow: hidden; position: relative; background: rgba(255,255,255,.06); }
+.zB::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: .55em; background: var(--bc, #0ea5e9); }
+.zB .tag { font-size: .7em; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
+.zB .bn { font-family: var(--display); font-weight: 900; font-size: 2.6em; line-height: 1; text-transform: uppercase; margin-top: .45em; }
+.zB .ph { font-size: .95em; opacity: .9; margin-top: .6em; line-height: 1.3; }
+.zB .bt { display: inline-block; margin-top: 1.1em; background: var(--bc, #0ea5e9); color: #111; font-weight: 800; font-size: .9em; padding: .55em 1.2em; border-radius: 99em; }
+.zB.empty { border-style: dashed; background: none; text-align: center; padding: 1.6em; }
+.zB.empty::before { display: none; }
+.zC { text-align: center; }
+.zC .lb { font-size: .7em; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .6; margin-bottom: .7em; }
+.zC .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: .55em; }
+.zC .pills span { background: rgba(255,255,255,.95); color: #111; font-weight: 800; font-size: .78em; padding: .7em 1.1em; border-radius: 99em; }
+.enter { background: #fff; color: #111; text-align: center; font-weight: 900; font-size: 1.1em; padding: .9em; border-radius: 1.4em; }
+.tap { text-align: center; font-size: .75em; opacity: .6; margin-top: .5em; }
+
+/* app dentro: cabeçalho, mural e agenda */
+.screen.app { background: #f3f4f6; color: #111827; }
+.appbar { background: linear-gradient(90deg, #4f46e5, #7c3aed); color: #fff; padding: 3.4em 1.6em 1.2em; display: flex; justify-content: space-between; align-items: center; }
+.appbar b { font-weight: 900; font-size: 1.25em; }
+.appbar i { font-style: normal; font-size: .8em; opacity: .9; background: rgba(255,255,255,.2); padding: .3em .7em; border-radius: 99em; }
+.chips { display: flex; gap: .5em; padding: 1em 1.4em .4em; flex-wrap: wrap; }
+.chips span { font-size: .75em; font-weight: 700; padding: .35em .9em; border-radius: 99em; background: #e5e7eb; color: #374151; }
+.chips span.on { background: #ede9fe; color: #6d28d9; }
+.post { margin: .8em 1.4em; background: #fff; border-radius: 1.2em; border: .1em solid #e5e7eb; padding: 1.2em; }
+.post.sp { border: .18em solid #fcd34d; }
+.post .meta { display: flex; justify-content: space-between; align-items: center; gap: .5em; font-size: .72em; color: #6b7280; }
+.post .meta .pt { background: #fef3c7; color: #92400e; font-weight: 800; padding: .25em .8em; border-radius: 99em; }
+.post h4 { margin: .6em 0 .25em; font-size: 1.12em; line-height: 1.2; }
+.post p { font-size: .82em; color: #4b5563; line-height: 1.35; }
+.post .acts { display: flex; gap: .5em; margin-top: .9em; }
+.post .acts span { flex: 1; text-align: center; font-size: .75em; font-weight: 800; padding: .65em .3em; border-radius: .8em; background: #f3f4f6; color: #374151; }
+.post .acts span.go { background: #6d28d9; color: #fff; }
+.post .img { height: 6.4em; border-radius: .9em; margin-top: .8em; background: linear-gradient(135deg, #0ea5e9, #312e81); display: grid; place-items: center; color: #fff; font-family: var(--display); font-weight: 900; font-size: 1.6em; text-transform: uppercase; }
+
+/* computador */
+.desk { width: 178mm; border-radius: 3mm; background: #1d1f2e; padding: 2.2mm; }
+.desk .bar { display: flex; gap: 1.4mm; padding: 1mm 1.5mm 2mm; align-items: center; }
+.desk .bar i { width: 2.2mm; height: 2.2mm; border-radius: 50%; background: #4b4f68; }
+.desk .bar span { margin-left: 3mm; flex: 1; background: #2c2f45; border-radius: 1.5mm; color: #a3a6c2; font-size: 6.5pt; font-family: var(--mono); padding: .6mm 2.5mm; }
+.desk .view { display: grid; grid-template-columns: 1fr 58mm 1fr; gap: 3mm; background: #e9eaf2; border-radius: 1.6mm; padding: 3mm; height: 96mm; }
+.lat { border-radius: 2mm; position: relative; overflow: hidden; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 4mm; background: linear-gradient(160deg, #0ea5e9 0%, #1e3a8a 60%, #0b0f26 100%); outline: .7mm dashed var(--amber); outline-offset: -1.2mm; }
+.lat .bn { font-family: var(--display); font-weight: 900; font-size: 18pt; line-height: .95; text-transform: uppercase; }
+.lat p { font-size: 7.5pt; opacity: .9; margin-top: 1.5mm; }
+.lat .bt { align-self: flex-start; margin-top: 2.5mm; background: #fff; color: #111; font-weight: 800; font-size: 7pt; padding: 1mm 2.5mm; border-radius: 9mm; }
+.lat .tag { position: absolute; top: 3mm; left: 3mm; font-family: var(--mono); font-size: 6pt; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.lat .letter { position: absolute; top: 2.5mm; right: 2.5mm; }
+.mini-app { background: #fff; border-radius: 2mm; overflow: hidden; display: flex; flex-direction: column; font-size: 6.5pt; }
+.mini-app .hd { background: linear-gradient(90deg, #4f46e5, #7c3aed); color: #fff; padding: 2mm 2.5mm; font-weight: 900; display: flex; justify-content: space-between; }
+.mini-app .mo { text-align: center; font-weight: 800; padding: 1.5mm; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: .6mm; padding: 0 2mm; }
+.cal span { aspect-ratio: 1; border-radius: .8mm; background: #f3f4f6; position: relative; font-size: 5pt; color: #6b7280; padding: .3mm .5mm; }
+.cal span.j::after { content: ""; position: absolute; left: 50%; bottom: .6mm; width: 1.1mm; height: 1.1mm; margin-left: -.55mm; border-radius: 50%; background: #7c3aed; }
+.cal span.p::after { background: #10b981; }
+.cal span.h { background: #ede9fe; color: #6d28d9; font-weight: 800; }
+.items { padding: 2mm; display: grid; gap: 1mm; }
+.items div { background: #f9fafb; border-left: .8mm solid #7c3aed; border-radius: .8mm; padding: 1mm 1.5mm; display: flex; justify-content: space-between; }
+.items div b { font-weight: 700; }
+.items div.pg { border-left-color: #10b981; }
+
+/* fatura */
+.inv { width: 84mm; background: #fff; border: 1px solid var(--line); border-radius: 1.5mm; padding: 6mm 6mm 4mm; font-size: 6.8pt; color: #1f2937; position: relative; }
+.inv .top { display: flex; justify-content: space-between; align-items: flex-start; }
+.inv .lg { width: 12mm; height: 12mm; border-radius: 2mm; background: linear-gradient(135deg, #f97316, #db2777); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 9pt; }
+.inv h4 { margin: 0; font-size: 12pt; font-weight: 900; letter-spacing: .02em; text-align: right; }
+.inv .no { text-align: right; color: #6b7280; }
+.inv .who { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 4mm 0 3mm; }
+.inv .who b { display: block; font-size: 5.6pt; letter-spacing: .12em; text-transform: uppercase; color: #9ca3af; margin-bottom: .5mm; }
+.inv table { width: 100%; border-collapse: collapse; }
+.inv th, .inv td { text-align: left; padding: 1.2mm 0; border-bottom: 1px solid #eef0f4; }
+.inv th { font-size: 5.6pt; letter-spacing: .1em; text-transform: uppercase; color: #9ca3af; }
+.inv td:last-child, .inv th:last-child { text-align: right; }
+.inv .tot { display: flex; justify-content: space-between; align-items: center; margin-top: 3mm; }
+.inv .tot b { font-size: 11pt; }
+.qr { width: 15mm; height: 15mm; background:
+  conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 3mm 3mm; border: 1mm solid #111; border-radius: .6mm; }
+.inv .pix { display: flex; gap: 3mm; align-items: center; margin-top: 3mm; color: #6b7280; }
+.inv .sp { margin-top: 4mm; padding: 2mm 2.5mm; border-top: 1px solid #eef0f4; display: flex; align-items: center; justify-content: space-between; gap: 2mm; outline: .6mm dashed var(--amber); outline-offset: .6mm; border-radius: .8mm; }
+.inv .sp small { color: #9ca3af; font-size: 5.6pt; }
+.inv .sp .pl { display: flex; gap: 1.2mm; }
+.inv .sp .pl span { white-space: nowrap; font-weight: 900; font-size: 6.4pt; padding: .6mm 1.6mm; border-radius: 9mm; background: #f3f4f6; }
+.inv .sp .pl span.one { background: #0ea5e9; color: #fff; font-size: 7.5pt; padding: .8mm 2.6mm; }
+
+/* revezamento */
+.rot { width: 100%; border-collapse: separate; border-spacing: 1.6mm; }
+.rot th { font-family: var(--mono); font-size: 7.5pt; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; text-align: center; }
+.rot th:first-child { text-align: left; }
+.rot td { height: 13mm; border-radius: 2mm; text-align: center; font-weight: 800; font-size: 8.5pt; }
+.rot td.lv { text-align: left; font-family: var(--display); font-size: 16pt; text-transform: uppercase; padding-left: 0; }
+.rot td.lv small { display: block; font-family: var(--body); font-size: 7.5pt; color: var(--muted); text-transform: none; font-weight: 500; }
+.rot td.b1 { background: #0ea5e9; color: #fff; }
+.rot td.b2 { background: #10b981; color: #fff; }
+.rot td.b3 { background: #f43f5e; color: #fff; }
+.rot td.b4 { background: #8b5cf6; color: #fff; }
+
+/* painel */
+.dash { border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; background: #fff; }
+.dash .hd { background: var(--stage); color: #fff; padding: 3mm 4mm; display: flex; justify-content: space-between; align-items: center; }
+.dash .hd b { font-family: var(--display); font-size: 15pt; text-transform: uppercase; font-weight: 900; }
+.dash .hd span { font-family: var(--mono); font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; background: var(--amber); color: #1a1100; padding: .6mm 2mm; border-radius: 1mm; font-weight: 700; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.5mm; padding: 4mm; }
+.kpis div { background: var(--soft); border-radius: 2mm; padding: 2.5mm 3mm; }
+.kpis small { display: block; font-family: var(--mono); font-size: 6.5pt; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.kpis b { font-family: var(--display); font-size: 20pt; font-weight: 800; line-height: 1.1; }
+.charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 4mm; padding: 0 4mm 4mm; }
+.charts h5 { margin: 0 0 2mm; font-size: 8.5pt; }
+.bars { display: flex; align-items: flex-end; gap: 1mm; height: 30mm; border-bottom: 1px solid var(--line); }
+.bars i { flex: 1; background: var(--violet); border-radius: .6mm .6mm 0 0; opacity: .85; }
+.bars i.t { background: var(--amber); }
+.hbars { display: grid; gap: 1.6mm; font-size: 7.5pt; }
+.hbars div { display: grid; grid-template-columns: 22mm 1fr; gap: 2mm; align-items: center; }
+.hbars em { display: block; height: 3mm; background: var(--violet); border-radius: .6mm; font-style: normal; }
+.example { font-family: var(--mono); font-size: 7pt; color: var(--muted); letter-spacing: .06em; padding: 0 4mm 3mm; }
+
+.profile { display: flex; gap: 4mm; align-items: center; border: 1px solid var(--line); border-radius: 3mm; padding: 4mm; background: #fff; }
+.profile .av { width: 15mm; height: 15mm; border-radius: 50%; background: linear-gradient(135deg, #0ea5e9, #1e3a8a); color: #fff; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 13pt; flex: none; }
+.profile b { font-size: 11pt; }
+.profile p { color: var(--muted); font-size: 8.5pt; }
+.seal { display: inline-flex; align-items: center; gap: 1.2mm; margin-top: 1.2mm; font-size: 7.5pt; font-weight: 800; padding: .7mm 2.4mm; border-radius: 9mm; }
+.seal.gold { background: linear-gradient(90deg, #f5a524, #fcd34d); color: #3d2700; }
+.seal.area { background: #e0f2fe; color: #075985; }
+.seal.sup { background: #f3f4f6; color: #374151; }
+
+/* resumo */
+.matrix { width: 100%; border-collapse: collapse; font-size: 8.2pt; }
+.matrix th, .matrix td { border-bottom: 1px solid var(--line); padding: 2.1mm 1.4mm; text-align: center; }
+.matrix th { font-family: var(--mono); font-size: 6.4pt; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; vertical-align: bottom; }
+.matrix td:first-child, .matrix th:first-child { text-align: left; }
+.matrix td:first-child b { display: block; font-size: 9pt; }
+.matrix td:first-child small { color: var(--muted); font-size: 7.3pt; }
+.matrix .y { color: var(--violet); font-weight: 900; font-size: 11pt; }
+.matrix .h { color: var(--amber); font-weight: 900; font-size: 9pt; }
+.matrix tr.top td { background: var(--violet-soft); }
+
+/* capa */
+.cover { background: linear-gradient(180deg, var(--stage) 0%, var(--stage-2) 100%); color: #f2f1fb; }
+.cover::before { content: none; }
+.cover > * { position: relative; }
+.cover .eyebrow { color: #f5a524; }
+.cover h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 58pt; line-height: .88; margin: 4mm 0 5mm; }
+.cover h1 em { font-style: normal; color: #f5a524; }
+.cover .lead { color: #c9c6e6; font-size: 12pt; }
+.cover .toc { display: grid; gap: 2mm; margin-top: 8mm; font-size: 10pt; }
+.cover .toc div { display: flex; gap: 3mm; align-items: baseline; border-bottom: 1px solid rgba(255,255,255,.12); padding-bottom: 2mm; }
+.cover .toc span { font-family: var(--mono); color: #f5a524; font-size: 8.5pt; width: 8mm; }
+.cover .foot { border-top-color: rgba(255,255,255,.18); color: #b9b6d8; }
+</style>
+</head>
+<body>
+
+<!-- 1 · CAPA -->
+<section class="page cover">
+  <div class="row" style="align-items:center; gap:10mm; margin-top:6mm">
+    <div class="col">
+      <span class="eyebrow">Controle de Freelas · guia para patrocinadores</span>
+      <h1>Onde a sua <em>marca</em> aparece</h1>
+      <p class="lead">O caminho que o profissional de eventos faz dentro do app, passo a passo, e em que ponto de cada tela a sua marca entra.</p>
+      <div class="toc">
+        <div><span>01</span>Abertura no celular: as três faixas</div>
+        <div><span>02</span>Marca d'água do topo</div>
+        <div><span>03</span>Cartão de oferecimento: para todos ou por área</div>
+        <div><span>04</span>Rodapé de apoio: ouro, prata e bronze</div>
+        <div><span>05</span>No computador: as laterais do Master</div>
+        <div><span>06</span>Mural do Freela: post patrocinado e leads</div>
+        <div><span>07</span>Fatura: a marca chega ao contratante</div>
+        <div><span>08</span>Selo e painel do patrocinador</div>
+        <div><span>09</span>Resumo: cada plano e onde ele aparece</div>
+      </div>
+    </div>
+    <div data-phone='{"w":64,"hl":"ABC","a":"SUA MARCA","b":{"tag":"Oferecimento","name":"Sua marca","ph":"A primeira tela de quem faz o evento acontecer.","bt":"Conhecer","c":"#f5a524"},"c":["MARCA","MARCA","MARCA"],"badges":false}'></div>
+  </div>
+  <div class="foot"><span>pulodogatoead.com.br/app</span><span>As marcas mostradas neste guia são exemplos</span></div>
+</section>
+
+<!-- 2 · ABERTURA EM 3 FAIXAS -->
+<section class="page">
+  <span class="eyebrow step"><b>1</b> A primeira tela</span>
+  <h2>A abertura em três faixas</h2>
+  <p class="lead">Toda vez que o profissional abre o app, a primeira tela é a abertura. Ela é dividida em três faixas, e cada faixa é um espaço de patrocínio. Uma marca pode ficar com as três (a tela inteira) ou com a faixa que couber no investimento.</p>
+  <div class="row" style="margin-top:8mm">
+    <div class="center" style="width:88mm"><div data-phone='{"w":72,"hl":"ABC","a":"MARCA","b":{"tag":"Oferecimento · todas as áreas","name":"Áudio Pro","ph":"Microfones e sistemas sem fio com condição especial para técnicos.","bt":"Ver ofertas","c":"#0ea5e9"},"c":["LOCADORA","ESCOLA","LOJA"]}'></div></div>
+    <div class="col spec" style="padding-top:8mm">
+      <div class="it"><h3><span class="letter">A</span>Topo · marca d'água <span class="status soon">Em implantação</span></h3><p>O logo da marca bem claro, atrás do nome do app. Vendido por mês, para todos ou para uma área.</p></div>
+      <div class="it"><h3><span class="letter">B</span>Centro · cartão de oferecimento <span class="status on">No ar</span></h3><p>O espaço principal: logo, arte, frase e botão que leva ao site da marca.</p></div>
+      <div class="it"><h3><span class="letter">C</span>Rodapé · faixa de apoio <span class="status on">No ar</span></h3><p>Até quatro marcas lado a lado, logo acima do botão Entrar, com link para o site.</p></div>
+      <div class="box"><h3>Tela inteira</h3><p>Quem compra as três faixas fica sozinho na abertura: a marca d'água, o cartão e o rodapé com a cor e a arte da marca.</p></div>
+      <div class="box"><h3>Quantas vezes aparece</h3><p>Uma exibição a cada vez que o app abre. A marca entra no relatório de exibições e toques.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>1 · Abertura</span></div>
+</section>
+
+<!-- 3 · MARCA D'ÁGUA -->
+<section class="page">
+  <span class="eyebrow step"><b>2</b> Faixa A</span>
+  <h2>Marca d'água do topo</h2>
+  <p class="lead">O logo da empresa fica atrás do nome do app durante o mês contratado. É discreto de propósito: a marca vira parte da identidade do app naquele mês, sem tirar a leitura.</p>
+  <div class="row" style="margin-top:8mm">
+    <div class="center" style="width:88mm"><div data-phone='{"w":72,"hl":"A","dim":true,"a":"ÁUDIO PRO","b":{"tag":"Oferecimento","name":"Outra marca","ph":"","bt":"Conhecer","c":"#94a3b8"},"c":["APOIO","APOIO"]}'></div></div>
+    <div class="col" style="padding-top:6mm">
+      <dl class="kv">
+        <dt>Onde</dt><dd>Faixa de cima da abertura, atrás do ícone e do nome do app</dd>
+        <dt>Formato</dt><dd>Logo em uma cor, aplicado com transparência</dd>
+        <dt>Quem vê</dt><dd>Todos os profissionais, ou só os de uma área (por exemplo, só Áudio)</dd>
+        <dt>Período</dt><dd>Vendido por mês: "o app de dezembro é oferecido por…"</dd>
+        <dt>Medição</dt><dd>Exibições por dia, semana e mês</dd>
+      </dl>
+      <div class="box" style="margin-top:6mm"><h3>Situação</h3><p><span class="status soon">Em implantação</span> Este espaço está sendo desenvolvido e pode ser reservado desde já.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>2 · Marca d'água</span></div>
+</section>
+
+<!-- 4 · CARTÃO, GLOBAL E NICHO -->
+<section class="page">
+  <span class="eyebrow step"><b>3</b> Faixa B</span>
+  <h2>Cartão de oferecimento</h2>
+  <p class="lead">O espaço de maior destaque. Pode falar com todos os profissionais ou só com a área da sua marca. No nicho, cada profissional vê a marca que tem a ver com o trabalho dele.</p>
+  <div class="row" style="margin-top:6mm; justify-content:center; gap:14mm">
+    <div style="text-align:center">
+      <div data-phone='{"w":58,"hl":"B","dim":true,"b":{"tag":"Oferecimento · Áudio","name":"Áudio Pro","ph":"Microfones e sistemas sem fio com condição especial para técnicos.","bt":"Ver ofertas","c":"#0ea5e9"},"c":["APOIO","APOIO"]}'></div>
+      <p class="caption">O <b>técnico de PA</b> abre o app<br>e vê a marca de áudio.</p>
+    </div>
+    <div style="text-align:center">
+      <div data-phone='{"w":58,"hl":"B","dim":true,"b":{"tag":"Oferecimento · Bar e alimentação","name":"Bebidas Sul","ph":"Linha profissional para bares de eventos, com entrega no local.","bt":"Falar com a equipe","c":"#f43f5e"},"c":["APOIO","APOIO"]}'></div>
+      <p class="caption">A <b>bartender</b> abre o app<br>e vê a marca de bebidas.</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:7mm; gap:5mm">
+    <div class="box col"><h3>Para todos</h3><p>O cartão aparece para todos os profissionais, de todas as áreas. É o maior alcance do app.</p></div>
+    <div class="box col"><h3>Por área</h3><p>O cartão aparece só para quem tem a área no perfil. Pode ser limitado também a alguns estados.</p></div>
+    <div class="box col"><h3>Exclusividade</h3><p>Quando combinada, nenhuma marca concorrente aparece na mesma área durante a campanha.</p></div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>3 · Cartão de oferecimento · <span class="status on">No ar</span></span></div>
+</section>
+
+<!-- 5 · RODAPÉ OURO PRATA BRONZE -->
+<section class="page">
+  <span class="eyebrow step"><b>4</b> Faixa C</span>
+  <h2>Rodapé de apoio</h2>
+  <p class="lead">A faixa de marcas logo acima do botão Entrar. Pode ser comprada inteira ou em cotas: quando há mais de uma marca, elas se revezam a cada abertura do app.</p>
+  <div class="row" style="margin-top:6mm; align-items:center">
+    <div class="center" style="width:70mm"><div data-phone='{"w":54,"hl":"C","dim":true,"b":{"tag":"Oferecimento","name":"Outra marca","ph":"","bt":"Conhecer","c":"#94a3b8"},"c":["LOCADORA","ESCOLA","LOJA"]}'></div></div>
+    <div class="col">
+      <p style="font-size:9pt; color:var(--muted); margin-bottom:2mm">Quem aparece no rodapé em quatro aberturas seguidas:</p>
+      <table class="rot">
+        <thead><tr><th>Cota</th><th>1ª</th><th>2ª</th><th>3ª</th><th>4ª</th></tr></thead>
+        <tbody>
+          <tr><td class="lv">Ouro<small>Exclusivo: todas as aberturas</small></td><td class="b1">A</td><td class="b1">A</td><td class="b1">A</td><td class="b1">A</td></tr>
+          <tr><td class="lv">Prata<small>Metade das aberturas</small></td><td class="b2">B</td><td class="b3">C</td><td class="b2">B</td><td class="b3">C</td></tr>
+          <tr><td class="lv">Bronze<small>Uma em cada quatro</small></td><td class="b2">B</td><td class="b4">D</td><td class="b3">C</td><td class="b1">E</td></tr>
+        </tbody>
+      </table>
+      <div class="box" style="margin-top:5mm"><h3>Como funciona o revezamento</h3><p>O app escolhe a marca a cada abertura. Quem comprou mais cotas aparece mais vezes, e o relatório mostra quantas exibições cada marca teve.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>4 · Rodapé · <span class="status on">No ar</span></span></div>
+</section>
+
+<!-- 6 · COMPUTADOR -->
+<section class="page">
+  <span class="eyebrow step"><b>5</b> No computador</span>
+  <h2>As laterais do Master</h2>
+  <p class="lead">No computador e no tablet deitado, o app ocupa uma coluna no meio da tela. As duas laterais ficam com o Patrocínio Master e aparecem durante todo o uso, não só na abertura. É onde trabalham produtoras, escolas e quem emite fatura.</p>
+  <div class="center" style="margin-top:8mm">
+    <div class="desk">
+      <div class="bar"><i></i><i></i><i></i><span>pulodogatoead.com.br/app</span></div>
+      <div class="view">
+        <div class="lat"><span class="tag">Patrocínio Master</span><span class="letter">D</span><span class="bn">Áudio Pro</span><p>Sistemas sem fio com condição especial para quem é do Controle de Freelas.</p><span class="bt">Ver ofertas</span></div>
+        <div class="mini-app">
+          <div class="hd"><span>Controle de Freelas</span><span>🔔 2</span></div>
+          <div class="mo">Dezembro 2026</div>
+          <div class="cal" id="cal"></div>
+          <div class="items">
+            <div><b>Show · Casa Norte</b><span>Sex 4</span></div>
+            <div class="pg"><b>Corporativo · Hotel Sol</b><span>Pago</span></div>
+            <div><b>Festival · Palco 2</b><span>Sáb 12</span></div>
+          </div>
+        </div>
+        <div class="lat" style="background:linear-gradient(200deg,#0ea5e9 0%,#1e3a8a 55%,#0b0f26 100%)"><span class="tag">Patrocínio Master</span><span class="letter">E</span><span class="bn">Linha de microfones 2027</span><p>Conheça os lançamentos para palco e transmissão.</p><span class="bt">Conhecer</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:7mm; gap:5mm">
+    <div class="box col"><h3>Só no Master</h3><p>As laterais não são vendidas separadas. Elas completam a tela inteira do celular.</p></div>
+    <div class="box col"><h3>Sem atrapalhar</h3><p>Arte parada, sem animação, com um link em cada lateral. A agenda no meio não muda.</p></div>
+    <div class="box col"><h3>Situação</h3><p><span class="status soon">Em implantação</span> Aparecem em telas a partir de cerca de 1.100 pixels de largura.</p></div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>5 · Laterais no computador</span></div>
+</section>
+
+<!-- 7 · MURAL -->
+<section class="page">
+  <span class="eyebrow step"><b>6</b> Dentro do app</span>
+  <h2>Mural do Freela</h2>
+  <p class="lead">O mural de cursos, vagas e freelas, filtrado pela área de cada profissional. O post patrocinado fica em destaque no topo, e quem toca em "Tenho interesse" entra na lista do patrocinador.</p>
+  <div class="row" style="margin-top:7mm; align-items:flex-start">
+    <div class="center" style="width:80mm"><div data-phone='{"w":62,"screen":"mural"}'></div></div>
+    <div class="col spec" style="padding-top:4mm">
+      <div class="it"><h3><span class="letter">1</span>O profissional abre o Mural</h3><p>Pelo menu do app ou pelo sino de novidades no cabeçalho. Ele vê só os posts da área dele.</p></div>
+      <div class="it"><h3><span class="letter">2</span>O post patrocinado vem primeiro</h3><p>Com borda dourada e a etiqueta "Patrocinado": curso, workshop, lançamento ou promoção.</p></div>
+      <div class="it"><h3><span class="letter">3</span>Ele toca em "Tenho interesse"</h3><p>Antes de confirmar, escolhe se passa WhatsApp e e-mail. Nada é enviado sem ele ver.</p></div>
+      <div class="it"><h3><span class="letter">4</span>Você recebe o lead</h3><p>Nome, função, cidade e o contato autorizado, na lista de interessados do post, com planilha para baixar.</p></div>
+      <div class="it"><h3><span class="letter">5</span>Ou adiciona à agenda</h3><p>Curso e workshop viram um compromisso no calendário do profissional, com a data e o local.</p></div>
+      <div class="box"><h3>Publicar treinamento</h3><p>Posts de cursos e treinamentos são um benefício do patrocínio. Vagas de freela seguem abertas a todos os parceiros. <span class="status on">No ar</span></p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>6 · Mural do Freela</span></div>
+</section>
+
+<!-- 8 · FATURA -->
+<section class="page">
+  <span class="eyebrow step"><b>7</b> Fora do app</span>
+  <h2>Na fatura do freela</h2>
+  <p class="lead">O freela emite a fatura pelo app e envia ao contratante: a produtora, a casa de show, a locadora. A marca vai numa linha discreta no rodapé do documento, e chega a quem contrata.</p>
+  <div class="row" style="margin-top:7mm; justify-content:center; gap:8mm">
+    <div style="text-align:center">
+      <div class="inv" data-inv="apoio"></div>
+      <p class="caption"><b>Apoio:</b> até três marcas dividem o rodapé.</p>
+    </div>
+    <div style="text-align:center">
+      <div class="inv" data-inv="ex"></div>
+      <p class="caption"><b>Exclusiva da área:</b> só uma marca nas faturas<br>de quem é daquela área.</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:7mm; gap:5mm">
+    <div class="box col"><h3>Quem vê</h3><p>O contratante, um público de quem decide e paga, que nenhum outro espaço do app alcança.</p></div>
+    <div class="box col"><h3>Como medimos</h3><p>Pelo número de faturas emitidas com a marca. O PDF sai do aparelho e não é rastreado.</p></div>
+    <div class="box col"><h3>Situação</h3><p><span class="status soon">Em implantação</span> A linha é discreta para não tirar a seriedade do documento do freela.</p></div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>7 · Fatura</span></div>
+</section>
+
+<!-- 9 · SELO E PAINEL -->
+<section class="page">
+  <span class="eyebrow step"><b>8</b> Para o patrocinador</span>
+  <h2>Selo e painel do patrocinador</h2>
+  <p class="lead">Todo patrocinador ganha um selo no perfil e nos posts, conforme a cota, e uma tela própria para acompanhar o alcance da marca sem depender de relatório enviado.</p>
+  <div class="row" style="margin-top:6mm; gap:4mm">
+    <div class="profile col"><span class="av">AP</span><div><b>Áudio Pro</b><p>Fabricante · Áudio</p><span class="seal gold">★ Patrocinador Master</span></div></div>
+    <div class="profile col"><span class="av" style="background:linear-gradient(135deg,#f43f5e,#7f1d1d)">BS</span><div><b>Bebidas Sul</b><p>Distribuidora · Bar</p><span class="seal area">Patrocinador · Bar e alimentação</span></div></div>
+    <div class="profile col"><span class="av" style="background:linear-gradient(135deg,#10b981,#064e3b)">LP</span><div><b>Locadora Palco</b><p>Locação · Estrutura</p><span class="seal sup">Apoiador</span></div></div>
+  </div>
+  <div class="dash" style="margin-top:6mm">
+    <div class="hd"><b>Painel · Áudio Pro</b><span>Dados de exemplo</span></div>
+    <div class="kpis">
+      <div><small>Exibições · 30 dias</small><b>—</b></div>
+      <div><small>Toques no link</small><b>—</b></div>
+      <div><small>Interessados</small><b>—</b></div>
+      <div><small>Faturas com a marca</small><b>—</b></div>
+    </div>
+    <div class="charts">
+      <div><h5>Exibições e toques por dia</h5><div class="bars" id="bars"></div></div>
+      <div><h5>Público alcançado por área</h5><div class="hbars">
+        <div><span>Áudio</span><em style="width:92%"></em></div>
+        <div><span>Produção</span><em style="width:48%"></em></div>
+        <div><span>Iluminação</span><em style="width:36%"></em></div>
+        <div><span>Vídeo e LED</span><em style="width:24%"></em></div>
+        <div><span>Palco</span><em style="width:15%"></em></div>
+      </div></div>
+    </div>
+    <p class="example">Também mostra: o lote de cada exibição, os estados, o período do contrato e os dias que faltam. Nunca mostra quem viu, pessoa por pessoa.</p>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>8 · Selo e painel · <span class="status soon">Em implantação</span></span></div>
+</section>
+
+<!-- 10 · RESUMO -->
+<section class="page">
+  <span class="eyebrow step"><b>9</b> Resumo</span>
+  <h2>Cada plano e onde ele aparece</h2>
+  <p class="lead">Os planos podem ser contratados para todas as áreas ou para uma área, por mês, trimestre, semestre ou ano. Os valores vão na proposta.</p>
+  <table class="matrix" style="margin-top:6mm">
+    <thead><tr>
+      <th>Plano</th><th>Topo<br>A</th><th>Cartão<br>B</th><th>Rodapé<br>C</th><th>Laterais<br>D e E</th><th>Mural</th><th>Fatura</th><th>Selo</th><th>Painel</th>
+    </tr></thead>
+    <tbody>
+      <tr class="top"><td><b>Master</b><small>Abertura inteira e laterais no computador</small></td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Tela inteira</b><small>As três faixas da abertura</small></td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Cartão de oferecimento</b><small>Para todos ou por área</small></td><td></td><td class="y">●</td><td></td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Marca d'água do mês</b><small>Para todos ou por área</small></td><td class="y">●</td><td></td><td></td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Rodapé ouro</b><small>Exclusivo</small></td><td></td><td></td><td class="y">●</td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Rodapé prata · bronze</b><small>Metade · um quarto das aberturas</small></td><td></td><td></td><td class="h">½ · ¼</td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Fatura exclusiva</b><small>Única marca na área</small></td><td></td><td></td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Fatura · apoio</b><small>Até três marcas</small></td><td></td><td></td><td></td><td></td><td></td><td class="h">1 de 3</td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Post de treinamento</b><small>Destaque no Mural, com leads</small></td><td></td><td></td><td></td><td></td><td class="y">●</td><td></td><td class="y">●</td><td class="y">●</td></tr>
+      <tr><td><b>Pacote</b><small>Cartão e post no mesmo período</small></td><td></td><td class="y">●</td><td></td><td></td><td class="y">●</td><td></td><td class="y">●</td><td class="y">●</td></tr>
+    </tbody>
+  </table>
+  <div class="row" style="margin-top:7mm; gap:5mm">
+    <div class="box col"><h3>Em todos os planos</h3><ul><li>Relatório de exibições e toques</li><li>Link marcado para o Google Analytics</li><li>Campanha que entra e sai do ar nas datas combinadas</li></ul></div>
+    <div class="box col"><h3>Vamos conversar?</h3><p>Conte qual é a sua marca e com quem você quer falar. Enviamos os números de audiência e a proposta.</p><p style="margin-top:2mm; color:var(--ink); font-weight:700">WhatsApp +55 11 99570-0408</p></div>
+  </div>
+  <div class="foot"><span>Onde a sua marca aparece</span><span>pulodogatoead.com.br/app</span></div>
+</section>
+
+<script>
+function phone(o) {
+  var w = o.w || 60, fs = (w * 0.036).toFixed(2) + 'mm';
+  var hl = o.hl || '', dim = !!o.dim, badges = o.badges !== false;
+  function z(cls, letter, inner) {
+    var on = hl.indexOf(letter) >= 0;
+    return '<div class="zone ' + cls + (on ? ' hl' : '') + (dim && !on ? ' dim' : '') + '">' + inner +
+      (on && badges ? '<span class="badge"><span class="letter">' + letter + '</span></span>' : '') + '</div>';
+  }
+  var inner;
+  if (o.screen === 'mural') {
+    inner = '<div class="screen app">' +
+      '<div class="appbar"><b>Mural do Freela</b><i>Áudio · SP</i></div>' +
+      '<div class="chips"><span class="on">Áudio</span><span>Cursos</span><span>Vagas</span><span>Minha região</span></div>' +
+      '<div class="post sp"><div class="meta"><span>Escola Som Real · curso</span><span class="pt">Patrocinado</span></div>' +
+        '<h4>Sistemas de PA: alinhamento na prática</h4><p>Curso presencial de 16 h em São Paulo, com medição e alinhamento de sistema.</p>' +
+        '<div class="img">Curso de PA</div>' +
+        '<div class="acts"><span class="go">Tenho interesse</span><span>Adicionar à agenda</span></div></div>' +
+      '<div class="post"><div class="meta"><span>Produtora Norte · vaga</span><span>Sáb 12/12</span></div>' +
+        '<h4>Técnico de monitor para festival</h4><p>Dois dias, Palco 2. Cachê a combinar.</p>' +
+        '<div class="acts"><span class="go">Candidatar-me</span><span>Salvar</span></div></div>' +
+      '</div>';
+  } else {
+    var b = o.b, c = o.c || [];
+    var top = '<div class="icon"></div><div class="t">Controle de Freelas</div><div class="s">Sua vida de freelancer, agora 100% automatizada e organizada na nuvem!</div>';
+    if (o.a) top = '<div class="wm">' + o.a + '</div>' + top;
+    var card = b ? '<div class="zB" style="--bc:' + (b.c || '#0ea5e9') + '"><div class="tag">' + b.tag + '</div><div class="bn">' + b.name + '</div>' +
+        (b.ph ? '<div class="ph">' + b.ph + '</div>' : '') + '<span class="bt">' + b.bt + '</span></div>'
+      : '<div class="zB empty"><div class="tag">Espaço do patrocinador</div><div class="bn" style="font-size:1.8em">Sua marca aqui</div></div>';
+    var sup = '<div class="lb">Apoio</div><div class="pills">' + c.map(function (n) { return '<span>' + n + '</span>'; }).join('') + '</div>';
+    inner = '<div class="screen splash">' + z('zA', 'A', top) +
+      '<div class="mid">' + z('', 'B', card) + z('zC', 'C', sup) + '</div>' +
+      '<div class="enter">Entrar</div><div class="tap">ou toque em qualquer lugar</div></div>';
+  }
+  return '<div class="phone-wrap"><div class="phone" style="width:' + w + 'mm;font-size:' + fs + '">' + inner + '</div></div>';
+}
+document.querySelectorAll('[data-phone]').forEach(function (el) { el.outerHTML = phone(JSON.parse(el.getAttribute('data-phone'))); });
+
+function invoice(kind) {
+  var sp = kind === 'ex'
+    ? '<small>Emitido pelo Controle de Freelas · Oferecimento</small><span class="pl"><span class="one">ÁUDIO PRO</span></span>'
+    : '<small>Emitido pelo Controle de Freelas · Apoio</small><span class="pl"><span>LOCADORA</span><span>ESCOLA</span><span>BANCO</span></span>';
+  return '<div class="top"><div class="lg">JS</div><div><h4>INVOICE</h4><div class="no">Nº 0042 · 05/12/2026</div></div></div>' +
+    '<div class="who"><div><b>De</b>João Silva · Técnico de PA<br>CNPJ 00.000.000/0001-00</div><div><b>Para</b>Produtora Norte Ltda.<br>Resp.: Ana Costa</div></div>' +
+    '<table><thead><tr><th>Serviço</th><th>Data</th><th>Valor</th></tr></thead><tbody>' +
+    '<tr><td>Operação de PA · Festival</td><td>12/12</td><td>R$ 900,00</td></tr>' +
+    '<tr><td>Montagem do sistema</td><td>11/12</td><td>R$ 350,00</td></tr></tbody></table>' +
+    '<div class="tot"><span>Total</span><b>R$ 1.250,00</b></div>' +
+    '<div class="pix"><span class="qr"></span><span>Pague com PIX<br>Chave: CNPJ</span></div>' +
+    '<div class="sp">' + sp + '</div>';
+}
+document.querySelectorAll('[data-inv]').forEach(function (el) { el.innerHTML = invoice(el.getAttribute('data-inv')); });
+
+var cal = document.getElementById('cal'), jobs = [4, 5, 11, 12, 13, 18, 19, 24, 31], paid = [2, 5, 9];
+var h = '';
+for (var i = 0; i < 35; i++) {
+  var d = i - 1, cls = '';
+  if (d >= 1 && d <= 31) { if (jobs.indexOf(d) >= 0) cls = 'j'; if (paid.indexOf(d) >= 0) cls = 'j p'; if (d === 4) cls += ' h'; }
+  h += '<span class="' + cls + '">' + (d >= 1 && d <= 31 ? d : '') + '</span>';
+}
+cal.innerHTML = h;
+
+var bars = document.getElementById('bars'), seq = [38, 44, 41, 52, 60, 72, 66, 48, 50, 57, 63, 70, 82, 77, 55, 58, 61, 69, 74, 88, 80];
+bars.innerHTML = seq.map(function (v, i) { return '<i style="height:' + v + '%"></i>' + (i % 3 === 2 ? '<i class="t" style="height:' + Math.round(v / 5) + '%"></i>' : ''); }).join('');
+</script>
+</body>
+</html>

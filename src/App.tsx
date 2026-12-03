@@ -167,7 +167,7 @@ const App: React.FC = () => {
     const avisosMural = useMemo(() => ({
         interessados: Math.max(0, (conta.avisos?.interessados || 0) - interessadosVistos),
         pedidos: conta.avisos?.pedidos_contato || 0,
-        admin: (conta.avisos?.pendentes || 0) + (conta.avisos?.denuncias || 0),
+        admin: (conta.avisos?.pendentes || 0) + (conta.avisos?.denuncias || 0) + (conta.avisos?.pedidos_patrocinio || 0),
     }), [conta.avisos, interessadosVistos]);
     const totalAvisos = avisosMural.interessados + avisosMural.pedidos + avisosMural.admin;
 

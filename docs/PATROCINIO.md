@@ -22,13 +22,38 @@ quem pagou mais (peso 2 aparece o dobro de peso 1).
 Quem ainda não preencheu o perfil vê só os patrocinadores globais.
 
 Sem nenhuma marca no ar, o cartão mostra "Sua marca aqui" e leva à página
-[`/app/anuncie.html`](../public/anuncie.html), que apresenta os espaços a quem quer anunciar.
+[`/app/anuncie.html`](../public/anuncie.html), que apresenta os espaços e recebe os pedidos de proposta.
 
 ### Para mostrar a um interessado
 
 Abra `https://pulodogatoead.com.br/app/?demo-patrocinio`. A abertura aparece cheia, com marcas
 inventadas (um oferecimento global, um de nicho e três apoios). Abrindo várias vezes dá para
 ver o revezamento. Essas marcas de exemplo não entram no relatório.
+
+## A página "Anuncie" e os pedidos de proposta
+
+A página [`/app/anuncie.html`](../public/anuncie.html) é a apresentação para quem quer patrocinar,
+pensada para o celular:
+
+- **Onde a sua marca aparece:** o passo a passo com as telas do app (abertura em três faixas,
+  cartão por área, rodapé ouro/prata/bronze, laterais no computador, Mural, fatura, selo e
+  painel) e a tabela de cada plano. As marcas de exemplo da abertura (`?demo-patrocinio`)
+  levam direto para este trecho (`#onde-aparece`).
+- **Veja a sua marca no app:** a marca sobe o logo e a arte, escolhe a cor, a frase e o botão
+  e vê na hora como a abertura fica (cartão, tela inteira, marca d'água ou rodapé). A prévia
+  é montada no navegador dela: nada é enviado enquanto ela só olha.
+- **Pedido de proposta:** se gostar, ela marca os espaços, o público, o período e deixa
+  WhatsApp ou e-mail. O pedido chega em **Mural › Admin › Pedidos**, com o logo, e o sino do
+  Admin conta os pedidos novos. Ali dá para chamar no WhatsApp com a mensagem pronta, copiar
+  o pedido (para montar a proposta na calculadora), marcar como respondido, arquivar e apagar.
+
+Nada vai ao ar pelo pedido: publicar a marca continua sendo o passo abaixo, depois da
+proposta aceita. O servidor aceita só PNG, JPG e WebP (logo até 1 MB, arte até 2 MB, já
+reduzidos pela página), confere que é imagem de verdade, guarda os arquivos fora do site e
+limita a 5 pedidos por dia por visitante. Apagar o pedido apaga também o logo e a arte.
+
+O guia em PDF continua em `/app/guia-patrocinio.pdf` (a fonte é `docs/guia-patrocinio/guia.html`),
+para mandar por e-mail ou WhatsApp.
 
 ## Como publicar uma marca
 

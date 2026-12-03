@@ -28,6 +28,9 @@ const CF_AREAS = ['audio', 'iluminacao', 'video_led', 'palco', 'producao', 'arti
     'pos_producao', 'bar_alimentacao', 'seguranca', 'recepcao', 'logistica'];
 const CF_CONTEUDOS = ['freelas', 'vagas', 'cursos', 'workshops', 'novidades'];
 const CF_TIPOS_POST = ['curso', 'workshop', 'vaga', 'freela', 'novidade', 'comunicado'];
+// Pedidos de patrocínio: os espaços e os períodos que a página "Anuncie" oferece
+const CF_LOTES = ['master', 'tela', 'cartao', 'marca_dagua', 'rodape', 'fatura', 'post', 'pacote'];
+const CF_PERIODOS = ['mes', 'trimestre', 'semestre', 'ano', 'nao_sei'];
 const CF_UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
     'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
@@ -173,6 +176,73 @@ function cf_migrar(PDO $db): void
     if ($versao < 2) {
         cf_migrar_v2($db);
     }
+    if ($versao < 3) {
+        cf_migrar_v3($db);
+    }
+}
+
+// Versão 3: pedidos de patrocínio enviados pela página "Anuncie" (a prévia com a marca).
+// O logo e a arte ficam em arquivos na pasta dos dados, fora do site.
+function cf_migrar_v3(PDO $db): void
+{
+    $db->beginTransaction();
+    $db->exec('CREATE TABLE IF NOT EXISTS patro_pedidos (
+        id TEXT PRIMARY KEY,
+        empresa TEXT NOT NULL,
+        contato TEXT NOT NULL DEFAULT \'\',
+        whatsapp TEXT NOT NULL DEFAULT \'\',
+        email TEXT NOT NULL DEFAULT \'\',
+        site TEXT NOT NULL DEFAULT \'\',
+        interesse TEXT NOT NULL DEFAULT \'{}\',
+        frase TEXT NOT NULL DEFAULT \'\',
+        cor TEXT NOT NULL DEFAULT \'\',
+        mensagem TEXT NOT NULL DEFAULT \'\',
+        logo TEXT NOT NULL DEFAULT \'\',
+        arte TEXT NOT NULL DEFAULT \'\',
+        status TEXT NOT NULL DEFAULT \'novo\',
+        criado_em INTEGER NOT NULL,
+        respondido_em INTEGER
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS patro_pedidos_status ON patro_pedidos(status, criado_em)');
+    $db->exec('PRAGMA user_version = 3');
+    $db->commit();
+}
+
+// Pasta dos arquivos dos pedidos de patrocínio (logo e arte), dentro da pasta dos dados
+function cf_pasta_pedidos(): string
+{
+    $pasta = cf_pasta_dados();
+    if ($pasta === null) {
+        cf_erro(503, 'indisponivel', 'O envio ainda não está disponível neste servidor.');
+    }
+    $dir = $pasta[0] . '/pedidos';
+    if (!@is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+        @file_put_contents($dir . '/.htaccess', CF_HTACCESS);
+    }
+    return $dir;
+}
+
+// Imagem enviada como data URL (PNG, JPEG ou WebP). Confere o conteúdo de verdade, não só o nome.
+// Devolve [bytes, extensão] ou null.
+function cf_imagem($v, int $maxBytes): ?array
+{
+    if (!is_string($v) || $v === '') {
+        return null;
+    }
+    if (!preg_match('#^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$#', $v, $m)) {
+        cf_erro(400, 'imagem', 'A imagem precisa ser PNG, JPG ou WebP.');
+    }
+    $bytes = base64_decode($m[2], true);
+    if ($bytes === false || strlen($bytes) > $maxBytes) {
+        cf_erro(413, 'imagem_grande', 'A imagem é grande demais.');
+    }
+    $info = @getimagesizefromstring($bytes);
+    $tipos = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
+    if (!$info || !isset($tipos[$info[2]]) || $info[0] < 16 || $info[1] < 16 || $info[0] > 4000 || $info[1] > 4000) {
+        cf_erro(400, 'imagem', 'Não foi possível ler a imagem. Tente outro arquivo PNG ou JPG.');
+    }
+    return [$bytes, $tipos[$info[2]]];
 }
 
 // Versão 2: contagem diária de exibições e toques de cada patrocinador da tela de abertura.
@@ -315,13 +385,13 @@ function cf_migrar_v1(PDO $db): void
 
 // ---------------------------------------------------------------- entrada
 
-function cf_corpo(): array
+function cf_corpo(int $max = 65536): array
 {
-    $bruto = file_get_contents('php://input', false, null, 0, 65537);
+    $bruto = file_get_contents('php://input', false, null, 0, $max + 1);
     if ($bruto === false || $bruto === '') {
         return [];
     }
-    if (strlen($bruto) > 65536) {
+    if (strlen($bruto) > $max) {
         cf_erro(413, 'grande_demais', 'O conteúdo enviado é grande demais.');
     }
     $dados = json_decode($bruto, true);

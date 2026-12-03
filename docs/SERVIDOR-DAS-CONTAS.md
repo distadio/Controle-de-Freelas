@@ -64,6 +64,10 @@ printf '%s' 'email@exemplo.com' | shasum -a 256
   Quem pede não fica sabendo de uma recusa.
 - **Limites.** 6 posts por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
   contato por dia, 20 denúncias por dia.
+- **Pedidos de patrocínio.** A página "Anuncie" manda pedidos de proposta sem pedir conta
+  (rota `patro/pedido`): só PNG, JPG ou WebP conferidos de verdade, logo até 1 MB e arte até
+  2 MB, guardados em `dados-controle-freelas/pedidos/`; 5 pedidos por dia por visitante e um
+  campo escondido que pega robôs. Só o Admin vê, responde, arquiva e apaga.
 - **Excluir conta.** Apaga na hora o perfil, os posts, os interesses e os contatos da pessoa.
 
 ## Cópia de segurança

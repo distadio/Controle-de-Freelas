@@ -4,109 +4,649 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Anuncie no Controle de Freelas</title>
-    <meta name="description" content="Sua marca na frente de quem trabalha com eventos: som, luz, vídeo, palco, produção e mais.">
+    <meta name="description" content="Sua marca na frente de quem trabalha com eventos: som, luz, vídeo, palco, produção e mais. Veja onde ela aparece e monte a prévia.">
     <style>
+        /* Página para patrocinadores: o guia passo a passo de onde a marca aparece, a prévia com a marca de quem visita e o pedido de proposta */
+        :root {
+            --ink: #1f2937; --muted: #4b5563; --line: #e5e7eb; --paper: #ffffff; --soft: #f8fafc; --soft-2: #f1f3f9;
+            --violet: #6d28d9; --violet-soft: #ede9fe; --amber: #e8920c; --amber-soft: #fdf1dc; --green: #0f7a46; --green-soft: #e1f5ea;
+            --stage: #070b1f; --stage-2: #15113d; --stage-3: #3b1d5e;
+        }
         * { box-sizing: border-box; }
-        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif; line-height: 1.55; color: #1f2937; background: #0b1026; }
-        .topo { color: #fff; padding: 56px 20px 64px; text-align: center; background: linear-gradient(180deg, #070b1f 0%, #15113d 45%, #3b1d5e 100%); }
-        .topo .selo { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
-        .topo h1 { margin: 14px auto 12px; max-width: 16em; font-size: clamp(28px, 6vw, 44px); line-height: 1.08; letter-spacing: -.02em; }
+        html { scroll-behavior: smooth; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif; line-height: 1.55; color: var(--ink); background: var(--stage); }
+        a { color: var(--violet); }
+        h1, h2, h3, p { margin: 0; }
+        h2, h3 { text-wrap: balance; }
+        :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
+        .miolo { max-width: 1000px; margin: 0 auto; padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+
+        .topo { color: #fff; padding-block: 56px 64px; text-align: center; background: linear-gradient(180deg, var(--stage) 0%, var(--stage-2) 45%, var(--stage-3) 100%); }
+        .selo { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
+        .topo h1 { margin: 14px auto 12px; max-width: 16em; font-size: clamp(28px, 6vw, 46px); line-height: 1.08; letter-spacing: -.02em; }
         .topo p { margin: 0 auto; max-width: 34em; font-size: 17px; opacity: .9; }
-        .botao { display: inline-block; margin-top: 26px; background: #fff; color: #111827; font-weight: 800; text-decoration: none; padding: 14px 26px; border-radius: 14px; }
-        main { background: #f8fafc; padding: 8px 20px 56px; }
-        .miolo { max-width: 880px; margin: 0 auto; }
-        h2 { margin: 44px 0 6px; font-size: 24px; letter-spacing: -.01em; }
-        .sub { margin: 0 0 18px; color: #4b5563; }
-        .grade { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-        .cartao { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 20px; }
-        .cartao h3 { margin: 0 0 6px; font-size: 17px; }
-        .cartao p { margin: 0; color: #4b5563; font-size: 15px; }
-        .etiqueta { display: inline-block; margin-bottom: 10px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #6d28d9; background: #ede9fe; padding: 3px 9px; border-radius: 999px; }
-        ul { margin: 0; padding-left: 20px; }
-        li { margin: 6px 0; }
-        .areas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-        .areas span { background: #fff; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 14px; }
-        table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden; font-size: 15px; }
-        th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-        tr:last-child td { border-bottom: 0; }
-        th { background: #f3f4f6; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; }
-        .final { margin-top: 44px; background: #15113d; color: #fff; border-radius: 20px; padding: 32px 22px; text-align: center; }
+        .botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+        .botao { display: inline-block; background: #fff; color: #111827; font-weight: 800; text-decoration: none; padding: 14px 24px; border-radius: 14px; border: 0; font-size: 15px; cursor: pointer; font-family: inherit; }
+        .botao.ambar { background: #f5a524; color: #1a1100; }
+        .botao.vazado { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }
+        .botao.roxo { background: var(--violet); color: #fff; }
+        .botao:disabled { opacity: .55; cursor: wait; }
+
+        main { background: var(--soft); padding-bottom: 56px; }
+        section.bloco { padding-block: 46px 10px; }
+        .etq { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--violet); }
+        h2 { margin: 6px 0 8px; font-size: clamp(24px, 4vw, 30px); letter-spacing: -.01em; line-height: 1.15; }
+        .sub { color: var(--muted); max-width: 44em; }
+        .status { display: inline-block; white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; vertical-align: middle; }
+        .status.on { background: var(--green-soft); color: var(--green); }
+        .status.soon { background: var(--amber-soft); color: #9a5a00; }
+
+        /* passo a passo */
+        .passos { display: grid; gap: 18px; margin-top: 22px; }
+        .passo { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 22px; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 26px; align-items: center; }
+        .passo.largo { grid-template-columns: minmax(0, 1fr); }
+        .passo .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 800; font-size: 13px; margin-right: 8px; }
+        .passo h3 { font-size: 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+        .passo .txt { display: grid; gap: 10px; min-width: 0; }
+        .passo .txt p { color: var(--muted); }
+        .itens { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+        .itens li { border-left: 4px solid var(--amber); padding: 2px 0 2px 12px; color: var(--muted); }
+        .itens li b { color: var(--ink); display: block; }
+        .figura { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
+        .figura figure { margin: 0; text-align: center; }
+        .figura figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+        .letra { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: #1a1100; font-weight: 800; font-size: 12px; flex: none; }
+
+        /* celular */
+        .phone { position: relative; border-radius: 4.6em; background: #1d1f2e; padding: 1.1em; width: 250px; font-size: 9px; max-width: 100%; }
+        .phone.sm { width: 215px; font-size: 7.7px; }
+        .screen { position: relative; border-radius: 3.6em; overflow: hidden; aspect-ratio: 9 / 19.5; display: flex; flex-direction: column; color: #fff; }
+        .screen.splash { background: linear-gradient(180deg, #070b1f 0%, #15113d 38%, #2c1553 72%, #4a1d5f 100%); padding: 3.6em 2.2em 2.2em; }
+        .zone { position: relative; border-radius: 1.6em; }
+        .zone.hl { outline: .32em dashed var(--amber); outline-offset: .5em; }
+        .zone.dim { opacity: .28; }
+        .badge { position: absolute; right: .7em; top: .7em; z-index: 2; }
+        .badge .letra { width: 2.3em; height: 2.3em; font-size: 1em; }
+        .zA { text-align: center; padding: .6em 0; }
+        .zA .icon { width: 5.6em; height: 5.6em; margin: 0 auto; border-radius: 1.6em; background: linear-gradient(135deg, #f0abfc, #8b5cf6 55%, #312e81); position: relative; }
+        .zA .icon::after { content: ""; position: absolute; inset: 1.4em; border: .35em solid rgba(255,255,255,.9); border-radius: .6em; border-top-width: 1.1em; }
+        .zA .t { font-weight: 900; font-size: 2.35em; letter-spacing: -.02em; line-height: 1; margin-top: .45em; position: relative; }
+        .zA .s { font-size: .95em; opacity: .85; margin: .7em auto 0; max-width: 18em; position: relative; }
+        .zA .wm { position: absolute; inset: -.2em -.6em; display: grid; place-items: center; font-weight: 900; font-size: 4.6em; line-height: .85; text-transform: uppercase; color: rgba(255,255,255,.07); text-align: center; pointer-events: none; overflow: hidden; }
+        .zA .wm img { max-width: 85%; max-height: 80%; opacity: .1; filter: grayscale(1) brightness(3); }
+        .mid { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.6em; padding: 1.6em 0; }
+        .zB { border-radius: 2em; border: .08em solid rgba(255,255,255,.25); padding: 1.6em 1.6em 1.7em 2em; overflow: hidden; position: relative; background: rgba(255,255,255,.06) center / cover no-repeat; }
+        .zB::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: .55em; background: var(--bc, #0ea5e9); }
+        .zB.arte::before { display: none; }
+        .zB.arte::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,11,31,.15) 0%, rgba(7,11,31,.82) 100%); }
+        .zB > * { position: relative; z-index: 1; }
+        .zB .tag { font-size: .7em; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .75; display: block; }
+        .zB .bn { font-weight: 900; font-size: 2.4em; line-height: 1; margin-top: .45em; display: block; overflow-wrap: anywhere; }
+        .zB .bn img { max-height: 1.9em; max-width: 75%; display: block; object-fit: contain; }
+        .zB .ph { font-size: .95em; opacity: .92; margin-top: .6em; line-height: 1.3; display: block; overflow-wrap: anywhere; }
+        .zB .bt { display: inline-block; margin-top: 1.1em; background: var(--bc, #0ea5e9); color: #111; font-weight: 800; font-size: .9em; padding: .55em 1.2em; border-radius: 99em; }
+        .zC { text-align: center; }
+        .zC .lb { font-size: .7em; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .6; margin-bottom: .7em; }
+        .zC .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: .55em; }
+        .zC .pills span { background: rgba(255,255,255,.95); color: #111; font-weight: 800; font-size: .78em; padding: .7em 1.1em; border-radius: 99em; display: inline-flex; align-items: center; height: 2.9em; }
+        .zC .pills img { max-height: 1.7em; max-width: 7em; object-fit: contain; }
+        .enter { background: #fff; color: #111; text-align: center; font-weight: 900; font-size: 1.1em; padding: .9em; border-radius: 1.4em; }
+        .tap { text-align: center; font-size: .75em; opacity: .6; margin-top: .5em; }
+        .screen.app { background: #f3f4f6; color: #111827; }
+        .appbar { background: linear-gradient(90deg, #4f46e5, #7c3aed); color: #fff; padding: 3.4em 1.6em 1.2em; display: flex; justify-content: space-between; align-items: center; }
+        .appbar b { font-weight: 900; font-size: 1.25em; }
+        .appbar i { font-style: normal; font-size: .8em; background: rgba(255,255,255,.2); padding: .3em .7em; border-radius: 99em; }
+        .chips { display: flex; gap: .5em; padding: 1em 1.4em .4em; flex-wrap: wrap; }
+        .chips span { font-size: .75em; font-weight: 700; padding: .35em .9em; border-radius: 99em; background: #e5e7eb; color: #374151; }
+        .chips span.on { background: #ede9fe; color: #6d28d9; }
+        .post { margin: .8em 1.4em; background: #fff; border-radius: 1.2em; border: .1em solid #e5e7eb; padding: 1.2em; }
+        .post.sp { border: .18em solid #fcd34d; }
+        .post .meta { display: flex; justify-content: space-between; gap: .5em; font-size: .72em; color: #6b7280; }
+        .post .meta .pt { background: #fef3c7; color: #92400e; font-weight: 800; padding: .25em .8em; border-radius: 99em; }
+        .post h4 { margin: .6em 0 .25em; font-size: 1.12em; line-height: 1.2; }
+        .post p { font-size: .82em; color: #4b5563; line-height: 1.35; }
+        .post .acts { display: flex; gap: .5em; margin-top: .9em; }
+        .post .acts span { flex: 1; text-align: center; font-size: .75em; font-weight: 800; padding: .65em .3em; border-radius: .8em; background: #f3f4f6; color: #374151; }
+        .post .acts span.go { background: #6d28d9; color: #fff; }
+        .post .img { height: 6.4em; border-radius: .9em; margin-top: .8em; background: linear-gradient(135deg, #0ea5e9, #312e81); display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 1.5em; text-transform: uppercase; }
+
+        /* computador */
+        .desk { width: 100%; max-width: 760px; border-radius: 12px; background: #1d1f2e; padding: 8px; margin: 0 auto; }
+        .desk .bar { display: flex; gap: 5px; padding: 3px 5px 8px; align-items: center; }
+        .desk .bar i { width: 8px; height: 8px; border-radius: 50%; background: #4b4f68; }
+        .desk .bar span { margin-left: 10px; flex: 1; background: #2c2f45; border-radius: 6px; color: #a3a6c2; font-size: 11px; padding: 2px 10px; }
+        .desk .view { display: grid; grid-template-columns: 1fr minmax(0, 1.3fr) 1fr; gap: 10px; background: #e9eaf2; border-radius: 6px; padding: 10px; min-height: 330px; }
+        .lat { border-radius: 8px; position: relative; overflow: hidden; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; background: linear-gradient(160deg, #0ea5e9 0%, #1e3a8a 60%, #0b0f26 100%); outline: 3px dashed var(--amber); outline-offset: -5px; }
+        .lat .bn { font-weight: 900; font-size: clamp(14px, 3vw, 24px); line-height: 1; }
+        .lat p { font-size: 12px; opacity: .9; margin-top: 6px; }
+        .lat .bt { align-self: flex-start; margin-top: 10px; background: #fff; color: #111; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 99px; }
+        .lat .tag { position: absolute; top: 12px; left: 12px; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; font-weight: 700; }
+        .lat .letra { position: absolute; top: 9px; right: 9px; }
+        .mini { background: #fff; border-radius: 8px; overflow: hidden; font-size: 11px; display: flex; flex-direction: column; }
+        .mini .hd { background: linear-gradient(90deg, #4f46e5, #7c3aed); color: #fff; padding: 8px 10px; font-weight: 900; display: flex; justify-content: space-between; }
+        .mini .mo { text-align: center; font-weight: 800; padding: 6px; }
+        .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 0 8px; }
+        .cal span { aspect-ratio: 1; border-radius: 3px; background: #f3f4f6; position: relative; font-size: 8px; color: #6b7280; padding: 1px 2px; }
+        .cal span.j::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #7c3aed; }
+        .cal span.h { background: #ede9fe; color: #6d28d9; font-weight: 800; }
+        .lista { padding: 8px; display: grid; gap: 4px; }
+        .lista div { background: #f9fafb; border-left: 3px solid #7c3aed; border-radius: 3px; padding: 4px 6px; display: flex; justify-content: space-between; gap: 6px; }
+
+        /* fatura */
+        .inv { width: 100%; max-width: 330px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 20px 20px 14px; font-size: 11px; color: #1f2937; text-align: left; }
+        .inv .top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .inv .lg { width: 40px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, #f97316, #db2777); color: #fff; display: grid; place-items: center; font-weight: 900; }
+        .inv h4 { margin: 0; font-size: 17px; font-weight: 900; text-align: right; }
+        .inv .no { text-align: right; color: #6b7280; }
+        .inv .who { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 10px; }
+        .inv .who b { display: block; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #9ca3af; }
+        .inv table { width: 100%; border-collapse: collapse; }
+        .inv td { padding: 4px 0; border-bottom: 1px solid #eef0f4; }
+        .inv td:last-child { text-align: right; }
+        .inv .tot { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; font-weight: 900; }
+        .inv .sp { margin-top: 14px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; outline: 2px dashed var(--amber); outline-offset: 2px; border-radius: 4px; flex-wrap: wrap; }
+        .inv .sp small { color: #9ca3af; font-size: 9px; }
+        .inv .sp .pl { display: flex; gap: 4px; flex-wrap: wrap; }
+        .inv .sp .pl span { white-space: nowrap; font-weight: 900; font-size: 10px; padding: 2px 7px; border-radius: 99px; background: #f3f4f6; }
+        .inv .sp .pl span.one { background: #0ea5e9; color: #fff; font-size: 12px; padding: 3px 10px; }
+
+        /* revezamento e resumo */
+        .rot { border-collapse: separate; border-spacing: 6px; width: 100%; max-width: 460px; }
+        .rot th { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+        .rot th:first-child { text-align: left; }
+        .rot td { height: 42px; border-radius: 8px; text-align: center; font-weight: 800; color: #fff; }
+        .rot td.lv { color: var(--ink); text-align: left; font-size: 16px; }
+        .rot td.lv small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+        .b1 { background: #0ea5e9; } .b2 { background: #10b981; } .b3 { background: #f43f5e; } .b4 { background: #8b5cf6; }
+        .rolar { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; margin-top: 18px; }
+        .matriz { width: 100%; border-collapse: collapse; min-width: 720px; font-size: 14px; }
+        .matriz th, .matriz td { padding: 11px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+        .matriz th { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; background: #f3f4f6; }
+        .matriz td:first-child, .matriz th:first-child { text-align: left; }
+        .matriz td:first-child small { display: block; color: var(--muted); font-size: 12px; }
+        .matriz .y { color: var(--violet); font-weight: 900; }
+        .matriz .h { color: var(--amber); font-weight: 900; }
+        .matriz tr:last-child td { border-bottom: 0; }
+        .matriz tr.dest td { background: var(--violet-soft); }
+
+        /* prévia e pedido */
+        .previa { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 28px; margin-top: 22px; align-items: start; }
+        .previa .ver { position: sticky; top: 14px; display: grid; justify-items: center; gap: 12px; }
+        .abas { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+        .abas button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 7px 13px; font: 600 13px inherit; font-family: inherit; cursor: pointer; color: var(--ink); }
+        .abas button.on { background: var(--violet); border-color: var(--violet); color: #fff; }
+        .grupo { border: 0; padding: 0; margin: 0 0 22px; min-width: 0; }
+        .grupo legend { font-weight: 800; font-size: 16px; margin-bottom: 4px; padding: 0; }
+        .grupo .ajuda { color: var(--muted); font-size: 13.5px; margin-bottom: 12px; }
+        .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .campo { display: grid; gap: 4px; min-width: 0; }
+        .campo.inteiro { grid-column: 1 / -1; }
+        .campo label, .campo .rot2 { font-size: 13px; font-weight: 700; }
+        .campo small { color: var(--muted); font-size: 12px; }
+        .campo input[type=text], .campo input[type=email], .campo input[type=tel], .campo input[type=url], .campo input[type=date], .campo select, .campo textarea { width: 100%; min-width: 0; border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px; background: #fff; color: var(--ink); }
+        .campo textarea { min-height: 84px; resize: vertical; }
+        .arquivo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .arquivo label.btn { border: 1px dashed #9ca3af; border-radius: 10px; padding: 10px 14px; cursor: pointer; font-weight: 700; font-size: 14px; background: var(--soft-2); }
+        .arquivo img { height: 38px; max-width: 120px; object-fit: contain; background: repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0 / 10px 10px; border-radius: 6px; }
+        .arquivo button { border: 0; background: none; color: var(--muted); cursor: pointer; text-decoration: underline; font: inherit; font-size: 13px; }
+        .opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+        .opcoes label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d1d5db; border-radius: 99px; padding: 6px 12px; font-size: 14px; cursor: pointer; background: #fff; }
+        .opcoes label:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); color: var(--violet); font-weight: 700; }
+        .opcoes input { accent-color: var(--violet); }
+        .opcoes.ufs label { padding: 4px 9px; font-size: 13px; }
+        .aceite { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); margin: 4px 0 16px; }
+        .aceite input { margin-top: 4px; accent-color: var(--violet); }
+        .escondido { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+        .aviso { border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-bottom: 14px; }
+        .aviso.erro { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .ok { text-align: center; padding: 30px 10px; display: grid; gap: 12px; justify-items: center; }
+        .ok b { font-size: 22px; }
+        .ok p { color: var(--muted); max-width: 30em; }
+        .acoes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+        .final { margin-top: 46px; background: var(--stage-2); color: #fff; border-radius: 20px; padding: 32px 22px; text-align: center; }
         .final h2 { margin: 0 0 8px; }
         .final p { margin: 0 auto; max-width: 30em; opacity: .88; }
-        .rodape { text-align: center; color: #94a3b8; font-size: 13px; padding: 22px; }
+        .final .numero { font-size: 18px; font-weight: 800; margin-top: 10px; user-select: all; opacity: 1; }
+        .rodape { text-align: center; color: #94a3b8; font-size: 13px; padding: 22px max(18px, env(safe-area-inset-right)) 22px max(18px, env(safe-area-inset-left)); }
         .rodape a { color: #cbd5e1; }
+
+        @media (max-width: 760px) {
+            .passo, .previa { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+            .previa .ver { position: static; order: -1; }
+            .campos { grid-template-columns: minmax(0, 1fr); }
+            .desk .view { grid-template-columns: 1fr; min-height: 0; }
+            .desk .lat { min-height: 120px; }
+        }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     </style>
 </head>
 <body>
     <header class="topo">
-        <span class="selo">Para marcas e empresas</span>
-        <h1>Sua marca na frente de quem faz o evento acontecer</h1>
-        <p>O Controle de Freelas é o app em que técnicos, produtores e artistas organizam a agenda e os cachês. Toda vez que alguém abre o app, a primeira tela pode ser a sua.</p>
-        <a class="botao" href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Quero%20saber%20como%20anunciar%20no%20app%20Controle%20de%20Freelas.">Quero anunciar</a>
+        <div class="miolo">
+            <span class="selo">Para marcas e empresas</span>
+            <h1>Sua marca na frente de quem faz o evento acontecer</h1>
+            <p>O Controle de Freelas é o app em que técnicos, produtores e artistas organizam a agenda, os cachês e as cobranças. Toda vez que alguém abre o app, a primeira tela pode ser a sua.</p>
+            <div class="botoes">
+                <a class="botao ambar" href="#previa">Montar a prévia da minha marca</a>
+                <a class="botao vazado" href="#onde-aparece">Ver onde a marca aparece</a>
+            </div>
+        </div>
     </header>
 
     <main>
         <div class="miolo">
-            <h2>Onde a marca aparece</h2>
-            <p class="sub">Quatro espaços. Dá para contratar um só ou combinar.</p>
-            <div class="grade">
-                <div class="cartao">
-                    <span class="etiqueta">Abertura</span>
-                    <h3>Oferecimento global</h3>
-                    <p>O cartão principal da tela de abertura, com logo, frase e botão para o seu site. Aparece para todos os profissionais, de todas as áreas.</p>
-                </div>
-                <div class="cartao">
-                    <span class="etiqueta">Abertura</span>
-                    <h3>Oferecimento de nicho</h3>
-                    <p>O mesmo cartão, mostrado só para quem trabalha na área que interessa à sua marca. Uma fábrica de microfones fala com o pessoal de áudio; uma distribuidora de bebidas, com o pessoal de bar.</p>
-                </div>
-                <div class="cartao">
-                    <span class="etiqueta">Abertura</span>
-                    <h3>Apoio</h3>
-                    <p>Sua marca na faixa de apoiadores, logo abaixo do oferecimento, com link para o seu site. Global ou por área.</p>
-                </div>
-                <div class="cartao">
-                    <span class="etiqueta">Mural do Freela</span>
-                    <h3>Post patrocinado</h3>
-                    <p>Um post em destaque no topo do Mural: curso, vaga, lançamento ou promoção. O profissional toca em "Tenho interesse" e você recebe a lista de interessados.</p>
-                </div>
-            </div>
 
-            <h2>Fale só com quem interessa</h2>
-            <p class="sub">Cada profissional informa no perfil a área em que atua. O patrocínio de nicho usa essa informação: sua marca não é mostrada para quem não tem nada a ver com ela.</p>
-            <div class="areas">
-                <span>Áudio</span><span>Iluminação</span><span>Vídeo e LED</span><span>Palco e estrutura</span><span>Produção</span><span>Artistas e performance</span><span>Foto e filmagem</span><span>Pós-produção</span><span>Bar e alimentação</span><span>Segurança e brigada</span><span>Recepção e promoção</span><span>Logística e apoio</span>
-            </div>
-            <p class="sub" style="margin-top:14px">Também é possível limitar a campanha a um ou mais estados.</p>
+            <section class="bloco" id="onde-aparece">
+                <span class="etq">Passo a passo</span>
+                <h2>Onde a sua marca aparece</h2>
+                <p class="sub">O caminho que o profissional faz dentro do app e em que ponto de cada tela a marca entra. As marcas mostradas aqui são exemplos.</p>
 
-            <h2>O que você recebe</h2>
-            <div class="cartao">
-                <ul>
-                    <li><strong>Relatório de resultados:</strong> quantas vezes a marca foi exibida e quantas vezes foi tocada, por dia, semana e mês.</li>
-                    <li><strong>Visitas identificadas:</strong> o link sai marcado, então as visitas vindas do app aparecem separadas no painel do seu site.</li>
-                    <li><strong>Período combinado:</strong> a campanha entra e sai do ar nas datas acertadas, sem depender de ninguém.</li>
-                    <li><strong>Exclusividade por área:</strong> o oferecimento de nicho pode ser exclusivo na sua área durante a campanha.</li>
-                    <li><strong>Ambiente limpo:</strong> não há rede de anúncios nem propaganda automática no app. Só aparecem marcas escolhidas, ligadas ao setor de eventos.</li>
-                </ul>
-            </div>
+                <div class="passos">
+                    <article class="passo">
+                        <div class="figura"><div data-phone='{"hl":"ABC","a":{"t":"MARCA"},"b":{"tag":"Oferecimento · todas as áreas","name":"Áudio Pro","ph":"Microfones e sistemas sem fio com condição especial para técnicos.","bt":"Ver ofertas","c":"#0ea5e9"},"c":["LOCADORA","ESCOLA","LOJA"]}'></div></div>
+                        <div class="txt">
+                            <h3><span class="num">1</span>A abertura em três faixas</h3>
+                            <p>Toda vez que o profissional abre o app, a primeira tela é a abertura. Cada faixa é um espaço de patrocínio. Uma marca pode ficar com as três (a tela inteira) ou com a faixa que couber no investimento.</p>
+                            <ul class="itens">
+                                <li><b><span class="letra">A</span> Topo · marca d'água <span class="status soon">Em implantação</span></b>O logo bem claro, atrás do nome do app, durante o mês contratado.</li>
+                                <li><b><span class="letra">B</span> Centro · cartão de oferecimento <span class="status on">No ar</span></b>Logo, arte, frase e botão que leva ao seu site.</li>
+                                <li><b><span class="letra">C</span> Rodapé · faixa de apoio <span class="status on">No ar</span></b>Até quatro marcas lado a lado, logo acima do botão Entrar.</li>
+                            </ul>
+                        </div>
+                    </article>
 
-            <h2>O que precisamos da sua marca</h2>
-            <table>
-                <tr><th>Item</th><th>Como enviar</th></tr>
-                <tr><td>Logo</td><td>PNG com fundo transparente, cerca de 600 × 240 pixels.</td></tr>
-                <tr><td>Arte do cartão (opcional)</td><td>Imagem de 1200 × 800 pixels. Sem ela, o cartão usa a cor da marca.</td></tr>
-                <tr><td>Frase</td><td>Até 90 caracteres.</td></tr>
-                <tr><td>Botão e link</td><td>O texto do botão (por exemplo, "Ver ofertas") e o endereço da página de destino.</td></tr>
-                <tr><td>Público e período</td><td>Todas as áreas ou quais delas, estados (se houver) e as datas de início e fim.</td></tr>
-            </table>
+                    <article class="passo">
+                        <div class="figura">
+                            <figure><div data-phone='{"sm":true,"hl":"B","dim":true,"b":{"tag":"Oferecimento · Áudio","name":"Áudio Pro","ph":"Sistemas sem fio para técnicos.","bt":"Ver ofertas","c":"#0ea5e9"},"c":["APOIO","APOIO"]}'></div><figcaption>O <b>técnico de PA</b> vê a marca de áudio</figcaption></figure>
+                        </div>
+                        <div class="txt">
+                            <h3><span class="num">2</span>Para todos ou só para a sua área <span class="status on">No ar</span></h3>
+                            <p>O cartão de oferecimento pode falar com todos os profissionais ou só com a área da sua marca. No nicho, cada profissional vê a marca que tem a ver com o trabalho dele: o técnico de som vê o fabricante de microfones, a bartender vê a distribuidora de bebidas.</p>
+                            <p>A campanha também pode ser limitada a alguns estados. Quando combinada, a exclusividade garante que nenhum concorrente apareça na mesma área durante o período.</p>
+                        </div>
+                    </article>
+
+                    <article class="passo">
+                        <div class="figura"><div data-phone='{"sm":true,"hl":"C","dim":true,"b":{"tag":"Oferecimento","name":"Outra marca","ph":"","bt":"Conhecer","c":"#94a3b8"},"c":["LOCADORA","ESCOLA","LOJA"]}'></div></div>
+                        <div class="txt">
+                            <h3><span class="num">3</span>Rodapé: ouro, prata e bronze <span class="status on">No ar</span></h3>
+                            <p>Quando há mais de uma marca no rodapé, elas se revezam a cada abertura do app. Quem aparece em quatro aberturas seguidas:</p>
+                            <table class="rot">
+                                <thead><tr><th>Cota</th><th>1ª</th><th>2ª</th><th>3ª</th><th>4ª</th></tr></thead>
+                                <tbody>
+                                    <tr><td class="lv">Ouro<small>Exclusivo</small></td><td class="b1">A</td><td class="b1">A</td><td class="b1">A</td><td class="b1">A</td></tr>
+                                    <tr><td class="lv">Prata<small>Metade</small></td><td class="b2">B</td><td class="b3">C</td><td class="b2">B</td><td class="b3">C</td></tr>
+                                    <tr><td class="lv">Bronze<small>Uma em quatro</small></td><td class="b2">B</td><td class="b4">D</td><td class="b3">C</td><td class="b1">E</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </article>
+
+                    <article class="passo largo">
+                        <div class="txt">
+                            <h3><span class="num">4</span>No computador: as laterais do Master <span class="status soon">Em implantação</span></h3>
+                            <p>No computador, o app ocupa uma coluna no meio da tela. As duas laterais ficam com o Patrocínio Master e aparecem durante todo o uso, não só na abertura. É onde trabalham produtoras, escolas e quem emite fatura.</p>
+                        </div>
+                        <div class="desk">
+                            <div class="bar"><i></i><i></i><i></i><span>pulodogatoead.com.br/app</span></div>
+                            <div class="view">
+                                <div class="lat"><span class="tag">Patrocínio Master</span><span class="letra">D</span><span class="bn">Áudio Pro</span><p>Sistemas sem fio com condição especial.</p><span class="bt">Ver ofertas</span></div>
+                                <div class="mini">
+                                    <div class="hd"><span>Controle de Freelas</span><span>🔔 2</span></div>
+                                    <div class="mo">Dezembro 2026</div>
+                                    <div class="cal" id="cal"></div>
+                                    <div class="lista"><div><b>Show · Casa Norte</b><span>Sex 4</span></div><div><b>Festival · Palco 2</b><span>Sáb 12</span></div></div>
+                                </div>
+                                <div class="lat" style="background:linear-gradient(200deg,#0ea5e9 0%,#1e3a8a 55%,#0b0f26 100%)"><span class="tag">Patrocínio Master</span><span class="letra">E</span><span class="bn">Linha 2027</span><p>Lançamentos para palco e transmissão.</p><span class="bt">Conhecer</span></div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="passo">
+                        <div class="figura"><div data-phone='{"sm":true,"screen":"mural"}'></div></div>
+                        <div class="txt">
+                            <h3><span class="num">5</span>Mural do Freela: post e leads <span class="status on">No ar</span></h3>
+                            <p>O mural de cursos, vagas e freelas, filtrado pela área de cada profissional. Publicar cursos e treinamentos é um benefício do patrocínio.</p>
+                            <ul class="itens">
+                                <li><b>O post patrocinado vem primeiro</b>Com borda dourada e a etiqueta "Patrocinado".</li>
+                                <li><b>"Tenho interesse" vira lead</b>O profissional escolhe se passa WhatsApp e e-mail. Você recebe nome, função, cidade e o contato autorizado, com planilha.</li>
+                                <li><b>"Adicionar à agenda"</b>O curso ou workshop entra no calendário do profissional.</li>
+                            </ul>
+                        </div>
+                    </article>
+
+                    <article class="passo">
+                        <div class="figura"><div class="inv" data-inv="ex"></div></div>
+                        <div class="txt">
+                            <h3><span class="num">6</span>Na fatura do freela <span class="status soon">Em implantação</span></h3>
+                            <p>O freela emite a fatura pelo app e envia ao contratante: a produtora, a casa de show, a locadora. A marca vai numa linha discreta no rodapé do documento e chega a quem contrata.</p>
+                            <p>Pode ser exclusiva da área (uma só marca) ou de apoio (até três marcas). A medição é pelo número de faturas emitidas com a marca.</p>
+                        </div>
+                    </article>
+
+                    <article class="passo largo">
+                        <div class="txt">
+                            <h3><span class="num">7</span>Selo e painel do patrocinador <span class="status soon">Em implantação</span></h3>
+                            <p>Todo patrocinador ganha um selo no perfil e nos posts, conforme a cota (Master, por área ou Apoiador), e uma tela própria para acompanhar exibições, toques, interessados, faturas e o público alcançado por área e estado. O painel mostra números somados: nunca quem viu, pessoa por pessoa.</p>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="bloco">
+                <span class="etq">Resumo</span>
+                <h2>Cada plano e onde ele aparece</h2>
+                <p class="sub">Para todas as áreas ou para uma área, por mês, trimestre, semestre ou ano. Os valores vão na proposta. Em todos os planos: relatório de exibições e toques, link marcado para o Google Analytics e campanha que entra e sai do ar nas datas combinadas.</p>
+                <div class="rolar">
+                    <table class="matriz">
+                        <thead><tr><th>Plano</th><th>Topo A</th><th>Cartão B</th><th>Rodapé C</th><th>Laterais</th><th>Mural</th><th>Fatura</th><th>Selo</th><th>Painel</th></tr></thead>
+                        <tbody>
+                            <tr class="dest"><td><b>Master</b><small>Abertura inteira e laterais no computador</small></td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+                            <tr><td><b>Tela inteira</b><small>As três faixas da abertura</small></td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+                            <tr><td><b>Cartão de oferecimento</b><small>Para todos ou por área</small></td><td></td><td class="y">●</td><td></td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+                            <tr><td><b>Marca d'água do mês</b><small>Para todos ou por área</small></td><td class="y">●</td><td></td><td></td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+                            <tr><td><b>Rodapé ouro · prata · bronze</b><small>Todas, metade ou um quarto das aberturas</small></td><td></td><td></td><td class="h">● ½ ¼</td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td></tr>
+                            <tr><td><b>Fatura</b><small>Exclusiva da área ou apoio</small></td><td></td><td></td><td></td><td></td><td></td><td class="y">●</td><td class="y">●</td><td class="y">●</td></tr>
+                            <tr><td><b>Post de treinamento</b><small>Destaque no Mural, com leads</small></td><td></td><td></td><td></td><td></td><td class="y">●</td><td></td><td class="y">●</td><td class="y">●</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="bloco" id="previa">
+                <span class="etq">Prévia e proposta</span>
+                <h2>Veja a sua marca no app e peça a proposta</h2>
+                <p class="sub">Suba o logo e veja na hora como fica. Se gostar, conte o que interessa e deixe o contato: enviamos a proposta. Nada vai ao ar sem a sua aprovação e um contrato.</p>
+
+                <div class="previa">
+                    <form id="pedido" novalidate>
+                        <div id="erro" class="aviso erro" hidden></div>
+
+                        <fieldset class="grupo">
+                            <legend>1. A sua marca</legend>
+                            <p class="ajuda">A prévia ao lado muda enquanto você preenche. As imagens só são enviadas se você mandar o pedido.</p>
+                            <div class="campos">
+                                <div class="campo inteiro"><label for="empresa">Nome da marca</label><input type="text" id="empresa" name="empresa" maxlength="80" autocomplete="organization" placeholder="Áudio Pro" required></div>
+                                <div class="campo inteiro">
+                                    <span class="rot2">Logo</span>
+                                    <div class="arquivo"><label class="btn" for="logo">Escolher o logo</label><input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden><img id="logoVer" alt="" hidden><button type="button" id="logoTirar" hidden>tirar</button></div>
+                                    <small>PNG com fundo transparente fica melhor. Até 8 MB; reduzimos antes de enviar.</small>
+                                </div>
+                                <div class="campo inteiro">
+                                    <span class="rot2">Arte do cartão (opcional)</span>
+                                    <div class="arquivo"><label class="btn" for="arte">Escolher a arte</label><input type="file" id="arte" accept="image/png,image/jpeg,image/webp" hidden><img id="arteVer" alt="" hidden><button type="button" id="arteTirar" hidden>tirar</button></div>
+                                    <small>Imagem de fundo do cartão, de preferência 1200 × 800. Sem ela, o cartão usa a cor da marca.</small>
+                                </div>
+                                <div class="campo"><label for="cor">Cor da marca</label><input type="color" id="cor" value="#0ea5e9" style="width:100%;height:44px;border:1px solid #d1d5db;border-radius:10px;padding:3px;background:#fff"></div>
+                                <div class="campo"><label for="botaoTxt">Texto do botão</label><input type="text" id="botaoTxt" maxlength="24" placeholder="Ver ofertas"></div>
+                                <div class="campo inteiro"><label for="frase">Frase do cartão</label><input type="text" id="frase" maxlength="90" placeholder="Condição especial para profissionais de eventos."><small><span id="fraseN">0</span> de 90 letras</small></div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="grupo">
+                            <legend>2. O que interessa</legend>
+                            <p class="ajuda">Marque um ou mais espaços. Se ainda não sabe, deixe em branco que sugerimos.</p>
+                            <div class="opcoes" id="lotes">
+                                <label><input type="checkbox" value="master"> Master</label>
+                                <label><input type="checkbox" value="tela"> Tela inteira</label>
+                                <label><input type="checkbox" value="cartao"> Cartão de oferecimento</label>
+                                <label><input type="checkbox" value="marca_dagua"> Marca d'água</label>
+                                <label><input type="checkbox" value="rodape"> Rodapé de apoio</label>
+                                <label><input type="checkbox" value="fatura"> Fatura</label>
+                                <label><input type="checkbox" value="post"> Post de treinamento</label>
+                                <label><input type="checkbox" value="pacote"> Pacote (cartão + post)</label>
+                            </div>
+                            <div class="campos" style="margin-top:14px">
+                                <div class="campo inteiro">
+                                    <span class="rot2">Com quem a marca vai falar</span>
+                                    <div class="opcoes" id="publico">
+                                        <label><input type="radio" name="publico" value="todos" checked> Todas as áreas</label>
+                                        <label><input type="radio" name="publico" value="area"> Algumas áreas</label>
+                                        <label><input type="radio" name="publico" value="uf"> Áreas em alguns estados</label>
+                                    </div>
+                                </div>
+                                <div class="campo inteiro" id="areasCampo" hidden><span class="rot2">Áreas</span><div class="opcoes" id="areas"></div></div>
+                                <div class="campo inteiro" id="ufsCampo" hidden><span class="rot2">Estados</span><div class="opcoes ufs" id="ufs"></div></div>
+                                <div class="campo"><label for="periodo">Período</label>
+                                    <select id="periodo"><option value="nao_sei">Ainda não sei</option><option value="mes">1 mês</option><option value="trimestre">Trimestre</option><option value="semestre">Semestre</option><option value="ano">Ano</option></select></div>
+                                <div class="campo"><label for="inicio">Começo desejado</label><input type="date" id="inicio"></div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="grupo">
+                            <legend>3. Para onde mandamos a proposta</legend>
+                            <div class="campos">
+                                <div class="campo"><label for="contato">Seu nome</label><input type="text" id="contato" maxlength="80" autocomplete="name"></div>
+                                <div class="campo"><label for="whatsapp">WhatsApp com DDD</label><input type="tel" id="whatsapp" maxlength="20" autocomplete="tel" placeholder="11 91234-5678"></div>
+                                <div class="campo"><label for="email">E-mail</label><input type="email" id="email" maxlength="120" autocomplete="email"></div>
+                                <div class="campo"><label for="site">Site da marca</label><input type="url" id="site" maxlength="300" placeholder="https://"></div>
+                                <div class="campo inteiro"><label for="mensagem">Algo mais? (opcional)</label><textarea id="mensagem" maxlength="800" placeholder="Lançamento em março, interesse em exclusividade em Áudio…"></textarea></div>
+                            </div>
+                            <div class="escondido" aria-hidden="true"><label for="site_web">Não preencha</label><input type="text" id="site_web" tabindex="-1" autocomplete="off"></div>
+                        </fieldset>
+
+                        <label class="aceite"><input type="checkbox" id="aceite"> Autorizo o uso destes contatos só para receber a proposta de patrocínio. O pedido pode ser apagado quando eu pedir.</label>
+                        <div class="acoes">
+                            <button class="botao roxo" type="submit" id="enviar">Enviar o pedido de proposta</button>
+                            <a href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Quero%20saber%20como%20anunciar%20no%20app%20Controle%20de%20Freelas." target="_blank" rel="noopener">Prefiro falar pelo WhatsApp</a>
+                        </div>
+                    </form>
+
+                    <div class="ver">
+                        <div class="abas" role="tablist" aria-label="Espaço mostrado na prévia">
+                            <button type="button" class="on" data-modo="cartao">Cartão</button>
+                            <button type="button" data-modo="tela">Tela inteira</button>
+                            <button type="button" data-modo="marca">Marca d'água</button>
+                            <button type="button" data-modo="rodape">Rodapé</button>
+                        </div>
+                        <div id="previaTela"></div>
+                        <p style="font-size:12px;color:var(--muted);text-align:center;max-width:250px">Prévia de como a abertura do app fica com a sua marca.</p>
+                    </div>
+                </div>
+
+                <div id="enviado" class="previa" hidden style="grid-template-columns:1fr">
+                    <div class="ok">
+                        <b>Recebemos o seu pedido</b>
+                        <p>Vamos montar a proposta e responder pelo contato que você deixou em até 2 dias úteis. Se preferir adiantar, chame no WhatsApp.</p>
+                        <div class="acoes" style="justify-content:center">
+                            <a class="botao roxo" href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Acabei%20de%20enviar%20um%20pedido%20de%20proposta%20de%20patroc%C3%ADnio." target="_blank" rel="noopener">Chamar no WhatsApp</a>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             <div class="final">
                 <h2>Vamos conversar?</h2>
                 <p>Conte qual é a sua marca e com quem você quer falar. Enviamos os números atuais de audiência e uma proposta.</p>
-                <a class="botao" href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Quero%20saber%20como%20anunciar%20no%20app%20Controle%20de%20Freelas.">Falar pelo WhatsApp</a>
+                <p class="numero">WhatsApp +55 11 99570-0408</p>
+                <div class="botoes">
+                    <a class="botao" href="https://wa.me/5511995700408?text=Ol%C3%A1!%20Quero%20saber%20como%20anunciar%20no%20app%20Controle%20de%20Freelas.">Falar pelo WhatsApp</a>
+                    <a class="botao vazado" href="/app/guia-patrocinio.pdf" target="_blank" rel="noopener">Baixar o guia em PDF</a>
+                </div>
             </div>
         </div>
     </main>
     <p class="rodape">Controle de Freelas • <a href="/app/">Abrir o app</a> • <a href="/app/?demo-patrocinio">Ver a abertura com marcas de exemplo</a></p>
+
+<script>
+(function () {
+    'use strict';
+    var AREAS = [['audio', 'Áudio'], ['iluminacao', 'Iluminação'], ['video_led', 'Vídeo e LED'], ['palco', 'Palco e estrutura'], ['producao', 'Produção'],
+        ['artistas', 'Artistas e performance'], ['foto_filmagem', 'Foto e filmagem'], ['pos_producao', 'Pós-produção'], ['bar_alimentacao', 'Bar e alimentação'],
+        ['seguranca', 'Segurança e brigada'], ['recepcao', 'Recepção e promoção'], ['logistica', 'Logística e apoio']];
+    var UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+    var API = 'api/index.php?r=patro/pedido';
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+    /* ── o celular com a abertura (o mesmo desenho do guia em PDF) ── */
+    function phone(o) {
+        var hl = o.hl || '', dim = !!o.dim;
+        function z(cls, letter, inner) {
+            var on = hl.indexOf(letter) >= 0;
+            return '<div class="zone ' + cls + (on ? ' hl' : '') + (dim && !on ? ' dim' : '') + '">' + inner +
+                (on && o.badges !== false ? '<span class="badge"><span class="letra">' + letter + '</span></span>' : '') + '</div>';
+        }
+        var inner;
+        if (o.screen === 'mural') {
+            inner = '<div class="screen app"><div class="appbar"><b>Mural do Freela</b><i>Áudio · SP</i></div>' +
+                '<div class="chips"><span class="on">Áudio</span><span>Cursos</span><span>Vagas</span></div>' +
+                '<div class="post sp"><div class="meta"><span>Escola Som Real · curso</span><span class="pt">Patrocinado</span></div>' +
+                '<h4>Sistemas de PA: alinhamento na prática</h4><p>Curso presencial de 16 h em São Paulo.</p><div class="img">Curso de PA</div>' +
+                '<div class="acts"><span class="go">Tenho interesse</span><span>Adicionar à agenda</span></div></div>' +
+                '<div class="post"><div class="meta"><span>Produtora Norte · vaga</span><span>Sáb 12/12</span></div>' +
+                '<h4>Técnico de monitor para festival</h4><div class="acts"><span class="go">Candidatar-me</span><span>Salvar</span></div></div></div>';
+        } else {
+            var b = o.b, c = o.c || [];
+            var top = '<div class="icon"></div><div class="t">Controle de Freelas</div><div class="s">Sua vida de freelancer, agora 100% automatizada e organizada na nuvem!</div>';
+            if (o.a) top = '<div class="wm">' + (o.a.img ? '<img src="' + o.a.img + '" alt="">' : esc(o.a.t)) + '</div>' + top;
+            var arte = b.arte ? ' arte" style="background-image:url(' + b.arte + ');--bc:' + esc(b.c) : '" style="--bc:' + esc(b.c || '#0ea5e9');
+            var nome = b.logo ? '<img src="' + b.logo + '" alt="">' : esc(b.name);
+            var card = '<div class="zB' + arte + '"><span class="tag">' + esc(b.tag) + '</span><span class="bn">' + nome + '</span>' +
+                (b.ph ? '<span class="ph">' + esc(b.ph) + '</span>' : '') + '<span class="bt">' + esc(b.bt) + '</span></div>';
+            var sup = '<div class="lb">Apoio</div><div class="pills">' + c.map(function (n) {
+                return '<span>' + (n && n.img ? '<img src="' + n.img + '" alt="">' : esc(n && n.t != null ? n.t : n)) + '</span>';
+            }).join('') + '</div>';
+            inner = '<div class="screen splash">' + z('zA', 'A', top) + '<div class="mid">' + z('', 'B', card) + z('zC', 'C', sup) + '</div>' +
+                '<div class="enter">Entrar</div><div class="tap">ou toque em qualquer lugar</div></div>';
+        }
+        return '<div class="phone' + (o.sm ? ' sm' : '') + '">' + inner + '</div>';
+    }
+    document.querySelectorAll('[data-phone]').forEach(function (el) { el.outerHTML = phone(JSON.parse(el.getAttribute('data-phone'))); });
+    document.querySelectorAll('[data-inv]').forEach(function (el) {
+        el.innerHTML = '<div class="top"><div class="lg">JS</div><div><h4>INVOICE</h4><div class="no">Nº 0042 · 05/12/2026</div></div></div>' +
+            '<div class="who"><div><b>De</b>João Silva · Técnico de PA</div><div><b>Para</b>Produtora Norte Ltda.</div></div>' +
+            '<table><tr><td>Operação de PA · Festival</td><td>R$ 900,00</td></tr><tr><td>Montagem do sistema</td><td>R$ 350,00</td></tr></table>' +
+            '<div class="tot"><span>Total</span><span>R$ 1.250,00</span></div>' +
+            '<div class="sp"><small>Emitido pelo Controle de Freelas · Oferecimento</small><span class="pl"><span class="one">ÁUDIO PRO</span></span></div>';
+    });
+    var cal = document.getElementById('cal');
+    if (cal) {
+        var h = '';
+        for (var i = 0; i < 35; i++) {
+            var d = i - 1, cls = '';
+            if (d >= 1 && d <= 31) { if ([4, 5, 11, 12, 18, 19, 24].indexOf(d) >= 0) cls = 'j'; if (d === 4) cls += ' h'; }
+            h += '<span class="' + cls + '">' + (d >= 1 && d <= 31 ? d : '') + '</span>';
+        }
+        cal.innerHTML = h;
+    }
+
+    /* ── prévia com a marca de quem visita ── */
+    var $ = function (id) { return document.getElementById(id); };
+    var img = { logo: '', arte: '' };
+    var modo = 'cartao';
+
+    $('areas').innerHTML = AREAS.map(function (a) { return '<label><input type="checkbox" value="' + a[0] + '"> ' + a[1] + '</label>'; }).join('');
+    $('ufs').innerHTML = UFS.map(function (u) { return '<label><input type="checkbox" value="' + u + '"> ' + u + '</label>'; }).join('');
+
+    function marcados(id) { return Array.prototype.map.call(document.querySelectorAll('#' + id + ' input:checked'), function (i) { return i.value; }); }
+    function publico() { var r = document.querySelector('#publico input:checked'); return r ? r.value : 'todos'; }
+
+    function desenhar() {
+        var nome = $('empresa').value.trim() || 'Sua marca';
+        var areas = marcados('areas');
+        var tag = 'Oferecimento · ' + (publico() === 'todos' || !areas.length ? 'todas as áreas'
+            : areas.map(function (v) { return AREAS.filter(function (a) { return a[0] === v; })[0][1]; }).slice(0, 2).join(', ') + (areas.length > 2 ? '…' : ''));
+        var cor = $('cor').value;
+        var minha = { tag: tag, name: nome, ph: $('frase').value.trim() || 'A frase da sua marca aparece aqui.', bt: $('botaoTxt').value.trim() || 'Conhecer', c: cor, logo: img.logo, arte: img.arte };
+        var outra = { tag: 'Oferecimento', name: 'Outra marca', ph: '', bt: 'Conhecer', c: '#94a3b8' };
+        var eu = img.logo ? { img: img.logo } : { t: nome.toUpperCase() };
+        var o;
+        if (modo === 'tela') o = { hl: 'ABC', a: eu, b: minha, c: [eu, eu] };
+        else if (modo === 'marca') o = { hl: 'A', dim: true, a: eu, b: outra, c: ['APOIO', 'APOIO'] };
+        else if (modo === 'rodape') o = { hl: 'C', dim: true, b: outra, c: [eu, 'APOIO', 'APOIO'] };
+        else o = { hl: 'B', dim: true, b: minha, c: ['APOIO', 'APOIO'] };
+        $('previaTela').innerHTML = phone(o);
+        $('fraseN').textContent = $('frase').value.length;
+    }
+    document.querySelector('.abas').addEventListener('click', function (e) {
+        var m = e.target.getAttribute('data-modo'); if (!m) return;
+        modo = m;
+        document.querySelectorAll('.abas button').forEach(function (b) { b.classList.toggle('on', b === e.target); });
+        desenhar();
+    });
+    ['empresa', 'frase', 'botaoTxt', 'cor'].forEach(function (id) { $(id).addEventListener('input', desenhar); });
+    $('areas').addEventListener('change', desenhar);
+    $('publico').addEventListener('change', function () {
+        var p = publico();
+        $('areasCampo').hidden = p === 'todos';
+        $('ufsCampo').hidden = p !== 'uf';
+        desenhar();
+    });
+
+    /* imagem: reduz no navegador antes de mostrar e de enviar (logo em PNG com transparência, arte em JPG) */
+    function carregar(qual, max, tipo, limite) {
+        var input = $(qual);
+        input.addEventListener('change', function () {
+            var f = input.files && input.files[0];
+            input.value = '';
+            if (!f) return;
+            if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { mostrarErro('A imagem precisa ser PNG, JPG ou WebP.'); return; }
+            if (f.size > 8 * 1024 * 1024) { mostrarErro('A imagem passa de 8 MB. Escolha um arquivo menor.'); return; }
+            var url = URL.createObjectURL(f), im = new Image();
+            im.onload = function () {
+                var esc2 = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+                var w = Math.max(16, Math.round(im.naturalWidth * esc2)), h = Math.max(16, Math.round(im.naturalHeight * esc2));
+                var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                cv.getContext('2d').drawImage(im, 0, 0, w, h);
+                var dado = cv.toDataURL(tipo, 0.86);
+                URL.revokeObjectURL(url);
+                if (dado.length * 0.75 > limite) { mostrarErro('A imagem ficou grande demais mesmo reduzida. Tente outro arquivo.'); return; }
+                img[qual] = dado;
+                $(qual + 'Ver').src = dado; $(qual + 'Ver').hidden = false; $(qual + 'Tirar').hidden = false;
+                esconderErro(); desenhar();
+            };
+            im.onerror = function () { URL.revokeObjectURL(url); mostrarErro('Não foi possível ler a imagem. Tente outro arquivo PNG ou JPG.'); };
+            im.src = url;
+        });
+        $(qual + 'Tirar').addEventListener('click', function () {
+            img[qual] = ''; $(qual + 'Ver').hidden = true; $(qual + 'Tirar').hidden = true; desenhar();
+        });
+    }
+    carregar('logo', 800, 'image/png', 1000 * 1024);
+    carregar('arte', 1200, 'image/jpeg', 1900 * 1024);
+
+    function mostrarErro(t) { var e = $('erro'); e.textContent = t; e.hidden = false; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    function esconderErro() { $('erro').hidden = true; }
+
+    /* ── envio do pedido ── */
+    $('pedido').addEventListener('submit', function (e) {
+        e.preventDefault();
+        esconderErro();
+        var empresa = $('empresa').value.trim(), wa = $('whatsapp').value.replace(/\D/g, ''), em = $('email').value.trim();
+        if (empresa.length < 2) { mostrarErro('Escreva o nome da marca ou da empresa.'); $('empresa').focus(); return; }
+        if (wa.length < 10 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { mostrarErro('Deixe um WhatsApp com DDD ou um e-mail para receber a proposta.'); $('whatsapp').focus(); return; }
+        if (!$('aceite').checked) { mostrarErro('Marque a autorização para usarmos o contato só para a proposta.'); return; }
+        var site = $('site').value.trim();
+        if (site && !/^https:\/\//i.test(site)) site = 'https://' + site.replace(/^http:\/\//i, '');
+        var corpo = {
+            empresa: empresa, contato: $('contato').value.trim(), whatsapp: wa, email: em, site: site,
+            frase: $('frase').value.trim(), cor: $('cor').value, mensagem: $('mensagem').value.trim(),
+            logo: img.logo, arte: img.arte, aceite: true, site_web: $('site_web').value,
+            interesse: { lotes: marcados('lotes'), publico: publico(), areas: marcados('areas'), ufs: marcados('ufs'), periodo: $('periodo').value, inicio: $('inicio').value }
+        };
+        var btn = $('enviar');
+        btn.disabled = true; btn.textContent = 'Enviando…';
+        fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+            .then(function (r) { return r.json().catch(function () { return { ok: false }; }).then(function (j) { return { status: r.status, j: j }; }); })
+            .then(function (res) {
+                if (res.j && res.j.ok) {
+                    document.querySelector('#previa .previa').hidden = true;
+                    $('enviado').hidden = false;
+                    $('enviado').scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    return;
+                }
+                var msg = (res.j && res.j.mensagem) || 'Não foi possível enviar agora.';
+                if (res.status === 503 || res.status >= 500) msg += ' Se preferir, chame no WhatsApp +55 11 99570-0408.';
+                mostrarErro(msg);
+            })
+            .catch(function () { mostrarErro('Sem conexão com o servidor. Tente de novo ou chame no WhatsApp +55 11 99570-0408.'); })
+            .then(function () { btn.disabled = false; btn.textContent = 'Enviar o pedido de proposta'; });
+    });
+
+    desenhar();
+})();
+</script>
 </body>
 </html>

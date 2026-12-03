@@ -7,6 +7,7 @@ import {
     PostPendente, DenunciaAdmin, ContaAdmin, ResumoAdmin,
     adminResumo, adminPatrocinio, relatorioDePatrocinio, PatrocinioAdmin, adminPendentes, adminModerar, adminDenuncias, adminResolverDenuncia, adminFuncoes, adminContas, adminMudarPapel,
     removerPost, quandoFoi, mensagemDoErro,
+    PedidoPatrocinio, StatusPedido, adminPedidos, adminPedidoStatus, adminPedidoApagar, adminPedidoImagem, LOTES_PEDIDO, PERIODOS_PEDIDO,
 } from '../../services/contaService';
 
 interface AdminModalProps {
@@ -16,15 +17,109 @@ interface AdminModalProps {
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
-type Aba = 'pendentes' | 'denuncias' | 'funcoes' | 'contas' | 'numeros' | 'patrocinio';
+type Aba = 'pendentes' | 'denuncias' | 'funcoes' | 'contas' | 'numeros' | 'patrocinio' | 'pedidos';
 
 const chip = (ativo: boolean) =>
     `flex-shrink-0 px-3 py-1.5 rounded-full border-2 text-xs font-semibold transition-colors ${ativo ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
 
+// Só os números, com o 55 do Brasil quando falta
+const linkWhats = (numero: string, texto: string) => {
+    const n = numero.replace(/\D/g, '');
+    return `https://wa.me/${n.length <= 11 ? `55${n}` : n}?text=${encodeURIComponent(texto)}`;
+};
+
+const publicoDoPedido = (p: PedidoPatrocinio): string => {
+    const i = p.interesse || {};
+    if (!i.publico || i.publico === 'todos' || !(i.areas || []).length) return 'Todas as áreas';
+    const areas = (i.areas || []).map(a => areaPorId(a)?.nome || a).join(', ');
+    return i.publico === 'uf' && (i.ufs || []).length ? `${areas} · ${(i.ufs || []).join(', ')}` : areas;
+};
+
+// Texto do pedido para guardar ou montar a proposta na calculadora
+const resumoDoPedido = (p: PedidoPatrocinio): string => {
+    const i = p.interesse || {};
+    return [
+        `Pedido de patrocínio: ${p.empresa}`,
+        p.contato && `Contato: ${p.contato}`,
+        p.whatsapp && `WhatsApp: ${p.whatsapp}`,
+        p.email && `E-mail: ${p.email}`,
+        p.site && `Site: ${p.site}`,
+        `Interesse: ${(i.lotes || []).map(l => LOTES_PEDIDO[l] || l).join(', ') || 'ainda não escolheu'}`,
+        `Público: ${publicoDoPedido(p)}`,
+        `Período: ${PERIODOS_PEDIDO[i.periodo || 'nao_sei'] || i.periodo}${i.inicio ? ` · começo ${i.inicio.split('-').reverse().join('/')}` : ''}`,
+        p.frase && `Frase: ${p.frase}`,
+        p.mensagem && `Mensagem: ${p.mensagem}`,
+    ].filter(Boolean).join('\n');
+};
+
+// Cartão de um pedido: o logo e a arte só são baixados quando o cartão aparece
+const PedidoCard: React.FC<{
+    p: PedidoPatrocinio;
+    onStatus: (p: PedidoPatrocinio, s: StatusPedido) => void;
+    onApagar: (p: PedidoPatrocinio) => void;
+    showToast: (message: string, type?: 'success' | 'error') => void;
+}> = ({ p, onStatus, onApagar, showToast }) => {
+    const [logo, setLogo] = useState<string | null>(null);
+    const [arte, setArte] = useState<string | null>(null);
+    const [confirmar, setConfirmar] = useState(false);
+    useEffect(() => {
+        let vivo = true;
+        if (p.tem_logo) adminPedidoImagem(p.id, 'logo').then(i => { if (vivo) setLogo(i); }).catch(() => undefined);
+        if (p.tem_arte) adminPedidoImagem(p.id, 'arte').then(i => { if (vivo) setArte(i); }).catch(() => undefined);
+        return () => { vivo = false; };
+    }, [p.id, p.tem_logo, p.tem_arte]);
+    const i = p.interesse || {};
+    const lotes = (i.lotes || []).map(l => LOTES_PEDIDO[l] || l);
+    const copiar = async () => {
+        try { await navigator.clipboard.writeText(resumoDoPedido(p)); showToast('Pedido copiado!'); } catch { showToast('Não foi possível copiar.', 'error'); }
+    };
+    return (
+        <article className={`bg-white rounded-xl shadow-sm p-3 space-y-2 border-l-4 ${p.status === 'novo' ? 'border-amber-400' : 'border-transparent'}`}>
+            <div className="flex items-start gap-3">
+                <div data-dica="Logo que a marca enviou junto com o pedido." className="w-16 h-16 flex-shrink-0 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden" style={p.cor ? { boxShadow: `inset 0 -4px 0 ${p.cor}` } : undefined}>
+                    {logo ? <img src={logo} alt={`Logo de ${p.empresa}`} className="max-w-full max-h-full object-contain" /> : <span className="text-[10px] text-gray-400 text-center px-1">{p.tem_logo ? '…' : 'sem logo'}</span>}
+                </div>
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-bold text-gray-900">{p.empresa}</h3>
+                        <span data-dica={p.status === 'novo' ? 'Pedido ainda não respondido.' : p.status === 'respondido' ? 'Você marcou que já respondeu este pedido.' : 'Pedido arquivado.'} className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${p.status === 'novo' ? 'bg-amber-100 text-amber-800' : p.status === 'respondido' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'}`}>
+                            {p.status === 'novo' ? 'Novo' : p.status === 'respondido' ? 'Respondido' : 'Arquivado'}
+                        </span>
+                    </div>
+                    <p data-dica="Quando o pedido chegou." className="text-[11px] text-gray-500">{quandoFoi(p.criado_em)}{p.contato ? ` • ${p.contato}` : ''}</p>
+                </div>
+            </div>
+            <ul className="text-xs text-gray-700 space-y-0.5">
+                <li data-dica="Espaços de patrocínio que a marca marcou.">📦 {lotes.length ? lotes.join(', ') : 'Ainda não escolheu os espaços'}</li>
+                <li data-dica="Com quem a marca quer falar: todas as áreas, algumas áreas ou áreas em alguns estados.">🎯 {publicoDoPedido(p)}</li>
+                <li data-dica="Período e começo que a marca deseja.">📅 {PERIODOS_PEDIDO[i.periodo || 'nao_sei'] || i.periodo}{i.inicio ? ` • começo ${i.inicio.split('-').reverse().join('/')}` : ''}</li>
+                {p.frase && <li data-dica="Frase que a marca escreveu para o cartão.">💬 {p.frase}</li>}
+                {p.site && <li className="break-all">🔗 <a href={p.site} target="_blank" rel="noopener noreferrer" data-dica="Abre o site da marca em outra página." className="text-blue-600 underline">{p.site}</a></li>}
+                {p.email && <li className="break-all">✉️ <a href={`mailto:${p.email}`} data-dica="Abre o seu e-mail para responder este pedido." className="text-blue-600 underline">{p.email}</a></li>}
+                {p.whatsapp && <li data-dica="WhatsApp que a marca deixou para receber a proposta.">📱 {p.whatsapp}</li>}
+            </ul>
+            {p.mensagem && <p data-dica="Mensagem que a marca escreveu no pedido." className="text-sm text-gray-700 bg-gray-50 rounded-lg p-2 whitespace-pre-line">{p.mensagem}</p>}
+            {arte && <img src={arte} alt={`Arte enviada por ${p.empresa}`} data-dica="Arte que a marca enviou para o fundo do cartão." className="w-full max-h-40 object-cover rounded-lg" />}
+            <div className="grid grid-cols-2 gap-2">
+                {p.whatsapp
+                    ? <a href={linkWhats(p.whatsapp, `Olá${p.contato ? `, ${p.contato.split(' ')[0]}` : ''}! Recebemos o pedido de patrocínio da ${p.empresa} no Controle de Freelas. Vou te passar a proposta.`)} target="_blank" rel="noopener noreferrer" data-dica="Abre uma conversa no WhatsApp com quem fez o pedido, com uma mensagem pronta." className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold text-center">Chamar no WhatsApp</a>
+                    : <a href={`mailto:${p.email}?subject=${encodeURIComponent(`Proposta de patrocínio · ${p.empresa}`)}`} data-dica="Abre o seu e-mail para responder com a proposta." className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold text-center">Responder por e-mail</a>}
+                <button type="button" onClick={copiar} data-dica="Copia o pedido em texto, para montar a proposta na calculadora." className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">📋 Copiar pedido</button>
+                {p.status !== 'respondido'
+                    ? <button type="button" onClick={() => onStatus(p, 'respondido')} data-dica="Marca que você já mandou a proposta. O pedido sai do aviso do sino." className="bg-gray-100 text-gray-800 py-2 rounded-lg text-xs font-semibold">✓ Respondido</button>
+                    : <button type="button" onClick={() => onStatus(p, 'novo')} data-dica="Volta o pedido para novo, como ainda não respondido." className="bg-gray-100 text-gray-800 py-2 rounded-lg text-xs font-semibold">Voltar a novo</button>}
+                {p.status !== 'arquivado'
+                    ? <button type="button" onClick={() => onStatus(p, 'arquivado')} data-dica="Tira o pedido da lista principal. Ele continua em Arquivados." className="bg-gray-100 text-gray-800 py-2 rounded-lg text-xs font-semibold">Arquivar</button>
+                    : <button type="button" onClick={() => { if (confirmar) onApagar(p); else { setConfirmar(true); setTimeout(() => setConfirmar(false), 3000); } }} data-dica="Apaga o pedido, o logo e a arte de vez. Peça um 2º toque para confirmar." className="bg-red-100 text-red-800 py-2 rounded-lg text-xs font-semibold">{confirmar ? 'Toque de novo para apagar' : 'Apagar de vez'}</button>}
+            </div>
+        </article>
+    );
+};
+
 const MOTIVOS = ['Fora do setor de eventos', 'Faltam informações (data, contato)', 'Área errada', 'Parece propaganda enganosa', 'Repetido'];
 
 const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showToast }) => {
-    const { usuario, atualizar } = useConta();
+    const { usuario, atualizar, avisos } = useConta();
     const [aba, setAba] = useState<Aba>('pendentes');
     const [pendentes, setPendentes] = useState<PostPendente[] | null>(null);
     const [denuncias, setDenuncias] = useState<DenunciaAdmin[] | null>(null);
@@ -32,6 +127,8 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
     const [contas, setContas] = useState<ContaAdmin[] | null>(null);
     const [resumo, setResumo] = useState<ResumoAdmin | null>(null);
     const [patrocinio, setPatrocinio] = useState<PatrocinioAdmin[] | null>(null);
+    const [pedidos, setPedidos] = useState<PedidoPatrocinio[] | null>(null);
+    const [verArquivados, setVerArquivados] = useState(false);
     const [copiado, setCopiado] = useState<string | null>(null);
     const [busca, setBusca] = useState('');
     const [rejeitando, setRejeitando] = useState<string | null>(null);
@@ -47,12 +144,35 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
             if (qual === 'contas') setContas(await adminContas(q));
             if (qual === 'numeros') setResumo(await adminResumo());
             if (qual === 'patrocinio') setPatrocinio(await adminPatrocinio());
+            if (qual === 'pedidos') { setPedidos(null); setPedidos(await adminPedidos(q === 'arquivados')); }
         } catch (e) {
             setErro(mensagemDoErro(e, 'Não foi possível carregar.'));
         }
     }, []);
 
-    useEffect(() => { if (isOpen && usuario?.admin) carregar(aba); }, [isOpen, usuario, aba, carregar]);
+    useEffect(() => { if (isOpen && usuario?.admin) carregar(aba, aba === 'pedidos' && verArquivados ? 'arquivados' : ''); }, [isOpen, usuario, aba, carregar, verArquivados]);
+
+    const statusPedido = async (p: PedidoPatrocinio, status: StatusPedido) => {
+        try {
+            await adminPedidoStatus(p.id, status);
+            setPedidos(prev => (prev || [])
+                .map(x => (x.id === p.id ? { ...x, status } : x))
+                .filter(x => (verArquivados ? x.status === 'arquivado' : x.status !== 'arquivado')));
+            feito(status === 'respondido' ? 'Pedido marcado como respondido.' : status === 'arquivado' ? 'Pedido arquivado.' : 'Pedido voltou a novo.');
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
+    };
+
+    const apagarPedido = async (p: PedidoPatrocinio) => {
+        try {
+            await adminPedidoApagar(p.id);
+            setPedidos(prev => (prev || []).filter(x => x.id !== p.id));
+            feito('Pedido apagado, com o logo e a arte.');
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
+    };
 
     const feito = (texto: string) => {
         showToast(texto);
@@ -126,6 +246,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                     <button type="button" onClick={() => setAba('contas')} data-dica="Busca contas para verificar um parceiro ou bloquear alguém." className={chip(aba === 'contas')}>Contas</button>
                     <button type="button" onClick={() => setAba('funcoes')} data-dica="Funções que as pessoas escreveram no perfil e que ainda não estão na lista do app." className={chip(aba === 'funcoes')}>Funções novas</button>
                     <button type="button" onClick={() => setAba('numeros')} data-dica="Mostra os números gerais do Mural: contas, posts, interesses e contatos." className={chip(aba === 'numeros')}>Números</button>
+                    <button type="button" onClick={() => setAba('pedidos')} data-dica="Pedidos de proposta que as marcas mandaram pela página Anuncie, com o logo e o que interessa." className={chip(aba === 'pedidos')}>Pedidos{(avisos?.pedidos_patrocinio || 0) > 0 ? ` (${avisos?.pedidos_patrocinio})` : ''}</button>
                     <button type="button" onClick={() => setAba('patrocinio')} data-dica="Quantas vezes cada patrocinador apareceu na tela de abertura e quantas vezes foi tocado." className={chip(aba === 'patrocinio')}>Patrocínio</button>
                 </div>
 
@@ -309,6 +430,23 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                     )
                 )}
 
+                {aba === 'pedidos' && (
+                    <>
+                        <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs text-gray-600" data-dica="Pedidos enviados pela página Anuncie. Nada vai ao ar: são pedidos de proposta.">Pedidos de proposta da página Anuncie.</p>
+                            <button type="button" onClick={() => setVerArquivados(v => !v)} data-dica={verArquivados ? 'Volta para os pedidos novos e respondidos.' : 'Mostra os pedidos que você arquivou.'} className={chip(verArquivados)}>{verArquivados ? 'Arquivados' : 'Ver arquivados'}</button>
+                        </div>
+                        {pedidos === null ? <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>
+                            : pedidos.length === 0 ? (
+                                <div className="bg-white rounded-xl shadow-sm p-6 text-center">
+                                    <p className="text-4xl">📭</p>
+                                    <p className="text-sm font-bold text-gray-900 mt-2">{verArquivados ? 'Nenhum pedido arquivado' : 'Nenhum pedido por enquanto'}</p>
+                                    {!verArquivados && <p className="text-xs text-gray-500 mt-1">Os pedidos chegam pela página Anuncie, em "Veja a sua marca no app".</p>}
+                                </div>
+                            ) : pedidos.map(p => <PedidoCard key={p.id} p={p} onStatus={statusPedido} onApagar={apagarPedido} showToast={showToast} />)}
+                    </>
+                )}
+
                 {aba === 'numeros' && (
                     resumo === null ? <p className="text-sm text-gray-500 text-center py-6">Carregando...</p> : (
                         <div className="grid grid-cols-2 gap-2">
@@ -317,6 +455,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                                 ['Na Rede de contatos', resumo.na_rede], ['Parceiros', resumo.parceiros],
                                 ['Posts no ar', resumo.posts_no_ar], ['Em revisão', resumo.pendentes],
                                 ['Interesses registrados', resumo.interesses], ['Contatos feitos', resumo.contatos],
+                                ['Pedidos de patrocínio novos', resumo.pedidos_novos ?? 0],
                             ] as [string, number][]).map(([rotulo, n]) => (
                                 <div key={rotulo} data-dica={({
                                     'Contas': 'Total de pessoas que já criaram conta no Mural.',
@@ -327,6 +466,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                                     'Em revisão': 'Posts esperando o administrador aprovar ou recusar.',
                                     'Interesses registrados': 'Quantas vezes alguém tocou em Tenho interesse em posts publicados.',
                                     'Contatos feitos': 'Pares de pessoas que aceitaram trocar contato.',
+                                    'Pedidos de patrocínio novos': 'Pedidos de proposta da página Anuncie que ainda não foram respondidos.',
                                 } as Record<string, string>)[rotulo]} className="bg-white rounded-xl shadow-sm p-3">
                                     <p className="text-2xl font-bold text-gray-900">{n}</p>
                                     <p className="text-xs text-gray-600">{rotulo}</p>

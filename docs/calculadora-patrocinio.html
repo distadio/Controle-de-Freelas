@@ -1,0 +1,623 @@
+<title>Calculadora de Patrocínio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: mesa de trabalho — à esquerda a tabela de preços (Master, referência pelo CPM, lotes com piso), à direita a proposta sendo montada; embaixo a tabela de referência */
+:root {
+  --bg: #f3f4f9;
+  --surface: #ffffff;
+  --sunk: #eceef6;
+  --fg: #14162a;
+  --muted: #5a5f7c;
+  --line: #d8dbea;
+  --accent: #6d28d9;
+  --accent-soft: #efe9fc;
+  --light: #c97a06;
+  --light-soft: #fdf1dc;
+  --stage: #0b0f26;
+  --stage-fg: #f2f1fb;
+  --stage-muted: #b9b6d8;
+  --display: "Big Shoulders Display", "Arial Narrow", Arial, sans-serif;
+  --body: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0e1d; --surface: #151832; --sunk: #1c2040; --fg: #eceaf8; --muted: #a3a5c4; --line: #2b2f54;
+    --accent: #a98bf5; --accent-soft: #261d4d; --light: #f5a524; --light-soft: #3a2a0c;
+    --stage: #070a1c; --stage-fg: #f2f1fb; --stage-muted: #b9b6d8; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0e1d; --surface: #151832; --sunk: #1c2040; --fg: #eceaf8; --muted: #a3a5c4; --line: #2b2f54;
+  --accent: #a98bf5; --accent-soft: #261d4d; --light: #f5a524; --light-soft: #3a2a0c;
+  --stage: #070a1c; --stage-fg: #f2f1fb; --stage-muted: #b9b6d8; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+:focus-visible { outline: 3px solid var(--light); outline-offset: 2px; border-radius: 6px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 22px; }
+.eyebrow { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(34px, 5vw, 50px); line-height: .95; margin-top: 4px; }
+.top p { color: var(--muted); max-width: 40em; margin-top: 6px; }
+.private { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; background: var(--light-soft); color: var(--light); padding: 6px 10px; border-radius: 8px; font-weight: 700; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; min-width: 0; margin-top: 20px; }
+.grid > div > .panel:first-child { margin-top: 0; }
+.panel h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 24px; line-height: 1; }
+.panel .sub { color: var(--muted); font-size: 13.5px; margin: 6px 0 14px; }
+.head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* master */
+.master { background: var(--stage); color: var(--stage-fg); border-radius: 18px; padding: 20px; }
+.master label { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--stage-muted); display: block; }
+.master .money { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.master .money span { font-family: var(--display); font-size: 34px; font-weight: 800; color: var(--light); }
+.master input { width: 100%; min-width: 0; background: transparent; border: 0; border-bottom: 2px solid rgba(255,255,255,.25); color: var(--stage-fg); font-family: var(--display); font-weight: 900; font-size: 56px; line-height: 1; padding: 0 0 4px; font-variant-numeric: tabular-nums; }
+.master input:focus { outline: none; border-bottom-color: var(--light); }
+.master p { color: var(--stage-muted); font-size: 13px; margin-top: 10px; }
+
+/* referência pelo CPM */
+.cpm-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cpm-out { margin-top: 14px; display: grid; gap: 6px; font-size: 14px; }
+.cpm-out div { display: flex; justify-content: space-between; gap: 12px; }
+.cpm-out span:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.cpm-out .sug { border-top: 1px dashed var(--line); padding-top: 8px; font-weight: 700; }
+.cpm-out .sug span:last-child { color: var(--accent); }
+.cpm-warn { margin-top: 10px; font-size: 13px; background: var(--light-soft); color: var(--fg); border-radius: 10px; padding: 9px 12px; }
+.cpm-warn b { color: var(--light); }
+
+/* tabelas de ajuste */
+.rows { display: grid; gap: 2px; margin-top: 4px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 96px 92px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rows.mul .row { grid-template-columns: minmax(0, 1fr) 84px 72px; }
+.row.cols { border-bottom: 1px solid var(--line); padding-top: 0; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.row.cols span:not(:first-child) { text-align: right; }
+.row:last-child { border-bottom: 0; }
+.row .nm { font-weight: 600; font-size: 14px; min-width: 0; }
+.row .nm small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.row .val { font-family: var(--mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.row .val.fl { color: var(--light); }
+.num { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); overflow: hidden; min-width: 0; }
+.num input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--fg); font-family: var(--mono); font-size: 13px; padding: 7px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.num input:focus { outline: none; }
+.num:focus-within { border-color: var(--accent); }
+.num span { font-family: var(--mono); font-size: 12px; color: var(--muted); padding: 0 7px; }
+.fixed-pct { font-family: var(--mono); font-size: 13px; text-align: right; color: var(--muted); }
+
+button { font-family: var(--body); cursor: pointer; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.small { padding: 5px 10px; font-size: 12.5px; }
+.btn.quiet { border-color: transparent; color: var(--muted); }
+.btn.quiet:hover { color: var(--fg); border-color: var(--line); }
+
+/* proposta */
+.client { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.field input, .field select { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--sunk); color: var(--fg); border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 14px; }
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+
+.lines { display: grid; gap: 12px; margin-top: 16px; }
+.line { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--bg); display: grid; gap: 12px; min-width: 0; }
+.line.variable { border-style: dashed; }
+.line-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.line-top .idx { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.pill { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
+.pill.fl { background: var(--light-soft); color: var(--light); }
+.pill.var { background: var(--accent-soft); color: var(--accent); }
+.line-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.line-fields .wide { grid-column: span 2; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.checks label.off { opacity: .45; cursor: not-allowed; }
+.line-out { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; border-top: 1px dashed var(--line); padding-top: 10px; }
+.calc { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.price { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.price small { font-family: var(--body); font-weight: 500; font-size: 12px; color: var(--muted); display: block; text-align: right; }
+.empty { border: 1px dashed var(--line); border-radius: 14px; padding: 22px; text-align: center; color: var(--muted); }
+
+.add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+.total { margin-top: 18px; background: var(--stage); color: var(--stage-fg); border-radius: 16px; padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+.total .k { color: var(--stage-muted); font-size: 13.5px; }
+.total .v { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.total .big { font-family: var(--display); font-weight: 900; font-size: 40px; color: var(--light); }
+.total .disc { display: flex; align-items: center; gap: 8px; }
+.total .disc input { width: 70px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); color: var(--stage-fg); border-radius: 8px; padding: 5px 8px; font-family: var(--mono); text-align: right; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.toast { font-size: 13px; color: var(--accent); font-weight: 600; }
+textarea.out { width: 100%; min-height: 160px; margin-top: 10px; border: 1px solid var(--line); background: var(--sunk); color: var(--fg); border-radius: 10px; padding: 10px; font-family: var(--mono); font-size: 12.5px; }
+
+/* referência */
+.table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 14px; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); background: var(--sunk); }
+td.m { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+td.m.fl { color: var(--light); }
+th.m { text-align: right; }
+td small { color: var(--muted); }
+tr.master-row td { font-weight: 700; }
+.note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.note b { color: var(--light); }
+
+@media (max-width: 960px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .line-fields, .cpm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .client { grid-template-columns: minmax(0, 1fr); }
+  .row { grid-template-columns: minmax(0, 1fr) 62px 84px; }
+  .row .val { display: none; }
+  .row.cols span:last-child { display: none; }
+  .master input { font-size: 46px; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <span class="eyebrow">Controle de Freelas · uso interno</span>
+      <h1>Calculadora de patrocínio</h1>
+      <p>Digite o valor do Master. Cada lote sai como porcentagem dele, nunca abaixo do piso, e os ajustes de público, período e exclusividade são multiplicadores. Tudo fica guardado neste navegador.</p>
+    </div>
+    <span class="private">Não enviar ao patrocinador</span>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="master">
+        <label for="masterIn">Patrocínio Master · todos · 1 mês</label>
+        <div class="money"><span>R$</span><input id="masterIn" inputmode="decimal" autocomplete="off"></div>
+        <p>Abertura inteira no celular (marca d'água, cartão e rodapé) e as duas laterais no computador.</p>
+      </div>
+
+      <section class="panel" style="margin-top:20px">
+        <h2>Referência pelo CPM</h2>
+        <p class="sub">Exibições por mês ÷ 1.000 × CPM. Serve para conferir se o valor do Master faz sentido com a audiência de hoje.</p>
+        <div class="cpm-fields">
+          <div class="field"><label for="cpmUsers">Usuários ativos no mês</label><input id="cpmUsers" inputmode="numeric"></div>
+          <div class="field"><label for="cpmOpens">Aberturas por usuário no mês</label><input id="cpmOpens" inputmode="decimal"></div>
+          <div class="field"><label for="cpmVal">CPM da tela inteira (R$)</label><input id="cpmVal" inputmode="decimal"></div>
+        </div>
+        <div class="cpm-out">
+          <div><span>Exibições por mês</span><span id="cpmShows">—</span></div>
+          <div><span>Tela inteira pelo CPM</span><span id="cpmTela">—</span></div>
+          <div class="sug"><span>Master sugerido (tela inteira ÷ <span id="cpmPct">75</span> %)</span><span id="cpmMaster">—</span></div>
+        </div>
+        <p class="cpm-warn" id="cpmWarn" hidden></p>
+        <div class="actions"><button class="btn" id="useCpm" type="button">Usar como Master</button></div>
+      </section>
+
+      <section class="panel">
+        <div class="head-row"><h2>Lotes</h2><button class="btn small quiet" id="resetPct" type="button">Voltar ao padrão</button></div>
+        <p class="sub">Porcentagem do Master e piso mensal, para o público "todos" e 1 mês. O valor em laranja está no piso.</p>
+        <div class="rows" id="lotRows"></div>
+      </section>
+
+      <section class="panel">
+        <div class="head-row"><h2>Multiplicadores</h2><button class="btn small quiet" id="resetMul" type="button">Voltar ao padrão</button></div>
+        <p class="sub">Aplicados em cima do valor do lote.</p>
+        <div class="rows mul" id="mulRows"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel">
+        <div class="head-row"><h2>Proposta</h2><button class="btn small quiet" id="clearProp" type="button">Limpar proposta</button></div>
+        <p class="sub">Monte os itens da proposta. O valor de cada um aparece com a conta. Os leads são a parte variável: cobrados pelo número real de interessados.</p>
+        <div class="client">
+          <div class="field"><label for="clientIn">Patrocinador</label><input id="clientIn" placeholder="Nome da marca"></div>
+          <div class="field"><label for="validIn">Validade da proposta</label><input id="validIn" placeholder="15 dias"></div>
+        </div>
+        <div class="lines" id="lines"></div>
+        <div class="add">
+          <button class="btn primary" type="button" data-add="master">+ Master</button>
+          <button class="btn" type="button" data-add="tela">+ Tela inteira</button>
+          <button class="btn" type="button" data-add="B">+ Cartão</button>
+          <button class="btn" type="button" data-add="A">+ Marca d'água</button>
+          <button class="btn" type="button" data-add="C">+ Rodapé</button>
+          <button class="btn" type="button" data-add="fatEx">+ Fatura</button>
+          <button class="btn" type="button" data-add="post">+ Post</button>
+          <button class="btn" type="button" data-add="lead">+ Leads</button>
+        </div>
+
+        <div class="total">
+          <span class="k">Itens fixos</span><span class="v" id="tSum">—</span>
+          <span class="k disc"><label for="discIn">Desconto nos fixos</label><input id="discIn" inputmode="decimal" value="0"> %</span><span class="v" id="tDisc">—</span>
+          <span class="k">Total fixo da proposta</span><span class="v big" id="tTotal">—</span>
+          <span class="k" id="tLeadK">Leads, pela estimativa (variável)</span><span class="v" id="tLead">—</span>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="copyBtn" type="button">Copiar proposta</button>
+          <span class="toast" id="toast" aria-live="polite"></span>
+        </div>
+        <textarea class="out" id="outTxt" hidden readonly aria-label="Texto da proposta"></textarea>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Tabela de referência</h2>
+    <p class="sub">Valores de 1 mês, sem temporada, sem fundador e sem exclusividade de segmento.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Lote</th><th class="m">% do Master</th><th class="m">Piso</th><th class="m">Todos</th><th class="m">Uma área</th><th class="m">Área + estados</th><th class="m">Ano · todos</th></tr></thead>
+        <tbody id="refBody"></tbody>
+      </table>
+    </div>
+    <p class="note">Valores em <b>laranja</b> estão no piso. As laterais do computador só existem dentro do Master: o valor delas é a diferença entre o Master e a tela inteira. Leads ficam fora da tabela: são cobrados por interessado.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var LOTS = [
+    { id: 'master', name: 'Master', hint: 'Abertura inteira + laterais no computador', pct: 100, floor: 1000, locked: true },
+    { id: 'tela', name: 'Tela inteira no celular', hint: 'Marca d’água, cartão e rodapé', pct: 75, floor: 750 },
+    { id: 'B', name: 'Cartão de oferecimento', hint: 'Lote B, exclusivo', pct: 40, floor: 400 },
+    { id: 'C', name: 'Rodapé ouro', hint: 'Exclusivo, sem outras marcas', pct: 30, floor: 250 },
+    { id: 'fatEx', name: 'Fatura exclusiva', hint: 'Única marca no rodapé da fatura', pct: 20, floor: 200 },
+    { id: 'Ch', name: 'Rodapé prata', hint: '½ das aberturas', pct: 17, floor: 150 },
+    { id: 'A', name: 'Marca d’água do topo', hint: 'Lote A', pct: 17, floor: 150 },
+    { id: 'fatAp', name: 'Fatura · apoio', hint: '1 de até 3 marcas', pct: 13, floor: 100 },
+    { id: 'post', name: 'Post de treinamento', hint: 'Por post publicado', pct: 10, floor: 150, perPost: true },
+    { id: 'Cq', name: 'Rodapé bronze', hint: '¼ das aberturas', pct: 9, floor: 80 },
+    { id: 'lead', name: 'Leads', hint: 'Por interessado que passou o contato', lead: true }
+  ];
+  var MULS = [
+    { id: 'area', name: 'Só uma área', hint: 'Fator sobre o valor "todos"', val: 0.60 },
+    { id: 'uf', name: 'Uma área + estados', hint: 'Fator sobre o valor "todos"', val: 0.40 },
+    { id: 'seg', name: 'Exclusividade do segmento', hint: 'Nenhum concorrente na área', val: 1.50 },
+    { id: 'temp', name: 'Mês de temporada', hint: 'Dez a fev, festivais e formaturas', val: 1.30 },
+    { id: 'fund', name: 'Cota de fundador', hint: '3 a 5 vagas, contrato de 6 meses ou mais', val: 0.70 },
+    { id: 'tri', name: 'Trimestre', hint: 'Fator sobre 3 meses', val: 0.90 },
+    { id: 'sem', name: 'Semestre', hint: 'Fator sobre 6 meses', val: 0.85 },
+    { id: 'ano', name: 'Ano', hint: '0,8333 = paga 10 de 12', val: 0.8333 }
+  ];
+  var AREAS = ['Áudio', 'Iluminação', 'Vídeo e LED', 'Palco e estrutura', 'Produção', 'Artistas e performance', 'Foto e filmagem', 'Pós-produção', 'Bar e alimentação', 'Segurança e brigada', 'Recepção e promoção', 'Logística e apoio'];
+  var PERIODS = { mes: { label: '1 mês', m: 1 }, tri: { label: 'Trimestre', m: 3 }, sem: { label: 'Semestre', m: 6 }, ano: { label: 'Ano', m: 12 } };
+  var KEY = 'alp.calc.patrocinio.v1';
+
+  function defaults() {
+    var pct = {}, floor = {}, mul = {};
+    LOTS.forEach(function (l) { if (!l.lead) { pct[l.id] = l.pct; floor[l.id] = l.floor; } });
+    MULS.forEach(function (m) { mul[m.id] = m.val; });
+    return {
+      master: 1500, pct: pct, floor: floor, mul: mul, leadPrice: 25,
+      cpm: { users: 800, opens: 15, val: 90 },
+      prop: {
+        client: 'Áudio Pro (exemplo)', valid: '15 dias', disc: 0,
+        lines: [
+          { lot: 'master', scope: 'todos', area: 'Áudio', ufs: '', seg: false, period: 'ano', temp: 3, fund: true, qty: 1 },
+          { lot: 'post', scope: 'area', area: 'Áudio', ufs: '', seg: false, period: 'mes', temp: 0, fund: true, qty: 4 },
+          { lot: 'lead', scope: 'area', area: 'Áudio', ufs: '', seg: false, period: 'mes', temp: 0, fund: false, qty: 40 }
+        ]
+      }
+    };
+  }
+  var S;
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  var D = defaults();
+  if (!S || typeof S !== 'object') S = D;
+  S.pct = Object.assign({}, D.pct, S.pct || {});
+  S.floor = Object.assign({}, D.floor, S.floor || {});
+  S.mul = Object.assign({}, D.mul, S.mul || {});
+  S.cpm = Object.assign({}, D.cpm, S.cpm || {});
+  if (!(S.leadPrice >= 0)) S.leadPrice = D.leadPrice;
+  S.prop = S.prop || D.prop;
+  S.prop.lines = Array.isArray(S.prop.lines) ? S.prop.lines : [];
+  if (!(S.master >= 0)) S.master = D.master;
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  var brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  function money(v) { return brl.format(isFinite(v) ? v : 0); }
+  function f2(v) { return (Math.round(v * 10000) / 10000).toLocaleString('pt-BR', { maximumFractionDigits: 4 }); }
+  function parseNum(s) {
+    s = String(s == null ? '' : s).replace(/[^\d,.\-]/g, '');
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s); return isFinite(n) ? n : 0;
+  }
+  function lot(id) { for (var i = 0; i < LOTS.length; i++) if (LOTS[i].id === id) return LOTS[i]; return LOTS[0]; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function base(id) { return S.master * (S.pct[id] || 0) / 100; }
+  function floorOf(id) { return +S.floor[id] || 0; }
+  /* valor de 1 mês (ou 1 post) para um público, já com o piso */
+  function monthly(id, scopeMul) {
+    var v = base(id) * scopeMul, fl = floorOf(id);
+    return v < fl ? { v: fl, floored: true } : { v: v, floored: false };
+  }
+
+  function calc(l) {
+    var L = lot(l.lot);
+    if (L.lead) {
+      var n = Math.max(0, Math.round(l.qty || 0));
+      return { value: S.leadPrice * n, text: money(S.leadPrice) + ' por interessado × ' + n + ' (estimativa)', variable: true };
+    }
+    var sm = 1, parts = [money(base(l.lot))];
+    if (l.scope === 'area') { sm = S.mul.area; parts.push(f2(S.mul.area) + ' área'); }
+    if (l.scope === 'uf') { sm = S.mul.uf; parts.push(f2(S.mul.uf) + ' área+UF'); }
+    var mo = monthly(l.lot, sm), v = mo.v;
+    if (mo.floored) parts = ['piso ' + money(mo.v)];
+    if (l.seg && l.scope !== 'todos') { v *= S.mul.seg; parts.push(f2(S.mul.seg) + ' segmento'); }
+    if (L.perPost) {
+      var q = Math.max(1, Math.round(l.qty || 1)); v *= q; parts.push(q + ' posts');
+    } else {
+      var P = PERIODS[l.period] || PERIODS.mes, m = P.m;
+      var t = Math.min(Math.max(0, Math.round(l.temp || 0)), m);
+      var months = m + t * (S.mul.temp - 1);
+      var pd = l.period === 'mes' ? 1 : S.mul[l.period];
+      v *= months * pd;
+      parts.push(t ? '(' + m + ' meses + ' + t + ' × ' + f2(S.mul.temp - 1) + ')' : m + (m === 1 ? ' mês' : ' meses'));
+      if (pd !== 1) parts.push(f2(pd) + ' ' + P.label.toLowerCase());
+    }
+    if (l.fund) { v *= S.mul.fund; parts.push(f2(S.mul.fund) + ' fundador'); }
+    return { value: v, text: parts.join(' × '), floored: mo.floored };
+  }
+
+  function describe(l) {
+    var L = lot(l.lot);
+    if (L.lead) return 'Leads: ' + money(S.leadPrice) + ' por interessado que passar o contato, cobrado pelo número real (estimativa de ' + Math.max(0, Math.round(l.qty || 0)) + ')';
+    var bits = [L.name];
+    if (l.scope === 'todos') bits.push('todas as áreas');
+    if (l.scope === 'area') bits.push(l.area);
+    if (l.scope === 'uf') bits.push(l.area + (l.ufs ? ' · ' + l.ufs.toUpperCase() : ' · estados a definir'));
+    if (l.seg && l.scope !== 'todos') bits.push('exclusividade do segmento');
+    if (L.perPost) bits.push(Math.max(1, Math.round(l.qty || 1)) + ' post(s)');
+    else {
+      var P = PERIODS[l.period] || PERIODS.mes; bits.push(P.label.toLowerCase());
+      var t = Math.min(Math.round(l.temp || 0), P.m); if (t) bits.push(t + (t === 1 ? ' mês' : ' meses') + ' de temporada');
+    }
+    if (l.fund) bits.push('cota de fundador');
+    return bits.join(' · ');
+  }
+
+  /* ── painel de lotes e multiplicadores ── */
+  var lotRows = document.getElementById('lotRows'), mulRows = document.getElementById('mulRows');
+  function renderSettings() {
+    var head = '<div class="row cols"><span>Lote</span><span>% Master</span><span>Piso / mês</span><span>Valor</span></div>';
+    lotRows.innerHTML = head + LOTS.map(function (l) {
+      if (l.lead) {
+        return '<div class="row"><span class="nm">' + esc(l.name) + '<small>' + esc(l.hint) + '</small></span><span class="fixed-pct">—</span>' +
+          '<span class="num"><span>R$</span><input id="leadPrice" data-lead="1" inputmode="decimal" value="' + f2(S.leadPrice) + '" aria-label="Preço por lead"></span>' +
+          '<span class="val">por lead</span></div>';
+      }
+      return '<div class="row"><span class="nm">' + esc(l.name) + '<small>' + esc(l.hint) + '</small></span>' +
+        (l.locked ? '<span class="fixed-pct">100 %</span>' : '<span class="num"><input id="pct-' + l.id + '" data-pct="' + l.id + '" inputmode="decimal" value="' + f2(S.pct[l.id]) + '" aria-label="Porcentagem de ' + esc(l.name) + '"><span>%</span></span>') +
+        '<span class="num"><span>R$</span><input id="floor-' + l.id + '" data-floor="' + l.id + '" inputmode="decimal" value="' + f2(S.floor[l.id]) + '" aria-label="Piso de ' + esc(l.name) + '"></span>' +
+        '<span class="val" data-lv="' + l.id + '"></span></div>';
+    }).join('');
+    mulRows.innerHTML = MULS.map(function (m) {
+      return '<div class="row"><span class="nm">' + esc(m.name) + '<small>' + esc(m.hint) + '</small></span>' +
+        '<span class="num"><span>×</span><input id="mul-' + m.id + '" data-mul="' + m.id + '" inputmode="decimal" value="' + f2(S.mul[m.id]) + '" aria-label="Multiplicador ' + esc(m.name) + '"></span>' +
+        '<span class="val" data-mv="' + m.id + '"></span></div>';
+    }).join('');
+  }
+
+  /* ── linhas da proposta ── */
+  var linesEl = document.getElementById('lines');
+  function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+  function renderLines() {
+    var L = S.prop.lines;
+    if (!L.length) { linesEl.innerHTML = '<div class="empty">Nenhum item ainda. Use os botões abaixo para começar pelo Master ou por um lote.</div>'; return; }
+    linesEl.innerHTML = L.map(function (l, i) {
+      var lt = lot(l.lot), scopeOff = l.scope === 'todos';
+      var lotSel = LOTS.map(function (x) { return opt(x.id, x.name, l.lot); }).join('');
+      var areaSel = AREAS.map(function (a) { return opt(a, a, l.area); }).join('');
+      var perSel = Object.keys(PERIODS).map(function (k) { return opt(k, PERIODS[k].label, l.period); }).join('');
+      var top = '<div class="line-top"><span class="idx">Item ' + (i + 1) + '<span data-pill="' + i + '"></span></span><span><button class="btn small quiet" type="button" data-dup="' + i + '">Duplicar</button> <button class="btn small quiet" type="button" data-del="' + i + '">Remover</button></span></div>';
+      var out = '<div class="line-out"><span class="calc" data-calc="' + i + '"></span><span class="price" data-price="' + i + '"></span></div>';
+      if (lt.lead) {
+        return '<article class="line variable" data-i="' + i + '">' + top +
+          '<div class="line-fields">' +
+            '<div class="field wide"><label for="lot-' + i + '">Lote</label><select id="lot-' + i + '" data-k="lot">' + lotSel + '</select></div>' +
+            '<div class="field wide"><label for="qty-' + i + '">Interessados estimados</label><input id="qty-' + i + '" data-k="qty" inputmode="numeric" value="' + esc(l.qty || 0) + '"></div>' +
+          '</div>' + out + '</article>';
+      }
+      return '<article class="line" data-i="' + i + '">' + top +
+        '<div class="line-fields">' +
+          '<div class="field wide"><label for="lot-' + i + '">Lote</label><select id="lot-' + i + '" data-k="lot">' + lotSel + '</select></div>' +
+          '<div class="field"><label for="scope-' + i + '">Público</label><select id="scope-' + i + '" data-k="scope">' + opt('todos', 'Todos', l.scope) + opt('area', 'Uma área', l.scope) + opt('uf', 'Área + estados', l.scope) + '</select></div>' +
+          '<div class="field"><label for="area-' + i + '">Área</label><select id="area-' + i + '" data-k="area"' + (scopeOff ? ' disabled' : '') + '>' + areaSel + '</select></div>' +
+          (l.scope === 'uf' ? '<div class="field"><label for="ufs-' + i + '">Estados</label><input id="ufs-' + i + '" data-k="ufs" value="' + esc(l.ufs) + '" placeholder="SP, RJ"></div>' : '') +
+          (lt.perPost
+            ? '<div class="field"><label for="qty-' + i + '">Quantos posts</label><input id="qty-' + i + '" data-k="qty" inputmode="numeric" value="' + esc(l.qty || 1) + '"></div>'
+            : '<div class="field"><label for="period-' + i + '">Período</label><select id="period-' + i + '" data-k="period">' + perSel + '</select></div>' +
+              '<div class="field"><label for="temp-' + i + '">Meses de temporada</label><input id="temp-' + i + '" data-k="temp" inputmode="numeric" value="' + esc(l.temp || 0) + '"></div>') +
+        '</div>' +
+        '<div class="checks">' +
+          '<label class="' + (scopeOff ? 'off' : '') + '"><input type="checkbox" data-k="seg"' + (l.seg ? ' checked' : '') + (scopeOff ? ' disabled' : '') + '> Exclusividade do segmento na área</label>' +
+          '<label><input type="checkbox" data-k="fund"' + (l.fund ? ' checked' : '') + '> Cota de fundador</label>' +
+        '</div>' + out +
+      '</article>';
+    }).join('');
+  }
+
+  /* ── números ── */
+  function totals() {
+    var fixed = 0, variable = 0;
+    S.prop.lines.forEach(function (l) { var r = calc(l); if (r.variable) variable += r.value; else fixed += r.value; });
+    var d = Math.min(Math.max(parseNum(S.prop.disc), 0), 100);
+    return { sum: fixed, disc: fixed * d / 100, total: fixed * (1 - d / 100), d: d, lead: variable };
+  }
+  function cpmRef() {
+    var shows = Math.max(0, S.cpm.users) * Math.max(0, S.cpm.opens);
+    var tela = shows / 1000 * Math.max(0, S.cpm.val);
+    var p = (S.pct.tela || 75) / 100;
+    return { shows: shows, tela: tela, master: p > 0 ? tela / p : 0 };
+  }
+  function refresh() {
+    LOTS.forEach(function (l) {
+      var el = document.querySelector('[data-lv="' + l.id + '"]'); if (!el) return;
+      var mo = monthly(l.id, 1);
+      el.textContent = money(mo.v) + (l.perPost ? '/post' : '');
+      el.classList.toggle('fl', mo.floored);
+    });
+    MULS.forEach(function (m) {
+      var el = document.querySelector('[data-mv="' + m.id + '"]'); if (!el) return;
+      var pc = Math.round((S.mul[m.id] - 1) * 1000) / 10;
+      el.textContent = (pc > 0 ? '+' : '') + pc.toLocaleString('pt-BR') + ' %';
+    });
+    S.prop.lines.forEach(function (l, i) {
+      var r = calc(l), lt = lot(l.lot);
+      var c = document.querySelector('[data-calc="' + i + '"]'), p = document.querySelector('[data-price="' + i + '"]'), pill = document.querySelector('[data-pill="' + i + '"]');
+      if (c) c.textContent = r.text;
+      if (pill) pill.innerHTML = r.variable ? '<span class="pill var">variável</span>' : (r.floored ? '<span class="pill fl">no piso</span>' : '');
+      if (p) {
+        var P = PERIODS[l.period] || PERIODS.mes, sub;
+        if (r.variable) sub = '<small>estimativa</small>';
+        else if (lt.perPost) sub = '';
+        else sub = P.m > 1 ? '<small>' + money(r.value / P.m) + ' por mês</small>' : '<small>por mês</small>';
+        p.innerHTML = esc(money(r.value)) + sub;
+      }
+    });
+    var t = totals();
+    document.getElementById('tSum').textContent = money(t.sum);
+    document.getElementById('tDisc').textContent = t.d ? '− ' + money(t.disc) : '—';
+    document.getElementById('tTotal').textContent = money(t.total);
+    document.getElementById('tLead').textContent = t.lead ? '+ ' + money(t.lead) : '—';
+
+    var c2 = cpmRef();
+    document.getElementById('cpmShows').textContent = Math.round(c2.shows).toLocaleString('pt-BR');
+    document.getElementById('cpmTela').textContent = money(c2.tela);
+    document.getElementById('cpmPct').textContent = f2(S.pct.tela);
+    document.getElementById('cpmMaster').textContent = money(c2.master);
+    var warn = document.getElementById('cpmWarn'), mf = floorOf('master');
+    if (c2.shows > 0 && c2.master < mf) {
+      warn.hidden = false;
+      warn.innerHTML = 'Pela audiência de hoje o Master daria ' + esc(money(c2.master)) + ', abaixo do <b>piso de ' + esc(money(mf)) + '</b>. Com base pequena, venda pelo piso e use a cota de fundador.';
+    } else if (c2.shows > 0 && Math.abs(c2.master - S.master) / Math.max(S.master, 1) > 0.25) {
+      warn.hidden = false;
+      warn.innerHTML = 'O Master de hoje (' + esc(money(S.master)) + ') está <b>' + (S.master > c2.master ? 'acima' : 'abaixo') + '</b> do sugerido pelo CPM em mais de 25 %.';
+    } else warn.hidden = true;
+
+    renderRef();
+    save();
+  }
+  function renderRef() {
+    function cell(id, sm) { var mo = monthly(id, sm); return '<td class="m' + (mo.floored ? ' fl' : '') + '">' + money(mo.v) + '</td>'; }
+    var rows = [];
+    LOTS.forEach(function (l) {
+      if (l.lead) return;
+      var yr = monthly(l.id, 1).v * 12 * S.mul.ano;
+      rows.push('<tr class="' + (l.id === 'master' ? 'master-row' : '') + '"><td>' + esc(l.name) + (l.perPost ? ' <small>por post</small>' : '') + '</td><td class="m">' + f2(S.pct[l.id]) + ' %</td><td class="m">' + money(floorOf(l.id)) + '</td>' +
+        cell(l.id, 1) + cell(l.id, S.mul.area) + cell(l.id, S.mul.uf) + '<td class="m">' + (l.perPost ? '—' : money(yr)) + '</td></tr>');
+      if (l.id === 'tela') {
+        var lat = S.master * (100 - S.pct.tela) / 100;
+        rows.push('<tr><td>Laterais no computador <small>só no Master</small></td><td class="m">' + f2(100 - S.pct.tela) + ' %</td><td class="m">—</td><td class="m">' + money(lat) + '</td><td class="m">' + money(lat * S.mul.area) + '</td><td class="m">' + money(lat * S.mul.uf) + '</td><td class="m">' + money(lat * 12 * S.mul.ano) + '</td></tr>');
+      }
+    });
+    document.getElementById('refBody').innerHTML = rows.join('');
+  }
+
+  /* ── eventos ── */
+  var masterIn = document.getElementById('masterIn');
+  function showMaster() { masterIn.value = S.master.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  showMaster();
+  masterIn.addEventListener('input', function () { S.master = Math.max(0, parseNum(masterIn.value)); refresh(); });
+  masterIn.addEventListener('blur', showMaster);
+
+  [['cpmUsers', 'users'], ['cpmOpens', 'opens'], ['cpmVal', 'val']].forEach(function (p) {
+    var el = document.getElementById(p[0]);
+    el.value = f2(S.cpm[p[1]]);
+    el.addEventListener('input', function () { S.cpm[p[1]] = Math.max(0, parseNum(el.value)); refresh(); });
+  });
+  document.getElementById('useCpm').addEventListener('click', function () {
+    var m = Math.round(cpmRef().master / 10) * 10;
+    if (m > 0) { S.master = m; showMaster(); refresh(); }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.pct) { S.pct[t.dataset.pct] = Math.max(0, parseNum(t.value)); refresh(); }
+    else if (t.dataset.floor) { S.floor[t.dataset.floor] = Math.max(0, parseNum(t.value)); refresh(); }
+    else if (t.dataset.lead) { S.leadPrice = Math.max(0, parseNum(t.value)); refresh(); }
+    else if (t.dataset.mul) { S.mul[t.dataset.mul] = Math.max(0, parseNum(t.value)); refresh(); }
+    else if (t.closest && t.closest('.line') && (t.dataset.k === 'ufs' || t.dataset.k === 'qty' || t.dataset.k === 'temp')) {
+      var l = S.prop.lines[+t.closest('.line').dataset.i];
+      if (t.dataset.k === 'ufs') l.ufs = t.value;
+      else l[t.dataset.k] = Math.max(0, Math.round(parseNum(t.value)));
+      refresh();
+    }
+  });
+  linesEl.addEventListener('change', function (e) {
+    var t = e.target, box = t.closest('.line'); if (!box || !t.dataset.k) return;
+    var l = S.prop.lines[+box.dataset.i], k = t.dataset.k;
+    if (k === 'ufs' || k === 'qty' || k === 'temp') return;
+    var wasLead = lot(l.lot).lead;
+    l[k] = t.type === 'checkbox' ? t.checked : t.value;
+    if (k === 'lot' && lot(l.lot).lead !== wasLead) l.qty = lot(l.lot).lead ? 40 : 1;
+    if (k === 'scope' && l.scope === 'todos') l.seg = false;
+    if (k === 'period') l.temp = Math.min(l.temp || 0, PERIODS[l.period].m);
+    renderLines(); refresh();
+    var again = document.getElementById(t.id); if (again) again.focus();
+  });
+  linesEl.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.dataset.del != null) { S.prop.lines.splice(+t.dataset.del, 1); renderLines(); refresh(); }
+    if (t.dataset.dup != null) { var c = JSON.parse(JSON.stringify(S.prop.lines[+t.dataset.dup])); S.prop.lines.splice(+t.dataset.dup + 1, 0, c); renderLines(); refresh(); }
+  });
+  document.querySelector('.add').addEventListener('click', function (e) {
+    var id = e.target.dataset.add; if (!id) return;
+    S.prop.lines.push({ lot: id, scope: (id === 'master' || id === 'tela') ? 'todos' : 'area', area: 'Áudio', ufs: '', seg: false, period: 'mes', temp: 0, fund: false, qty: id === 'lead' ? 40 : 1 });
+    renderLines(); refresh();
+  });
+  document.getElementById('clientIn').value = S.prop.client || '';
+  document.getElementById('validIn').value = S.prop.valid || '';
+  document.getElementById('discIn').value = S.prop.disc || 0;
+  document.getElementById('clientIn').addEventListener('input', function (e) { S.prop.client = e.target.value; save(); });
+  document.getElementById('validIn').addEventListener('input', function (e) { S.prop.valid = e.target.value; save(); });
+  document.getElementById('discIn').addEventListener('input', function (e) { S.prop.disc = parseNum(e.target.value); refresh(); });
+
+  var clearArm = 0;
+  document.getElementById('clearProp').addEventListener('click', function () {
+    var b = this;
+    if (Date.now() - clearArm > 3000) { clearArm = Date.now(); b.textContent = 'Clique de novo para limpar'; setTimeout(function () { b.textContent = 'Limpar proposta'; }, 3000); return; }
+    S.prop.lines = []; S.prop.client = ''; S.prop.disc = 0;
+    document.getElementById('clientIn').value = ''; document.getElementById('discIn').value = 0;
+    b.textContent = 'Limpar proposta'; clearArm = 0; renderLines(); refresh();
+  });
+  document.getElementById('resetPct').addEventListener('click', function () { var d = defaults(); S.pct = d.pct; S.floor = d.floor; S.leadPrice = d.leadPrice; renderSettings(); refresh(); });
+  document.getElementById('resetMul').addEventListener('click', function () { S.mul = defaults().mul; renderSettings(); refresh(); });
+
+  function proposalText() {
+    var t = totals(), out = ['PROPOSTA DE PATROCÍNIO · CONTROLE DE FREELAS'];
+    if (S.prop.client) out.push('Para: ' + S.prop.client);
+    out.push('');
+    var n = 0;
+    S.prop.lines.forEach(function (l) { if (!calc(l).variable) out.push((++n) + '. ' + describe(l) + ': ' + money(calc(l).value)); });
+    out.push('');
+    if (t.d) { out.push('Soma: ' + money(t.sum)); out.push('Desconto de ' + t.d.toLocaleString('pt-BR') + '%: − ' + money(t.disc)); }
+    out.push('Total fixo: ' + money(t.total));
+    var leads = S.prop.lines.filter(function (l) { return calc(l).variable; });
+    if (leads.length) {
+      out.push('');
+      out.push('Parte variável');
+      leads.forEach(function (l) { out.push('• ' + describe(l) + ': cerca de ' + money(calc(l).value)); });
+    }
+    if (S.prop.valid) { out.push(''); out.push('Validade da proposta: ' + S.prop.valid); }
+    return out.join('\n');
+  }
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var txt = proposalText(), ta = document.getElementById('outTxt'), toast = document.getElementById('toast');
+    ta.value = txt; ta.hidden = false;
+    function fallback() { ta.focus(); ta.select(); toast.textContent = 'Texto selecionado: copie com Ctrl+C ou ⌘C'; }
+    try {
+      navigator.clipboard.writeText(txt).then(function () { toast.textContent = 'Proposta copiada'; setTimeout(function () { toast.textContent = ''; }, 2500); }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  renderSettings(); renderLines(); refresh();
+})();
+</script>

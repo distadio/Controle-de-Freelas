@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { areaPorId } from '../services/perfilService';
 import {
-    EXEMPLOS, Patrocinador, carregarPatrocinadores, ehGlobal, escolherApoios, escolherOferecimento, imagemDoPatrocinador,
+    EXEMPLOS, GUIA_PATROCINIO, Patrocinador, carregarPatrocinadores, ehGlobal, escolherApoios, escolherOferecimento, imagemDoPatrocinador,
     linkDoPatrocinador, patrocinadoresDoUsuario, patrocinadoresEmCache, proximaRodada, registrarEvento,
 } from '../services/patrocinioService';
 
@@ -126,6 +126,11 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
 
     const abrir = (e: React.MouseEvent, p: Patrocinador, lugar: 'abertura' | 'apoio') => {
         e.stopPropagation();
+        // Marca de exemplo (?demo-patrocinio): abre o passo a passo da página Anuncie, sem marcar o link nem contar o toque
+        if (p.exemplo) {
+            window.open(GUIA_PATROCINIO, '_blank', 'noopener');
+            return;
+        }
         const link = linkDoPatrocinador(p, lugar);
         if (!link) return;
         registrarEvento(p, 'c');

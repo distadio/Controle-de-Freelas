@@ -193,11 +193,13 @@ export const registrarEvento = (p: Patrocinador, tipo: 'v' | 'c'): void => {
     } catch { /* sem rede */ }
 };
 
-// Marcas inventadas, para mostrar a um interessado como a abertura fica cheia (endereço com ?demo-patrocinio)
+// Marcas inventadas, para mostrar a um interessado como a abertura fica cheia (endereço com ?demo-patrocinio).
+// O toque nelas abre a página "Anuncie" no passo a passo de onde cada plano aparece.
+export const GUIA_PATROCINIO = `${import.meta.env.BASE_URL}anuncie.html#onde-aparece`;
 export const EXEMPLOS: Patrocinador[] = [
-    { id: 'exemplo-global', nome: 'Sua Marca Aqui', cota: 'oferecimento', areas: 'todas', frase: 'Oferecimento global: aparece para todos os profissionais, de todas as áreas.', botao: 'Conhecer', link: 'https://example.com', cor: '#f59e0b', peso: 1, exemplo: true },
-    { id: 'exemplo-audio', nome: 'Áudio Pro', cota: 'oferecimento', areas: ['audio'], frase: 'Oferecimento de nicho: só quem trabalha com áudio vê este espaço.', botao: 'Ver ofertas', link: 'https://example.com', cor: '#0ea5e9', peso: 1, exemplo: true },
-    { id: 'exemplo-apoio-1', nome: 'Locadora Palco', cota: 'apoio', areas: 'todas', link: 'https://example.com', exemplo: true },
-    { id: 'exemplo-apoio-2', nome: 'Escola Backstage', cota: 'apoio', areas: 'todas', link: 'https://example.com', exemplo: true },
-    { id: 'exemplo-apoio-3', nome: 'Luz & Cia', cota: 'apoio', areas: ['iluminacao'], link: 'https://example.com', exemplo: true },
+    { id: 'exemplo-global', nome: 'Sua Marca Aqui', cota: 'oferecimento', areas: 'todas', frase: 'Oferecimento global: aparece para todos os profissionais, de todas as áreas.', botao: 'Conhecer', link: GUIA_PATROCINIO, cor: '#f59e0b', peso: 1, exemplo: true },
+    { id: 'exemplo-audio', nome: 'Áudio Pro', cota: 'oferecimento', areas: ['audio'], frase: 'Oferecimento de nicho: só quem trabalha com áudio vê este espaço.', botao: 'Ver ofertas', link: GUIA_PATROCINIO, cor: '#0ea5e9', peso: 1, exemplo: true },
+    { id: 'exemplo-apoio-1', nome: 'Locadora Palco', cota: 'apoio', areas: 'todas', link: GUIA_PATROCINIO, exemplo: true },
+    { id: 'exemplo-apoio-2', nome: 'Escola Backstage', cota: 'apoio', areas: 'todas', link: GUIA_PATROCINIO, exemplo: true },
+    { id: 'exemplo-apoio-3', nome: 'Luz & Cia', cota: 'apoio', areas: ['iluminacao'], link: GUIA_PATROCINIO, exemplo: true },
 ];

@@ -25,6 +25,7 @@ export interface AvisosConta {
     meus_posts: number;
     pendentes?: number; // só admin
     denuncias?: number; // só admin
+    pedidos_patrocinio?: number; // só admin: pedidos de proposta ainda não respondidos
 }
 
 export type StatusPost = 'pendente' | 'aprovado' | 'rejeitado';
@@ -101,6 +102,7 @@ export interface NovoPost {
 export interface ResumoAdmin {
     usuarios: number; perfis: number; na_rede: number; parceiros: number; posts_no_ar: number;
     pendentes: number; denuncias: number; interesses: number; contatos: number; ativos_7d: number;
+    pedidos_novos: number;
 }
 
 export interface DenunciaAdmin {
@@ -233,6 +235,29 @@ export const relatorioDePatrocinio = (p: PatrocinioAdmin): string => {
         + `Últimos 30 dias: ${p.d30[0]} exibições, ${p.d30[1]} toques\n`
         + `Desde o início${p.desde ? ` (${p.desde.split('-').reverse().join('/')})` : ''}: ${p.total[0]} exibições, ${p.total[1]} toques${taxa}`;
 };
+// Pedido de proposta enviado pela página "Anuncie" (a prévia com a marca)
+export type StatusPedido = 'novo' | 'respondido' | 'arquivado';
+export interface PedidoPatrocinio {
+    id: string; empresa: string; contato: string; whatsapp: string; email: string; site: string;
+    interesse: { lotes?: string[]; publico?: 'todos' | 'area' | 'uf'; areas?: string[]; ufs?: string[]; periodo?: string; inicio?: string };
+    frase: string; cor: string; mensagem: string; tem_logo: boolean; tem_arte: boolean;
+    status: StatusPedido; criado_em: number; respondido_em: number | null;
+}
+export const adminPedidos = async (arquivados = false) =>
+    (await api<{ pedidos: PedidoPatrocinio[] }>('admin/pedidos', { consulta: arquivados ? { arquivados: '1' } : {} })).pedidos;
+export const adminPedidoStatus = (id: string, status: StatusPedido) => api('admin/pedido', { corpo: { id, status } });
+export const adminPedidoApagar = (id: string) => api('admin/pedido', { corpo: { id, apagar: true } });
+export const adminPedidoImagem = async (id: string, tipo: 'logo' | 'arte') =>
+    (await api<{ imagem: string }>('admin/pedido-imagem', { consulta: { id, tipo } })).imagem;
+
+export const LOTES_PEDIDO: Record<string, string> = {
+    master: 'Master', tela: 'Tela inteira', cartao: 'Cartão de oferecimento', marca_dagua: "Marca d'água",
+    rodape: 'Rodapé de apoio', fatura: 'Fatura', post: 'Post de treinamento', pacote: 'Pacote (cartão + post)',
+};
+export const PERIODOS_PEDIDO: Record<string, string> = {
+    mes: '1 mês', trimestre: 'Trimestre', semestre: 'Semestre', ano: 'Ano', nao_sei: 'Ainda não sabe',
+};
+
 export const adminPendentes = async () => (await api<{ posts: PostPendente[] }>('admin/pendentes')).posts;
 export const adminModerar = (id: string, acao: 'aprovar' | 'rejeitar', motivo?: string) => api('admin/moderar', { corpo: { id, acao, motivo } });
 export const adminDenuncias = async () => (await api<{ denuncias: DenunciaAdmin[] }>('admin/denuncias')).denuncias;
