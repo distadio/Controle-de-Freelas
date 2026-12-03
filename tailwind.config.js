@@ -9,7 +9,7 @@ export default {
     extend: {
       fontFamily: {
         // Letreiro condensado, no estilo do "EAD" do logo Pulo do Gato
-        marca: ['"Bebas Neue"', 'Impact', '"Arial Narrow"', 'sans-serif'],
+        marca: ['"Marca Amp"', '"Bebas Neue"', 'Impact', '"Arial Narrow"', 'sans-serif'],
       },
       animation: {
         'bounce-slow': 'bounce 2s ease-in-out infinite',

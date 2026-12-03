@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* O "&" da marca: o do Bebas Neue fica estranho, então só esse caractere vem do Oswald 600
+   (fonte livre, licença SIL OFL). O unicode-range faz valer em todo texto com font-marca. */
+@font-face {
+  font-family: 'Marca Amp';
+  src: url('./assets/fonts/oswald-latin-600-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0026;
+}
+
 /* Fundo do app nas cores da Pulo do Gato EAD: preto com um brilho dourado no alto */
 body {
   background: radial-gradient(120% 70% at 50% 0%, #2b1d00 0%, #0d0d0d 62%) #0d0d0d;
