@@ -1,5 +1,6 @@
 import type { Perfil } from './perfilService';
 import type { PostMural } from './muralService';
+import { urlDoSite } from './nativoService';
 
 // Conversa com o servidor das contas (public/api): login, perfil, posts do Mural,
 // interessados, moderação e Rede de contatos. Fases 2 e 3 do PRD.
@@ -7,7 +8,7 @@ import type { PostMural } from './muralService';
 // O que vai para o servidor: o perfil e o que a pessoa publica. Freelas, valores,
 // clientes e invoices NUNCA passam por aqui: continuam só no aparelho (e no Drive dela).
 
-const API = `${import.meta.env.BASE_URL}api/index.php`;
+const API = urlDoSite('api/index.php');
 const TOKEN_KEY = 'controle_freelas_conta_token';
 export const EVENTO_SESSAO_ENCERRADA = 'controle-freelas:sessao-encerrada';
 
@@ -23,6 +24,7 @@ export interface AvisosConta {
     pedidos_contato: number;
     interessados: number;
     meus_posts: number;
+    trabalhos?: number; // convites a responder, cobranças a pagar e pagamentos a confirmar
     pendentes?: number; // só admin
     denuncias?: number; // só admin
     pedidos_patrocinio?: number; // só admin: pedidos de proposta ainda não respondidos
@@ -35,6 +37,7 @@ export interface PostDoDono extends PostMural {
     motivo: string | null;
     criado_em: number;
     interessados: number;
+    vistas?: number; // quantas vezes o post foi aberto no Mural (só o total)
 }
 
 export interface PostPendente extends PostDoDono {
@@ -49,6 +52,9 @@ export interface Interessado {
     mensagem: string;
     whatsapp: string | null;
     email: string | null;
+    valor_proposto?: string | null; // quanto a pessoa pede pela vaga (opcional)
+    linkedin?: string | null; // perfil profissional de quem se interessou
+    instagram?: string | null;
     quando: number; // segundos
 }
 
@@ -63,8 +69,72 @@ export interface Membro {
     funcoes: Record<string, string[]>;
     sobre: string;
     verificado: boolean;
+    linkedin?: string | null;
+    instagram?: string | null;
+    reputacao?: Reputacao | null; // média das avaliações recebidas em trabalhos pelo app
     relacao?: 'nenhum' | 'pedido_enviado' | 'pedido_recebido' | 'contato';
 }
+
+export interface Reputacao { media: number; n: number }
+
+// ---- comentários e contratação
+
+export interface Comentario {
+    id: number;
+    nome: string;
+    texto: string;
+    quando: number; // segundos
+    autor_do_post: boolean;
+    verificado: boolean;
+    meu: boolean;
+    pode_apagar: boolean;
+}
+
+export interface ComentarioDenunciado {
+    id: number; texto: string; oculto: boolean; quando: number; post: string; autor: string; autor_email: string; denuncias: number;
+}
+
+export type StatusTrabalho = 'convite' | 'aceito' | 'recusado' | 'cancelado' | 'cobrado' | 'pago_informado' | 'pago';
+
+// Trabalho combinado pelo app: quem contrata convida, o freela aceita, cobra e confirma o recebimento
+export interface Trabalho {
+    id: string;
+    papel: 'contratante' | 'freela'; // o meu papel neste trabalho
+    outro: { id: number; nome: string; foto: string };
+    titulo: string;
+    descricao: string;
+    data: string;
+    data_fim: string | null;
+    hora_inicio: string | null;
+    hora_fim: string | null;
+    local: string | null;
+    valor: number;
+    vencimento: string | null;
+    status: StatusTrabalho;
+    motivo: string | null;
+    cobranca_msg: string | null;
+    cobranca_pix: string | null;
+    cobrado_em: number | null;
+    pago_informado_em: number | null;
+    recebido_em: number | null;
+    criado_em: number;
+    minha_nota: number | null;
+    nota_recebida: number | null;
+}
+
+export interface NovoTrabalho {
+    titulo: string;
+    descricao?: string;
+    data: string;
+    data_fim?: string | null;
+    hora_inicio?: string | null;
+    hora_fim?: string | null;
+    local?: string;
+    valor: number;
+    vencimento?: string | null;
+}
+
+export interface AvaliacaoRecebida { nota: number; comentario: string; quando: number; quem: string; como: 'contratante' | 'freela' }
 
 export interface ItemContato {
     contato_id: number;
@@ -180,8 +250,9 @@ type RespostaEntrar = { token: string; usuario: UsuarioConta; perfil: Perfil | n
 
 const concluirEntrada = (r: RespostaEntrar) => { guardarToken(r.token); return r; };
 
-export const entrarComGoogle = async (accessToken: string) =>
-    concluirEntrada(await api<RespostaEntrar>('entrar', { corpo: { access_token: accessToken }, semToken: true }));
+// soExistente: só entra se a conta já existir (não cria conta para quem apenas conectou o backup)
+export const entrarComGoogle = async (accessToken: string, soExistente = false) =>
+    concluirEntrada(await api<RespostaEntrar>('entrar', { corpo: { access_token: accessToken, ...(soExistente ? { so_existente: true } : {}) }, semToken: true }));
 
 // Só existe no servidor de desenvolvimento (na hospedagem o servidor recusa)
 export const entrarTeste = async (email: string, nome: string) =>
@@ -200,12 +271,172 @@ export const excluirConta = async () => { await api('conta/excluir', { corpo: {}
 
 export const postsDoServidor = () => api<{ posts: PostMural[]; meus_interesses: string[] }>('posts');
 export const criarPost = (post: NovoPost) => api<{ id: string; status: StatusPost }>('posts/criar', { corpo: { post } });
+export const editarPost = (id: string, post: NovoPost) => api<{ id: string; status: StatusPost }>('posts/editar', { corpo: { id, post } });
+// Conta a abertura dos posts (só o total; não diz quem viu). Falhar aqui não atrapalha ninguém.
+export const avisarPostsVistos = (ids: string[]) => { api('posts/vistos', { corpo: { ids } }).catch(() => { /* sem rede */ }); };
 export const removerPost = (id: string) => api('posts/remover', { corpo: { id } });
 export const meusPosts = async () => (await api<{ posts: PostDoDono[] }>('meus-posts')).posts;
-export const interessadosDoPost = async (id: string) => (await api<{ interessados: Interessado[] }>('interessados', { consulta: { id } })).interessados;
-export const registrarInteresse = (postId: string, mensagem: string, whatsapp: string, comEmail: boolean) =>
-    api('interesse', { corpo: { post_id: postId, mensagem, whatsapp, com_email: comEmail } });
+export const interessadosDoPost = (id: string) => api<{ post: { id: string; titulo: string; vaga_id: number | null; preenchida: boolean }; interessados: Interessado[] }>('interessados', { consulta: { id } });
+export const registrarInteresse = (postId: string, mensagem: string, whatsapp: string, comEmail: boolean, valorProposto = '') =>
+    api('interesse', { corpo: { post_id: postId, mensagem, whatsapp, com_email: comEmail, valor_proposto: valorProposto } });
+export const marcarPostPreenchido = (id: string, preenchida: boolean) => api('posts/preenchida', { corpo: { id, preenchida } });
 export const denunciarPost = (postId: string, motivo: string) => api('denuncia', { corpo: { post_id: postId, motivo } });
+
+// ---- comentários
+
+export const comentariosDoPost = async (postId: string) => (await api<{ comentarios: Comentario[] }>('comentarios', { consulta: { id: postId } })).comentarios;
+export const comentar = (postId: string, texto: string) => api<{ id?: number; repetido?: boolean }>('comentario', { corpo: { post_id: postId, texto } });
+export const apagarComentario = (id: number) => api('comentario/remover', { corpo: { id } });
+export const denunciarComentario = (id: number) => api('comentario/denunciar', { corpo: { id } });
+export const adminComentarios = async () => (await api<{ comentarios: ComentarioDenunciado[] }>('admin/comentarios')).comentarios;
+export const adminComentario = (id: number, acao: 'liberar' | 'apagar') => api('admin/comentario', { corpo: { id, acao } });
+
+// ---- contratação
+
+export const buscarTrabalhos = async () => (await api<{ jobs: Trabalho[] }>('jobs')).jobs;
+export const convidarParaTrabalho = (para: number, job: NovoTrabalho) => api<{ id: string }>('job/convidar', { corpo: { para, job } });
+export const responderConvite = (id: string, aceitar: boolean, motivo?: string) => api<{ status: StatusTrabalho }>('job/responder', { corpo: { id, aceitar, motivo } });
+export const cancelarTrabalho = (id: string, motivo?: string) => api('job/cancelar', { corpo: { id, motivo } });
+export const cobrarTrabalho = (id: string, mensagem: string, pix: string) => api('job/cobrar', { corpo: { id, mensagem, pix } });
+export const informarPagamento = (id: string) => api('job/pagar', { corpo: { id } });
+export const confirmarRecebimento = (id: string, recebeu: boolean) => api<{ status: StatusTrabalho }>('job/receber', { corpo: { id, recebeu } });
+export const avaliarTrabalho = (id: string, nota: number, comentario: string) => api('job/avaliar', { corpo: { id, nota, comentario } });
+export const avaliacoesDe = (usuarioId: number) => api<{ reputacao: Reputacao | null; avaliacoes: AvaliacaoRecebida[] }>('avaliacoes', { consulta: { id: String(usuarioId) } });
+
+export const STATUS_TRABALHO: Record<StatusTrabalho, { rotulo: string; selo: string }> = {
+    convite: { rotulo: 'Aguardando resposta', selo: 'bg-amber-100 text-amber-800' },
+    aceito: { rotulo: 'Aceito', selo: 'bg-green-100 text-green-800' },
+    recusado: { rotulo: 'Recusado', selo: 'bg-gray-200 text-gray-700' },
+    cancelado: { rotulo: 'Cancelado', selo: 'bg-gray-200 text-gray-700' },
+    cobrado: { rotulo: 'Cobrança enviada', selo: 'bg-sky-100 text-sky-800' },
+    pago_informado: { rotulo: 'Pagamento informado', selo: 'bg-indigo-100 text-indigo-800' },
+    pago: { rotulo: 'Pago', selo: 'bg-emerald-100 text-emerald-800' },
+};
+
+// Estrelas de uma nota, ex.: "★★★★☆"
+export const estrelas = (nota: number): string => '★'.repeat(Math.round(nota)) + '☆'.repeat(Math.max(0, 5 - Math.round(nota)));
+
+// ---- painel do contratante: eventos, escala da equipe e ocorrências
+
+export type StatusVaga = 'aberta' | 'convidado' | 'confirmado' | 'recusado' | 'cancelado';
+
+export interface Vaga {
+    id: number;
+    area: string; // disciplina (id de AREAS)
+    funcao: string;
+    cache: number;
+    chamada: string | null; // horário de chegada
+    hora_fim: string | null;
+    obs: string;
+    status: StatusVaga;
+    pago: boolean;
+    cobrado: boolean; // a pessoa já enviou a cobrança pelo app
+    pessoa: { id: number | null; nome: string; foto: string; contato: string | null } | null; // id null = pessoa de fora do app
+    job_id: string | null;
+    post_id: string | null; // vaga publicada no Mural
+    post_status: string | null;
+    interessados: number;
+}
+
+export interface ResumoEvento {
+    vagas: number; confirmados: number; convidados: number; abertas: number;
+    comprometido: number; pago: number; a_pagar: number; orcamento: number; cobrancas: number;
+}
+
+export interface EventoContratante {
+    id: string;
+    nome: string;
+    cliente: string;
+    local: string;
+    data: string;
+    data_fim: string | null;
+    orcamento: number;
+    notas: string;
+    arquivado: boolean;
+    resumo: ResumoEvento;
+}
+
+export type TipoOcorrencia = 'atraso' | 'falta' | 'hora_extra' | 'elogio' | 'outro';
+export interface Ocorrencia { id: number; pessoa_id: number | null; pessoa_nome: string; tipo: TipoOcorrencia; texto: string; quando: number }
+
+export const TIPOS_OCORRENCIA: Record<TipoOcorrencia, { rotulo: string; icone: string; selo: string }> = {
+    atraso: { rotulo: 'Atraso', icone: '⏰', selo: 'bg-amber-100 text-amber-800' },
+    falta: { rotulo: 'Falta', icone: '🚫', selo: 'bg-red-100 text-red-800' },
+    hora_extra: { rotulo: 'Hora extra', icone: '➕', selo: 'bg-sky-100 text-sky-800' },
+    elogio: { rotulo: 'Elogio', icone: '👏', selo: 'bg-green-100 text-green-800' },
+    outro: { rotulo: 'Outro', icone: '📝', selo: 'bg-gray-200 text-gray-700' },
+};
+
+export const STATUS_VAGA: Record<StatusVaga, { rotulo: string; selo: string; borda: string }> = {
+    aberta: { rotulo: 'Vaga aberta', selo: 'bg-gray-200 text-gray-700', borda: 'border-l-gray-400' },
+    convidado: { rotulo: 'Convidado', selo: 'bg-amber-100 text-amber-800', borda: 'border-l-yellow-400' },
+    confirmado: { rotulo: 'Confirmado', selo: 'bg-green-100 text-green-800', borda: 'border-l-green-500' },
+    recusado: { rotulo: 'Recusou', selo: 'bg-red-100 text-red-800', borda: 'border-l-red-500' },
+    cancelado: { rotulo: 'Cancelado', selo: 'bg-red-100 text-red-800', borda: 'border-l-red-500' },
+};
+
+export interface NovoEvento { nome: string; cliente?: string; local?: string; data: string; data_fim?: string | null; orcamento?: number; notas?: string; arquivado?: boolean }
+export interface NovaVaga { area: string; funcao: string; cache: number; chamada?: string | null; hora_fim?: string | null; obs?: string; quantidade?: number }
+export type PessoaDaVaga = { membro_id: number } | { nome_externo: string; contato_externo?: string; confirmado?: boolean };
+
+export const buscarEventos = async () => (await api<{ eventos: EventoContratante[] }>('eventos')).eventos;
+export const buscarEvento = (id: string) => api<{ evento: EventoContratante; escala: Vaga[]; ocorrencias: Ocorrencia[] }>('evento', { consulta: { id } });
+export const salvarEvento = (evento: NovoEvento, id?: string) => api<{ id: string }>('evento/salvar', { corpo: { id, evento } });
+export const removerEvento = (id: string) => api('evento/remover', { corpo: { id } });
+export const criarVagas = (eventoId: string, vaga: NovaVaga) => api<{ ids: number[] }>('escala/salvar', { corpo: { evento_id: eventoId, vaga } });
+export const editarVaga = (id: number, vaga: NovaVaga) => api<{ id: number; travada?: boolean }>('escala/salvar', { corpo: { id, vaga } });
+export const escalarPessoa = (id: number, pessoa: PessoaDaVaga) => api('escala/atribuir', { corpo: { id, ...pessoa } });
+export const liberarVaga = (id: number, motivo = '') => api('escala/liberar', { corpo: { id, motivo } });
+export const situacaoDaVaga = (id: number, mudanca: { status?: 'convidado' | 'confirmado' | 'recusado'; pago?: boolean }) => api('escala/situacao', { corpo: { id, ...mudanca } });
+export const removerVaga = (id: number) => api('escala/remover', { corpo: { id } });
+export const publicarVaga = (id: number, texto: string, regiao: string) => api<{ post_id: string; status: StatusPost }>('escala/publicar', { corpo: { id, texto, regiao } });
+export const registrarOcorrencia = (eventoId: string, o: { pessoa_id?: number | null; pessoa_nome?: string; tipo: TipoOcorrencia; texto: string }) =>
+    api('ocorrencia/salvar', { corpo: { evento_id: eventoId, ...o } });
+export const removerOcorrencia = (id: number) => api('ocorrencia/remover', { corpo: { id } });
+
+// ---- perfil público
+
+export interface PerfilPublico {
+    perfil: Membro;
+    eu: boolean;
+    desde: string; // ano em que entrou
+    trabalhos_como_freela: number;
+    trabalhos_como_contratante: number;
+    posts_no_ar: number;
+    avaliacoes: AvaliacaoRecebida[];
+    pode_convidar: boolean; // é meu contato ou demonstrou interesse num post meu
+    meu_historico?: { trabalhos: number; ocorrencias: Partial<Record<TipoOcorrencia, number>> }; // só eu vejo
+}
+export const buscarPerfilPublico = (usuarioId: number) => api<PerfilPublico>('perfil-publico', { consulta: { id: String(usuarioId) } });
+
+// Ordem do dia de um evento, em texto, para mandar à equipe
+export const ordemDoDia = (evento: EventoContratante, escala: Vaga[], nomeArea: (id: string) => string): string => {
+    const dataBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+    const dias = evento.data_fim && evento.data_fim > evento.data ? `${dataBR(evento.data)} a ${dataBR(evento.data_fim)}` : dataBR(evento.data);
+    const linhas = [`*${evento.nome}*`, dias + (evento.local ? ` • ${evento.local}` : ''), ''];
+    const escalados = escala.filter(v => v.pessoa && (v.status === 'confirmado' || v.status === 'convidado'))
+        .sort((a, b) => (a.chamada || '99:99').localeCompare(b.chamada || '99:99') || a.area.localeCompare(b.area));
+    if (escalados.length === 0) linhas.push('Equipe ainda não definida.');
+    escalados.forEach(v => linhas.push(`${v.chamada || '--:--'}  ${v.pessoa!.nome} • ${v.funcao} (${nomeArea(v.area)})${v.status === 'convidado' ? ' (a confirmar)' : ''}`));
+    const abertas = escala.filter(v => !v.pessoa || v.status === 'recusado' || v.status === 'cancelado').length;
+    if (abertas > 0) linhas.push('', `${abertas} vaga${abertas > 1 ? 's' : ''} em aberto.`);
+    if (evento.notas.trim()) linhas.push('', evento.notas.trim());
+    return linhas.join('\n');
+};
+
+// Custos da equipe em CSV (abre no Excel e no Planilhas)
+export const custosCsv = (evento: EventoContratante, escala: Vaga[], nomeArea: (id: string) => string): string => {
+    const num = (v: number) => v.toFixed(2).replace('.', ',');
+    const cel = (v: string) => `"${v.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`;
+    return ['Disciplina;Função;Pessoa;Chamada;Situação;Cachê (R$);Pago',
+        ...escala.map(v => [nomeArea(v.area), v.funcao, v.pessoa?.nome || '(vaga aberta)', v.chamada || '', STATUS_VAGA[v.status].rotulo].map(cel).join(';') + `;${num(v.cache)};${v.pago ? 'Sim' : 'Não'}`),
+        '',
+        `${cel('Orçamento')};;;;;${num(evento.resumo.orcamento)}`,
+        `${cel('Comprometido (confirmados)')};;;;;${num(evento.resumo.comprometido)}`,
+        `${cel('Pago')};;;;;${num(evento.resumo.pago)}`,
+        `${cel('A pagar')};;;;;${num(evento.resumo.a_pagar)}`,
+    ].join('\r\n');
+};
 
 // ---- rede de contatos
 
@@ -230,7 +461,7 @@ export const adminPatrocinio = async () => (await api<{ patrocinadores: Patrocin
 // Texto pronto para mandar ao patrocinador
 export const relatorioDePatrocinio = (p: PatrocinioAdmin): string => {
     const taxa = p.total[0] > 0 ? ` (${((p.total[1] / p.total[0]) * 100).toFixed(1).replace('.', ',')}% tocaram)` : '';
-    return `${p.nome} no app Controle de Freelas\n`
+    return `${p.nome} no app Controle & Freela\n`
         + `Últimos 7 dias: ${p.d7[0]} exibições, ${p.d7[1]} toques\n`
         + `Últimos 30 dias: ${p.d30[0]} exibições, ${p.d30[1]} toques\n`
         + `Desde o início${p.desde ? ` (${p.desde.split('-').reverse().join('/')})` : ''}: ${p.total[0]} exibições, ${p.total[1]} toques${taxa}`;
@@ -277,6 +508,6 @@ const celula = (v: string) => `"${v.replace(/"/g, '""').replace(/^([=+\-@])/, "'
 
 // Lista de interessados em CSV (abre no Excel e no Planilhas)
 export const interessadosCsv = (lista: Interessado[]): string =>
-    ['Nome;Cidade;WhatsApp;E-mail;Mensagem;Quando',
-        ...lista.map(i => [i.nome, i.cidade, i.whatsapp || '', i.email || '', i.mensagem.replace(/\s+/g, ' '), quandoFoi(i.quando)].map(celula).join(';')),
+    ['Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;Mensagem;Quando',
+        ...lista.map(i => [i.nome, i.cidade, i.whatsapp || '', i.email || '', i.linkedin || '', i.instagram || '', i.mensagem.replace(/\s+/g, ' '), quandoFoi(i.quando)].map(celula).join(';')),
     ].join('\r\n');

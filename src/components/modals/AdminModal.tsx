@@ -6,7 +6,7 @@ import { TIPOS_POST, TipoPost, quandoPost, areasDoPost } from '../../services/mu
 import {
     PostPendente, DenunciaAdmin, ContaAdmin, ResumoAdmin,
     adminResumo, adminPatrocinio, relatorioDePatrocinio, PatrocinioAdmin, adminPendentes, adminModerar, adminDenuncias, adminResolverDenuncia, adminFuncoes, adminContas, adminMudarPapel,
-    removerPost, quandoFoi, mensagemDoErro,
+    removerPost, quandoFoi, mensagemDoErro, ComentarioDenunciado, adminComentarios, adminComentario,
     PedidoPatrocinio, StatusPedido, adminPedidos, adminPedidoStatus, adminPedidoApagar, adminPedidoImagem, LOTES_PEDIDO, PERIODOS_PEDIDO,
 } from '../../services/contaService';
 
@@ -17,7 +17,7 @@ interface AdminModalProps {
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
-type Aba = 'pendentes' | 'denuncias' | 'funcoes' | 'contas' | 'numeros' | 'patrocinio' | 'pedidos';
+type Aba = 'pendentes' | 'denuncias' | 'comentarios' | 'funcoes' | 'contas' | 'numeros' | 'patrocinio' | 'pedidos';
 
 const chip = (ativo: boolean) =>
     `flex-shrink-0 px-3 py-1.5 rounded-full border-2 text-xs font-semibold transition-colors ${ativo ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
@@ -123,6 +123,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
     const [aba, setAba] = useState<Aba>('pendentes');
     const [pendentes, setPendentes] = useState<PostPendente[] | null>(null);
     const [denuncias, setDenuncias] = useState<DenunciaAdmin[] | null>(null);
+    const [comentarios, setComentarios] = useState<ComentarioDenunciado[] | null>(null);
     const [funcoes, setFuncoes] = useState<{ area: string; nome: string; n: number }[] | null>(null);
     const [contas, setContas] = useState<ContaAdmin[] | null>(null);
     const [resumo, setResumo] = useState<ResumoAdmin | null>(null);
@@ -140,6 +141,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
         try {
             if (qual === 'pendentes') setPendentes(await adminPendentes());
             if (qual === 'denuncias') setDenuncias(await adminDenuncias());
+            if (qual === 'comentarios') setComentarios(await adminComentarios());
             if (qual === 'funcoes') setFuncoes(await adminFuncoes());
             if (qual === 'contas') setContas(await adminContas(q));
             if (qual === 'numeros') setResumo(await adminResumo());
@@ -243,6 +245,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                 <div className="flex gap-2 overflow-x-auto pb-1">
                     <button type="button" onClick={() => setAba('pendentes')} data-dica="Posts novos esperando você aprovar ou recusar." className={chip(aba === 'pendentes')}>Em revisão{pendentes ? ` (${pendentes.length})` : ''}</button>
                     <button type="button" onClick={() => setAba('denuncias')} data-dica="Posts que os usuários denunciaram e precisam da sua decisão." className={chip(aba === 'denuncias')}>Denúncias{denuncias ? ` (${denuncias.length})` : ''}</button>
+                    <button type="button" onClick={() => setAba('comentarios')} data-dica="Comentários que os usuários denunciaram. Com três denúncias o comentário some até você decidir." className={chip(aba === 'comentarios')}>Comentários{comentarios ? ` (${comentarios.length})` : ''}</button>
                     <button type="button" onClick={() => setAba('contas')} data-dica="Busca contas para verificar um parceiro ou bloquear alguém." className={chip(aba === 'contas')}>Contas</button>
                     <button type="button" onClick={() => setAba('funcoes')} data-dica="Funções que as pessoas escreveram no perfil e que ainda não estão na lista do app." className={chip(aba === 'funcoes')}>Funções novas</button>
                     <button type="button" onClick={() => setAba('numeros')} data-dica="Mostra os números gerais do Mural: contas, posts, interesses e contatos." className={chip(aba === 'numeros')}>Números</button>
@@ -325,6 +328,26 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                                         {d.status === 'aprovado' ? 'Manter no ar' : 'Devolver ao ar'}
                                     </button>
                                     <button type="button" onClick={() => apagar(d.post_id)} data-dica="Apaga o post de vez do Mural e fecha as denúncias." className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Apagar post</button>
+                                </div>
+                            </article>
+                        ))
+                )}
+
+                {aba === 'comentarios' && (
+                    comentarios === null ? <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>
+                        : comentarios.length === 0 ? (
+                            <div className="bg-white rounded-xl shadow-sm p-6 text-center">
+                                <p className="text-4xl">💬</p>
+                                <p className="text-sm font-bold text-gray-900 mt-2">Nenhum comentário denunciado</p>
+                            </div>
+                        ) : comentarios.map(c => (
+                            <article key={c.id} className="bg-white rounded-xl shadow-sm p-3 space-y-2">
+                                <p className="text-[11px] text-gray-500">No post "{c.post}" • por {c.autor} ({c.autor_email}) • {quandoFoi(c.quando)}</p>
+                                <p className="text-sm text-gray-800 whitespace-pre-line">{c.texto}</p>
+                                <p className="text-xs font-semibold text-red-700">🚩 {c.denuncias} denúncia{c.denuncias > 1 ? 's' : ''} • {c.oculto ? 'escondido' : 'ainda visível'}</p>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button type="button" onClick={async () => { try { await adminComentario(c.id, 'liberar'); carregar('comentarios'); showToast('Comentário liberado.'); } catch (e) { showToast(mensagemDoErro(e), 'error'); } }} data-dica="Zera as denúncias e deixa o comentário visível." className="bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">Manter</button>
+                                    <button type="button" onClick={async () => { try { await adminComentario(c.id, 'apagar'); carregar('comentarios'); showToast('Comentário apagado.'); } catch (e) { showToast(mensagemDoErro(e), 'error'); } }} data-dica="Apaga o comentário de vez." className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">Apagar</button>
                                 </div>
                             </article>
                         ))

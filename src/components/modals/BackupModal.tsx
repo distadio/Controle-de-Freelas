@@ -5,6 +5,8 @@ import type { Perfil } from '../../services/perfilService';
 import BaseModal from './BaseModal';
 import { uploadBackup, getCloudBackup, getBackupMetadata } from '../../services/googleService';
 import type { InvoiceRegistro } from '../../services/invoiceService';
+import { ExtrasBackup, lerExtras } from '../../services/sincService';
+import { ehNativo, compartilharArquivo } from '../../services/nativoService';
 
 interface BackupModalProps {
     isOpen: boolean;
@@ -19,6 +21,9 @@ interface BackupModalProps {
     setCompromissos: React.Dispatch<React.SetStateAction<Compromisso[]>>;
     perfil: Perfil | null;
     setPerfil: React.Dispatch<React.SetStateAction<Perfil | null>>;
+    excluidos: Record<string, string>;
+    extras: ExtrasBackup; // favoritos e fichas de contratantes: vão junto em todo backup
+    onRestaurarExtras: (extras?: ExtrasBackup) => void;
     showToast: (message: string, type?: 'success' | 'error') => void;
     isLoggedIn: boolean;
     user: GoogleUser | null;
@@ -33,7 +38,7 @@ const MAX_BACKUPS = 5;
 
 const BackupModal: React.FC<BackupModalProps> = ({
     isOpen, onClose, freelas, setFreelas, bloqueios, setBloqueios, invoices, setInvoices,
-    compromissos, setCompromissos, perfil, setPerfil, showToast,
+    compromissos, setCompromissos, perfil, setPerfil, excluidos, extras, onRestaurarExtras, showToast,
     isLoggedIn, user, onLoginClick, isAutoBackupEnabled, onToggleAutoBackup 
 }) => {
     const [backups, setBackups] = useState<Backup[]>([]);
@@ -107,7 +112,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
     const createBackup = useCallback((isManual = false) => {
         try {
             const currentBackups = getBackupsList();
-            const newBackup: Backup = { id: Date.now(), timestamp: new Date().toISOString(), data: freelas, bloqueios, invoices, compromissos, perfil, count: freelas.length };
+            const newBackup: Backup = { id: Date.now(), timestamp: new Date().toISOString(), data: freelas, bloqueios, invoices, compromissos, perfil, extras, count: freelas.length };
             
             let updatedBackups = [newBackup, ...currentBackups];
             if (updatedBackups.length > MAX_BACKUPS) {
@@ -127,7 +132,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
             if (isManual) showToast('Falha ao criar backup local', 'error');
             return false;
         }
-    }, [freelas, bloqueios, invoices, compromissos, perfil, getBackupsList, showToast]);
+    }, [freelas, bloqueios, invoices, compromissos, perfil, extras, getBackupsList, showToast]);
 
     const restoreBackup = (backupId: number) => {
         const backup = backups.find(b => b.id === backupId);
@@ -138,6 +143,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
             if (backup.invoices) setInvoices(backup.invoices);
             if (backup.compromissos) setCompromissos(backup.compromissos);
             if (backup.perfil) setPerfil(backup.perfil);
+            onRestaurarExtras(lerExtras(backup.extras));
             showToast('Backup local restaurado com sucesso!');
             onClose();
         } else {
@@ -155,6 +161,10 @@ const BackupModal: React.FC<BackupModalProps> = ({
     };
     
     const exportData = (data: any, fileName: string) => {
+        if (ehNativo()) {
+            void compartilharArquivo(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), fileName);
+            return;
+        }
         const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data, null, 2))}`;
         const link = document.createElement("a");
         link.href = jsonString;
@@ -187,6 +197,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
                     if (!Array.isArray(dataToImport) && dataToImport.perfil && Array.isArray(dataToImport.perfil.areas)) {
                         setPerfil(dataToImport.perfil);
                     }
+                    if (!Array.isArray(dataToImport)) onRestaurarExtras(lerExtras(dataToImport.extras));
                     showToast(`${freelasToImport.length} freelas importados!`);
                     onClose();
                 } else {
@@ -202,7 +213,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
     const handleCloudUpload = async () => {
         setCloudLoading(true);
         try {
-            await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil });
+            await uploadBackup(freelas, bloqueios, invoices, { compromissos, perfil, excluidos, extras });
             await fetchCloudBackupInfo();
             showToast('Backup salvo na nuvem com sucesso!');
         } catch (error) {
@@ -224,6 +235,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
                 if (cloud.invoices) setInvoices(cloud.invoices);
                 if (cloud.compromissos) setCompromissos(cloud.compromissos);
                 if (cloud.perfil) setPerfil(cloud.perfil);
+                onRestaurarExtras(cloud.extras);
                 showToast('Dados restaurados da nuvem!');
                 onClose();
             } else {
@@ -297,7 +309,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
                 <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4">
                     <h4 data-dica="Salva seus dados em um arquivo no aparelho ou carrega um arquivo salvo antes." className="text-lg font-bold text-gray-900 mb-3">📤 Exportar / Importar Local</h4>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                         <button data-dica="Baixa um arquivo com todos os seus freelas e dados para guardar onde quiser." onClick={() => exportData({ type: 'manual_export', data: freelas, bloqueios, invoices, compromissos, perfil },`freelas-manual-backup-${Date.now()}.json`)} className="bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2"><span>📥</span> Exportar Dados</button>
+                         <button data-dica="Baixa um arquivo com todos os seus freelas e dados para guardar onde quiser." onClick={() => exportData({ type: 'manual_export', data: freelas, bloqueios, invoices, compromissos, perfil, extras },`freelas-manual-backup-${Date.now()}.json`)} className="bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2"><span>📥</span> Exportar Dados</button>
                          <button data-dica="Escolhe um arquivo de backup e troca seus dados atuais pelos dele." onClick={() => fileInputRef.current?.click()} className="bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2"><span>📤</span> Importar Dados</button>
                          <input type="file" ref={fileInputRef} onChange={handleImport} accept=".json" className="hidden" />
                     </div>

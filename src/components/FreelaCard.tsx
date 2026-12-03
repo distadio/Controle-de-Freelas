@@ -2,6 +2,9 @@ import React, { useMemo } from 'react';
 import { Freela } from '../types';
 import { isMultiDay, daysBetween } from '../services/bloqueioService';
 import { prazoEntrega, CORES_URGENCIA } from '../services/entregaService';
+import { brl as formatCurrency } from '../services/formatoService';
+import { infoCategoria } from '../services/rotuloService';
+import { recebidoDe, temParcial } from '../services/recebimentoService';
 
 interface FreelaCardProps {
     freela: Freela;
@@ -16,12 +19,6 @@ const statusStyles: { [key: string]: { border: string; badgeBg: string; badgeTex
     atrasada: { border: 'border-l-red-500', badgeBg: 'bg-red-100', badgeText: 'text-red-800', text: 'Atrasado' },
 };
 
-const CategoriaInfo: Record<string, { icon: string; label: string }> = {
-    'som': { icon: '🔊', label: 'Som' }, 'iluminacao': { icon: '💡', label: 'Iluminação' }, 'video': { icon: '📹', label: 'Vídeo' }, 
-    'producao': { icon: '🎬', label: 'Produção' }, 'performance': { icon: '🎭', label: 'Performance' }, 'bombeiro_civil': { icon: '⛑️', label: 'Bombeiro Civil' },
-    'seguranca_patrimonial': { icon: '🛡️', label: 'Segurança' }, 'fotografia': { icon: '📸', label: 'Fotografia' }, 'videomaker': { icon: '🎥', label: 'VideoMaker' },
-    'edicao_audiovisual': { icon: '✂️', label: 'Ed. Audiovisual' }, 'mixagem_masterizacao': { icon: '🎚️', label: 'Mix/Master' }, 'garcom': { icon: '🤵', label: 'Garçom' }, 'outro': { icon: '⚙️', label: 'Outro' }
-};
 
 
 const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mostrarAno = false }) => {
@@ -35,20 +32,13 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
     const month = mostrarAno ? `${mesTexto} ${String(date.getFullYear()).slice(2)}` : mesTexto;
     const styles = statusStyles[freela.status] || statusStyles.pendente;
 
-    const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
     const conflictingFreela = useMemo(() => {
         if (!freela.conflictWith || !allFreelas) return null;
         return allFreelas.find(f => f.id === freela.conflictWith);
     }, [freela.conflictWith, allFreelas]);
 
-    const getCategoriaDisplay = () => {
-        if (freela.categoria === 'outro' && freela.categoria_customizada) {
-            return { icon: CategoriaInfo['outro'].icon, label: freela.categoria_customizada };
-        }
-        return CategoriaInfo[freela.categoria] || CategoriaInfo['outro'];
-    };
-    const categoria = getCategoriaDisplay();
+    const categoria = infoCategoria(freela);
 
     return (
         <div 
@@ -64,7 +54,7 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
                     <div className="text-xs text-gray-500 uppercase font-semibold">{month}</div>
                 </div>
                 <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 truncate mb-1">{freela.descricao}</p>
+                    <p className="font-semibold text-gray-900 leading-snug line-clamp-2 break-words mb-1">{freela.descricao}</p>
                     {festival && (
                         <span data-dica="Freela que dura vários dias e tem um cachê único para o período todo." className="inline-block mb-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800">
                             🎪 Festival • {daysBetween(freela.data_evento, freela.data_fim!) + 1} dias • cachê único
@@ -104,6 +94,7 @@ const FreelaCard: React.FC<FreelaCardProps> = ({ freela, onClick, allFreelas, mo
                          <span className="text-xs text-gray-600 font-medium capitalize truncate max-w-[90px]">{categoria.label}</span>
                     </div>
                     <div data-dica="Valor do cachê deste freela." className="text-lg font-bold text-gray-900">{formatCurrency(freela.valor)}</div>
+                    {temParcial(freela) && <div data-dica="Parte do cachê que já entrou. O freela segue em aberto até completar." className="text-[11px] font-semibold text-sky-700 whitespace-nowrap">recebido {formatCurrency(recebidoDe(freela))}</div>}
                      {freela.contratante && <div data-dica="Quem contratou este freela." className="text-xs text-gray-500 truncate max-w-[80px]">{freela.contratante}</div>}
                 </div>
             </div>

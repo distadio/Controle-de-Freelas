@@ -1,6 +1,8 @@
 import { AREAS, Perfil, areaPorId } from './perfilService';
 import { whatsappNumero } from './subService';
 import { postsDoServidor } from './contaService';
+import type { Compromisso } from '../types';
+import { urlDoSite } from './nativoService';
 
 // Mural do Freela (docs/PRD-MURAL-DO-FREELA.md). Os posts vêm de dois lugares:
 //  - public/mural.json: arquivo publicado junto com o site (posts da administração e patrocinados);
@@ -31,6 +33,10 @@ export interface PostMural {
     exemplo?: boolean; // post de demonstração
     publicado_em: string; // YYYY-MM-DD
     expira_em?: string | null; // YYYY-MM-DD; depois disso some do mural
+    editado_em?: string | null; // YYYY-MM-DD da última edição (posts do servidor)
+    preenchida?: boolean; // vaga já preenchida: segue no Mural, sem aceitar novos interessados
+    vaga?: boolean; // post gerado pela escala de um evento (pedido estruturado)
+    comentarios?: number; // quantos comentários o post tem (posts do servidor)
     origem?: 'servidor'; // publicado por um parceiro pelo app (os do arquivo não têm este campo)
 }
 
@@ -132,6 +138,29 @@ export const postsDoMural = (posts: PostMural[], perfil: Perfil | null, hoje: st
         .filter(p => !(p.autor.id && opcoes.autoresOcultos?.includes(p.autor.id)))
         .sort((a, b) => Number(!!b.patrocinado) - Number(!!a.patrocinado) || b.publicado_em.localeCompare(a.publicado_em) || a.id.localeCompare(b.id));
 
+// Post editado depois que a pessoa pôs na agenda: o compromisso acompanha o post.
+// Devolve a lista corrigida e o que mudou de data ou horário, para avisar. Sem mudança, devolve a mesma lista.
+export interface MudancaDeData { titulo: string; de: string; para: string }
+export const acompanharPosts = (compromissos: Compromisso[], posts: PostMural[]): { compromissos: Compromisso[]; mudancas: MudancaDeData[] } => {
+    const porId = new Map(posts.map(p => [p.id, p]));
+    const mudancas: MudancaDeData[] = [];
+    let mudou = false;
+    const lista = compromissos.map(c => {
+        const p = c.post_id ? porId.get(c.post_id) : undefined;
+        if (!p || !p.data) return c; // post saiu do mural ou ficou sem data: o compromisso fica como está
+        const novo: Compromisso = { ...c, titulo: p.titulo, data: p.data, data_fim: p.data_fim || null, hora: p.hora || null, local: p.local || null };
+        const iguais = novo.titulo === c.titulo && novo.data === c.data && novo.data_fim === (c.data_fim || null)
+            && novo.hora === (c.hora || null) && novo.local === (c.local || null);
+        if (iguais) return c;
+        mudou = true;
+        const antes = quandoPost({ data: c.data, data_fim: c.data_fim, hora: c.hora } as PostMural) || '';
+        const depois = quandoPost(p) || '';
+        if (antes !== depois) mudancas.push({ titulo: p.titulo, de: antes, para: depois });
+        return novo;
+    });
+    return { compromissos: mudou ? lista : compromissos, mudancas };
+};
+
 export const contarNovos = (posts: PostMural[], vistos: string[]): number => {
     const set = new Set(vistos);
     return posts.filter(p => !set.has(p.id)).length;
@@ -217,7 +246,7 @@ const carregarDoServidor = async (): Promise<{ posts: PostMural[]; meusInteresse
 export const carregarMural = async (): Promise<MuralCarregado> => {
     const doServidor = carregarDoServidor();
     try {
-        const resposta = await fetch(`${import.meta.env.BASE_URL}mural.json?t=${Date.now()}`, { cache: 'no-store' });
+        const resposta = await fetch(`${urlDoSite('mural.json')}?t=${Date.now()}`, { cache: 'no-store' });
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
         const arq = await resposta.json() as MuralArquivo;
         const servidor = await doServidor;

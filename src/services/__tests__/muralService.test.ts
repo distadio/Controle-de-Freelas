@@ -3,7 +3,7 @@ import arquivo from '../../../public/mural.json';
 import { perfilVazio } from '../perfilService';
 import {
     PostMural, canalInteresse, contarNovos, expirou, mensagemInteresse, noPerfil,
-    postsDoMural, postsValidos, quandoPost, validarPost,
+    postsDoMural, postsValidos, quandoPost, validarPost, acompanharPosts,
 } from '../muralService';
 
 const post = (extra: Partial<PostMural>): PostMural => ({
@@ -98,5 +98,42 @@ describe('tenho interesse', () => {
         expect(canalInteresse(post({ contato: { email: 'a@b.com' } }), 'oi')?.tipo).toBe('email');
         expect(canalInteresse(post({ link: 'https://x.com' }), 'oi')?.tipo).toBe('link');
         expect(canalInteresse(post({}), 'oi')).toBeNull();
+    });
+});
+
+describe('acompanharPosts', () => {
+    const comp = (extra = {}) => ({
+        id: 'c1', titulo: 'Curso', data: '2026-12-10', data_fim: null, hora: '09:00', local: 'SP',
+        origem: 'mural' as const, post_id: 'p1', created_at: '2026-11-01T00:00:00Z', ...extra,
+    });
+    const post = (extra = {}) => ({
+        id: 'p1', tipo: 'curso' as const, titulo: 'Curso', texto: 'x', autor: { nome: 'A' }, areas: 'todas' as const,
+        data: '2026-12-10', hora: '09:00', local: 'SP', publicado_em: '2026-11-01', ...extra,
+    });
+
+    it('sem mudança devolve a mesma lista', () => {
+        const lista = [comp()];
+        const r = acompanharPosts(lista, [post()]);
+        expect(r.compromissos).toBe(lista);
+        expect(r.mudancas).toEqual([]);
+    });
+
+    it('data nova atualiza o compromisso e avisa', () => {
+        const r = acompanharPosts([comp()], [post({ data: '2026-12-12', hora: '10:00' })]);
+        expect(r.compromissos[0].data).toBe('2026-12-12');
+        expect(r.compromissos[0].hora).toBe('10:00');
+        expect(r.mudancas).toEqual([{ titulo: 'Curso', de: '10/12/2026 às 09:00', para: '12/12/2026 às 10:00' }]);
+    });
+
+    it('mudança só de local atualiza sem avisar', () => {
+        const r = acompanharPosts([comp()], [post({ local: 'Rio' })]);
+        expect(r.compromissos[0].local).toBe('Rio');
+        expect(r.mudancas).toEqual([]);
+    });
+
+    it('post que saiu do mural ou ficou sem data não mexe no compromisso', () => {
+        const lista = [comp()];
+        expect(acompanharPosts(lista, []).compromissos).toBe(lista);
+        expect(acompanharPosts(lista, [post({ data: null })]).compromissos).toBe(lista);
     });
 });

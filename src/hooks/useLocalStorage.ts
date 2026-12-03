@@ -1,5 +1,6 @@
 
 import { useState, useEffect, useCallback, Dispatch, SetStateAction } from 'react';
+import { guardarNoCofre, valorRestaurado } from '../services/cofreService';
 
 // Disparado quando o aparelho recusa a gravação (armazenamento cheio ou bloqueado).
 // O App escuta e avisa o usuário: sem isso o dado ficaria só na memória e sumiria ao fechar.
@@ -11,14 +12,24 @@ const EVENTO_MUDOU = 'controle-freelas:armazenamento-mudou';
 
 // Grava e avisa as outras telas. Só escreve quando o valor mudou de verdade.
 const gravar = (key: string, valor: unknown) => {
+    let texto: string;
     try {
-        const texto = JSON.stringify(valor);
+        texto = JSON.stringify(valor);
+    } catch (error) {
+        console.error(`Valor de "${key}" não pôde ser gravado:`, error);
+        return;
+    }
+    try {
         if (window.localStorage.getItem(key) === texto) return;
         window.localStorage.setItem(key, texto);
+        guardarNoCofre(key, texto, false); // segunda cópia (IndexedDB)
         window.dispatchEvent(new CustomEvent(EVENTO_MUDOU, { detail: { key } }));
     } catch (error) {
         console.error(`Falha ao gravar "${key}" no aparelho:`, error);
-        window.dispatchEvent(new CustomEvent(EVENTO_ERRO_ARMAZENAMENTO, { detail: { key } }));
+        // O dado fica no cofre e volta na próxima abertura; o aviso pede para liberar espaço
+        guardarNoCofre(key, texto, true).then(noCofre => {
+            window.dispatchEvent(new CustomEvent(EVENTO_ERRO_ARMAZENAMENTO, { detail: { key, noCofre } }));
+        });
     }
 };
 
@@ -28,7 +39,7 @@ export function useLocalStorage<T,>(key: string, initialValue: T): [T, Dispatch<
             return initialValue;
         }
         try {
-            const item = window.localStorage.getItem(key);
+            const item = valorRestaurado(key) ?? window.localStorage.getItem(key);
             return item ? JSON.parse(item) : initialValue;
         } catch (error) {
             console.error(error);

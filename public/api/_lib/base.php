@@ -179,11 +179,33 @@ function cf_migrar(PDO $db): void
     if ($versao < 3) {
         cf_migrar_v3($db);
     }
+    if ($versao < 4) {
+        cf_migrar_v4($db); // comentários e contratação (extras.php)
+    }
+    if ($versao < 5) {
+        cf_migrar_v5($db); // LinkedIn e Instagram no perfil (extras.php)
+    }
+    if ($versao < 6) {
+        cf_migrar_v6($db); // painel do contratante: eventos, escala e ocorrências (eventos.php)
+    }
+    if ($versao < 7) {
+        cf_migrar_v7($db); // pedidos de patrocínio da página Anuncie
+    }
 }
 
-// Versão 3: pedidos de patrocínio enviados pela página "Anuncie" (a prévia com a marca).
-// O logo e a arte ficam em arquivos na pasta dos dados, fora do site.
+// Versão 3: posts podem ser editados (guarda quando) e contam aberturas (só o total).
 function cf_migrar_v3(PDO $db): void
+{
+    $db->beginTransaction();
+    $db->exec('ALTER TABLE posts ADD COLUMN editado_em INTEGER');
+    $db->exec('ALTER TABLE posts ADD COLUMN vistas INTEGER NOT NULL DEFAULT 0');
+    $db->exec('PRAGMA user_version = 3');
+    $db->commit();
+}
+
+// Versão 7: pedidos de patrocínio enviados pela página "Anuncie" (a prévia com a marca).
+// O logo e a arte ficam em arquivos na pasta dos dados, fora do site.
+function cf_migrar_v7(PDO $db): void
 {
     $db->beginTransaction();
     $db->exec('CREATE TABLE IF NOT EXISTS patro_pedidos (
@@ -204,7 +226,7 @@ function cf_migrar_v3(PDO $db): void
         respondido_em INTEGER
     )');
     $db->exec('CREATE INDEX IF NOT EXISTS patro_pedidos_status ON patro_pedidos(status, criado_em)');
-    $db->exec('PRAGMA user_version = 3');
+    $db->exec('PRAGMA user_version = 7');
     $db->commit();
 }
 
@@ -502,7 +524,8 @@ function cf_hoje(): string
 
 function cf_mais_dias(string $data, int $dias): string
 {
-    return date('Y-m-d', strtotime($data . ' +' . $dias . ' day'));
+    // O sinal vai explícito: "+-7 day" é lido de formas diferentes conforme a versão do PHP
+    return date('Y-m-d', strtotime($data . ' ' . ($dias < 0 ? '-' : '+') . abs($dias) . ' day'));
 }
 
 // ---------------------------------------------------------------- limites de uso
@@ -691,6 +714,8 @@ function cf_perfil_saida(?array $linha): ?array
         'conteudos' => cf_json($linha['conteudos'], []),
         'sobre' => $linha['sobre'],
         'whatsapp' => $linha['whatsapp'],
+        'linkedin' => $linha['linkedin'] ?? '',
+        'instagram' => $linha['instagram'] ?? '',
         'mostrar_email' => (bool) $linha['mostrar_email'],
         'visivel' => (bool) $linha['visivel'],
         'updated_at' => gmdate('Y-m-d\TH:i:s\Z', (int) $linha['atualizado_em']),
@@ -734,7 +759,10 @@ function cf_post_saida(array $p, bool $dono = false): array
             : null,
         'publicado_em' => $p['publicado_em'] ?: date('Y-m-d', (int) $p['criado_em']),
         'expira_em' => $p['expira_em'],
+        'editado_em' => !empty($p['editado_em']) ? date('Y-m-d', (int) $p['editado_em']) : null,
         'origem' => 'servidor',
+        'preenchida' => !empty($p['preenchida']),
+        'vaga' => !empty($p['vaga_id']),
     ];
     if ($dono) {
         $saida['status'] = $p['status'];

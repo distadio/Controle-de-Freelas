@@ -4,15 +4,20 @@ import EntrarNaConta from '../EntrarNaConta';
 import { useConta } from '../../contexts/ContaContext';
 import { TIPOS_POST, quandoPost, areasDoPost } from '../../services/muralService';
 import { whatsappNumero } from '../../services/subService';
+import LinksDoPerfil from '../LinksDoPerfil';
 import {
     PostDoDono, Interessado, meusPosts, removerPost, interessadosDoPost, interessadosCsv, quandoFoi, mensagemDoErro,
+    escalarPessoa, marcarPostPreenchido,
 } from '../../services/contaService';
 
 interface MeusPostsModalProps {
     isOpen: boolean;
     onClose: () => void;
     onPublicar: () => void;
+    onEditar: (post: PostDoDono) => void;
     onMudou: () => void; // um post saiu do ar: o mural precisa recarregar
+    onVerPerfil: (usuarioId: number) => void;
+    onConvidar: (membro: { id: number; nome: string }) => void; // post sem vaga de evento: convite avulso
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -32,13 +37,15 @@ const baixar = (nome: string, conteudo: string) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPublicar, onMudou, showToast }) => {
+const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPublicar, onEditar, onMudou, onVerPerfil, onConvidar, showToast }) => {
     const { usuario } = useConta();
     const [posts, setPosts] = useState<PostDoDono[] | null>(null);
     const [erro, setErro] = useState<string | null>(null);
     const [aberto, setAberto] = useState<PostDoDono | null>(null);
     const [interessados, setInteressados] = useState<Interessado[] | null>(null);
     const [removendo, setRemovendo] = useState<string | null>(null);
+    const [info, setInfo] = useState<{ vaga_id: number | null; preenchida: boolean } | null>(null);
+    const [ocupado, setOcupado] = useState(false);
 
     const carregar = useCallback(async () => {
         setErro(null);
@@ -54,11 +61,47 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
     const abrirInteressados = async (post: PostDoDono) => {
         setAberto(post);
         setInteressados(null);
+        setInfo(null);
         try {
-            setInteressados(await interessadosDoPost(post.id));
+            const r = await interessadosDoPost(post.id);
+            setInfo(r.post);
+            setInteressados(r.interessados);
         } catch (e) {
             showToast(mensagemDoErro(e, 'Não foi possível carregar a lista.'), 'error');
             setAberto(null);
+        }
+    };
+
+    // Vaga de um evento: escolher o interessado já envia o convite e põe a pessoa na escala
+    const escolher = async (i: Interessado) => {
+        if (!aberto || ocupado) return;
+        if (!info?.vaga_id) {
+            onConvidar({ id: i.usuario_id, nome: i.nome });
+            return;
+        }
+        setOcupado(true);
+        try {
+            await escalarPessoa(info.vaga_id, { membro_id: i.usuario_id });
+            showToast(`Convite enviado para ${i.nome}. A vaga fica preenchida quando a pessoa aceitar.`);
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        } finally {
+            setOcupado(false);
+        }
+    };
+
+    const alternarPreenchida = async () => {
+        if (!aberto || !info || ocupado) return;
+        setOcupado(true);
+        try {
+            await marcarPostPreenchido(aberto.id, !info.preenchida);
+            setInfo({ ...info, preenchida: !info.preenchida });
+            showToast(info.preenchida ? 'Vaga reaberta no Mural.' : 'Vaga marcada como preenchida. Ninguém mais consegue se candidatar.');
+            onMudou();
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        } finally {
+            setOcupado(false);
         }
     };
 
@@ -82,7 +125,7 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
     const copiarLista = async () => {
         if (!interessados || !aberto) return;
         const texto = [`Interessados em "${aberto.titulo}" (${interessados.length})`, '',
-            ...interessados.map(i => [i.nome, i.cidade, i.whatsapp, i.email].filter(Boolean).join(' • ') + (i.mensagem ? `\n${i.mensagem}` : '')),
+            ...interessados.map(i => [i.nome, i.cidade, i.whatsapp, i.email, i.linkedin, i.instagram].filter(Boolean).join(' • ') + (i.mensagem ? `\n${i.mensagem}` : '')),
         ].join('\n');
         try {
             await navigator.clipboard.writeText(texto);
@@ -100,6 +143,13 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                     <div className="bg-white rounded-xl shadow-sm p-3">
                         <p className="text-xs text-gray-500">{TIPOS_POST[aberto.tipo].icone} {TIPOS_POST[aberto.tipo].rotulo}</p>
                         <p className="text-sm font-bold text-gray-900">{aberto.titulo}</p>
+                        {info && (aberto.tipo === 'freela' || aberto.tipo === 'vaga') && (
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${info.preenchida ? 'bg-gray-200 text-gray-700' : 'bg-green-100 text-green-800'}`}>{info.preenchida ? '✓ Vaga preenchida' : 'Vaga aberta'}</span>
+                                <button type="button" onClick={alternarPreenchida} disabled={ocupado} data-dica={info.preenchida ? 'Reabre a vaga: o Mural volta a aceitar interessados.' : 'Avisa no Mural que a vaga já foi preenchida. Ninguém mais se candidata e quem se candidatou fica sabendo.'} className="text-xs font-semibold text-purple-700 underline disabled:opacity-60">{info.preenchida ? 'Reabrir vaga' : 'Marcar como preenchida'}</button>
+                            </div>
+                        )}
+                        {info?.vaga_id && <p className="mt-1 text-[11px] text-gray-500">Esta vaga faz parte de um evento seu. "Escalar" envia o convite com a data e o cachê da vaga.</p>}
                     </div>
                     {interessados === null ? (
                         <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>
@@ -125,7 +175,13 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                                 <p className="text-[11px] text-gray-500 flex-shrink-0">{quandoFoi(i.quando)}</p>
                                             </div>
                                             {i.cidade && <p className="text-xs text-gray-600">📍 {i.cidade}</p>}
+                                            {i.valor_proposto && <p data-dica="Quanto esta pessoa pede para fazer o trabalho." className="text-sm font-bold text-emerald-700">💰 Pede {i.valor_proposto}</p>}
                                             {i.mensagem && <p className="text-sm text-gray-700 whitespace-pre-line">{i.mensagem}</p>}
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button type="button" onClick={() => onVerPerfil(i.usuario_id)} data-dica="Abre o perfil desta pessoa: o que faz, avaliações e histórico pelo app." className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">👤 Ver perfil</button>
+                                                <button type="button" onClick={() => escolher(i)} disabled={ocupado} data-dica={info?.vaga_id ? 'Envia a esta pessoa o convite da vaga do seu evento. Ela aceita ou recusa pelo app.' : 'Envia um convite de trabalho a esta pessoa, com data e cachê.'} className="bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg text-sm font-semibold disabled:opacity-60">{info?.vaga_id ? '✅ Escalar' : '📨 Convidar'}</button>
+                                            </div>
+                                            <LinksDoPerfil linkedin={i.linkedin} instagram={i.instagram} nome={i.nome} />
                                             {(numero || i.email) ? (
                                                 <div className="flex gap-2 pt-1">
                                                     {numero && (
@@ -182,16 +238,19 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                     </div>
                                     <h3 className="text-sm font-bold text-gray-900">{p.titulo}</h3>
                                     <p className="text-[11px] text-gray-500">
-                                        {areasDoPost(p)}{quando ? ` • ${quando}` : ''}{p.expira_em ? ` • no ar até ${p.expira_em.slice(8, 10)}/${p.expira_em.slice(5, 7)}` : ''}
+                                        {areasDoPost(p)}{quando ? ` • ${quando}` : ''}{p.expira_em ? ` • no ar até ${p.expira_em.slice(8, 10)}/${p.expira_em.slice(5, 7)}` : ''}{p.status === 'aprovado' && typeof p.vistas === 'number' ? ` • 👁 ${p.vistas} ${p.vistas === 1 ? 'abertura' : 'aberturas'}` : ''}{p.editado_em ? ' • editado' : ''}
                                     </p>
                                     {p.status === 'pendente' && <p className="text-xs text-amber-800 bg-amber-50 rounded-lg p-2">{p.motivo || 'Aguardando a revisão da administração. Costuma ser rápido.'}</p>}
-                                    {p.status === 'rejeitado' && <p className="text-xs text-red-800 bg-red-50 rounded-lg p-2">Motivo: {p.motivo || 'fora das regras do Mural'}. Você pode remover e publicar de novo, corrigido.</p>}
+                                    {p.status === 'rejeitado' && <p className="text-xs text-red-800 bg-red-50 rounded-lg p-2">Motivo: {p.motivo || 'fora das regras do Mural'}. Toque em Editar, corrija e envie de novo.</p>}
                                     <div className="flex gap-2">
                                         {p.status === 'aprovado' && (
                                             <button type="button" onClick={() => abrirInteressados(p)} data-dica="Mostra quem tocou em Tenho interesse neste post, com mensagem e contato." className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">
                                                 🙋 Interessados ({p.interessados})
                                             </button>
                                         )}
+                                        <button type="button" onClick={() => onEditar(p)} data-dica="Abre o post para corrigir texto, data, áreas ou contato, sem perder a lista de interessados." className="flex-1 bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">
+                                            ✏️ Editar
+                                        </button>
                                         <button type="button" onClick={() => remover(p)} onBlur={() => setRemovendo(null)} data-dica={removendo === p.id ? 'Confirma e tira este post do Mural de vez.' : 'Tira este post do Mural. Pede mais um toque para confirmar.'} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${removendo === p.id ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-800'}`}>
                                             {removendo === p.id ? 'Toque de novo para remover' : 'Remover'}
                                         </button>

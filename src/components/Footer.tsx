@@ -1,6 +1,8 @@
 
 import React, { useEffect, useMemo } from 'react';
 import { Freela } from '../types';
+import { brl as formatCurrency } from '../services/formatoService';
+import { aReceberDe } from '../services/recebimentoService';
 
 interface FooterProps {
     currentDate: Date;
@@ -27,7 +29,7 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
         const total = monthFreelas.reduce((sum, f) => sum + f.valor, 0);
         const pending = monthFreelas
             .filter(f => f.status === 'pendente' || f.status === 'atrasada')
-            .reduce((sum, f) => sum + f.valor, 0);
+            .reduce((sum, f) => sum + aReceberDe(f), 0); // freela com parte recebida conta só o que falta
 
         const paidCount = monthFreelas.filter(f => f.status === 'pago').length;
         const pendingCount = monthFreelas.length - paidCount;
@@ -44,7 +46,6 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
         return { total, pending, paidCount, pendingCount, totalMei, totalMeiAno };
     }, [currentDate, freelas]);
 
-    const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
     const percentualMei = (monthData.totalMei / limiteMensal) * 100;
     const percentualMeiAno = (monthData.totalMeiAno / limiteAnual) * 100;
@@ -76,36 +77,45 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
     }, [monthData.totalMei, monthData.totalMeiAno, percentualMei, currentDate, limiteMensal, limiteAnual, setMeiStatus, setMeiInfo]);
 
 
+    // Na barra, os valores do MEI vão sem centavos para caber numa linha
+    const semCentavos = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
+    const larguraMei = Math.min(100, Math.max(0, percentualMei));
+    const corBarraMei = monthData.totalMei > limiteMensal ? '#f87171' : percentualMei >= 80 ? '#facc15' : '#ffbf05';
+
+    // Barra de resumo do mês: o que entrou e o que falta, e o quanto do limite do MEI já foi usado
     return (
         <footer
-            className="bg-gradient-to-r from-gray-900 via-purple-900 to-gray-900 text-white px-4 pt-4 sm:rounded-b-2xl border-t-2 border-white/10 shadow-lg shrink-0"
-            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+            className="text-white px-4 pt-2.5 sm:rounded-b-2xl border-t-2 border-[#ffbf05] shadow-lg shrink-0"
+            style={{ background: 'linear-gradient(180deg, #171204 0%, #050505 100%)', paddingBottom: 'max(0.6rem, env(safe-area-inset-bottom))' }}
         >
-            <div className="flex justify-between items-center text-sm mb-2">
-                <div>
-                    <div data-dica="Soma de todos os freelas deste mês, pagos ou não." className="text-green-400 font-semibold">Total: <span>{formatCurrency(monthData.total)}</span></div>
-                    <div data-dica="Quanto ainda falta você receber dos freelas deste mês." className="text-yellow-400 font-semibold">A receber: <span>{formatCurrency(monthData.pending)}</span></div>
+            <div className="flex items-end justify-between gap-3">
+                <div data-dica="Soma de todos os freelas deste mês, pagos ou não." className="min-w-0">
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-white/60 leading-none">Total do mês</p>
+                    <p className="font-marca text-2xl leading-none mt-1 text-[#ffd24a] truncate">{formatCurrency(monthData.total)}</p>
                 </div>
-                <div className="text-right">
-                    <div data-dica="Quantidade de freelas do mês que já foram pagos." className="text-gray-300">Pagos: <span>{monthData.paidCount}</span></div>
-                    <div data-dica="Quantidade de freelas do mês que ainda não foram pagos." className="text-gray-300">Pendentes: <span>{monthData.pendingCount}</span></div>
+                <div data-dica="Quanto ainda falta você receber dos freelas deste mês." className="min-w-0 text-center">
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-white/60 leading-none">A receber</p>
+                    <p className="font-marca text-2xl leading-none mt-1 text-white truncate">{formatCurrency(monthData.pending)}</p>
+                </div>
+                <div className="text-right text-[11px] text-white/75 leading-tight flex-shrink-0">
+                    <p data-dica="Quantidade de freelas do mês que já foram pagos."><span className="text-green-400 font-bold">{monthData.paidCount}</span> pago{monthData.paidCount !== 1 ? 's' : ''}</p>
+                    <p data-dica="Quantidade de freelas do mês que ainda não foram pagos."><span className="text-yellow-300 font-bold">{monthData.pendingCount}</span> pendente{monthData.pendingCount !== 1 ? 's' : ''}</p>
                 </div>
             </div>
-            <div
-                className="border-t border-white/20 pt-2 cursor-pointer hover:bg-white/5 -mx-2 px-2 rounded transition-colors"
+            <button
+                type="button"
+                className="w-full text-left mt-2 pt-2 border-t border-white/15"
                 onClick={onOpenMeiConfig}
-                data-dica="Mostra quanto você já declarou de MEI. Toque para mudar o limite."
+                data-dica="Mostra quanto do limite do MEI você já usou neste mês e no ano. Toque para mudar o limite."
             >
-                <div className="flex justify-between items-center text-xs font-semibold text-gray-300">
-                    <span data-dica="Total declarado no MEI neste mês, comparado com o limite mensal.">
-                        MEI mês: <span className={meiColorClass}>{formatCurrency(monthData.totalMei)}</span> / <span className="text-blue-300">{formatCurrency(limiteMensal)}</span>
-                    </span>
-                    <span data-dica="Abre a configuração do limite MEI." className="opacity-60">⚙️</span>
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden" role="progressbar" aria-valuenow={Math.round(larguraMei)} aria-valuemin={0} aria-valuemax={100} aria-label="Limite mensal do MEI usado">
+                    <div className="h-full rounded-full transition-all duration-500" style={{ width: `${larguraMei}%`, background: corBarraMei }} />
                 </div>
-                <div data-dica="Total declarado no MEI neste ano, comparado com o limite anual." className="text-xs font-semibold text-gray-300 mt-0.5">
-                    MEI ano: <span className={meiAnoColorClass}>{formatCurrency(monthData.totalMeiAno)}</span> / <span className="text-blue-300">{formatCurrency(limiteAnual)}</span>
+                <div className="flex justify-between items-center gap-2 text-[11px] text-white/75 mt-1">
+                    <span className="whitespace-nowrap">MEI mês <span className={meiColorClass}>{semCentavos(monthData.totalMei)}</span> / {semCentavos(limiteMensal)}</span>
+                    <span className="whitespace-nowrap">ano <span className={meiAnoColorClass}>{semCentavos(monthData.totalMeiAno)}</span> / {semCentavos(limiteAnual)} <span className="opacity-60">⚙️</span></span>
                 </div>
-            </div>
+            </button>
         </footer>
     );
 };

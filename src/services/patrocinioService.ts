@@ -6,6 +6,7 @@
 //  - Nada de rede de anúncios: são só imagens e links do próprio site, sem rastreador de terceiros.
 
 import { Perfil } from './perfilService';
+import { urlDoSite } from './nativoService';
 
 export type Cota = 'oferecimento' | 'apoio';
 
@@ -143,7 +144,7 @@ export const linkDoPatrocinador = (p: Patrocinador, lugar: 'abertura' | 'apoio')
 };
 
 export const imagemDoPatrocinador = (arquivo?: string): string | null =>
-    !arquivo ? null : /^https:\/\//i.test(arquivo) ? arquivo : `${import.meta.env.BASE_URL}patrocinadores/${arquivo}`;
+    !arquivo ? null : /^https:\/\//i.test(arquivo) ? arquivo : urlDoSite(`patrocinadores/${arquivo}`);
 
 // ---- Aparelho e rede ----
 
@@ -158,7 +159,7 @@ export const patrocinadoresEmCache = (): Patrocinador[] => {
 // Busca a lista publicada; sem rede, fica valendo a última que o aparelho guardou
 export const carregarPatrocinadores = async (): Promise<Patrocinador[]> => {
     try {
-        const r = await fetch(`${import.meta.env.BASE_URL}patrocinadores.json`, { cache: 'no-store' });
+        const r = await fetch(urlDoSite('patrocinadores.json'), { cache: 'no-store' });
         if (!r.ok) throw new Error(String(r.status));
         const lista = lerLista(await r.json());
         try { localStorage.setItem(CACHE, JSON.stringify(lista)); } catch { /* sem espaço: segue sem guardar */ }
@@ -184,7 +185,7 @@ export const proximaRodada = (): number => {
 export const registrarEvento = (p: Patrocinador, tipo: 'v' | 'c'): void => {
     if (p.exemplo) return;
     try {
-        void fetch(`${import.meta.env.BASE_URL}api/index.php?r=patro/evento`, {
+        void fetch(`${urlDoSite('api/index.php')}?r=patro/evento`, {
             method: 'POST',
             keepalive: true,
             headers: { 'Content-Type': 'application/json' },

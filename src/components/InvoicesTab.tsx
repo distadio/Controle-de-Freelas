@@ -7,9 +7,13 @@ import { periodoFreelaTexto } from '../services/bloqueioService';
 import { Marca, MARCA_PADRAO } from '../services/marcaService';
 import {
     InvoiceOps, InvoiceRegistro, InvoiceData, SituacaoInvoice, SITUACAO_INVOICE,
-    situacaoInvoice, gerarInvoicePdf, nomeArquivoInvoice, prazoInvoice,
+    situacaoInvoice, saldoInvoice, gerarInvoicePdf, nomeArquivoInvoice, prazoInvoice,
 } from '../services/invoiceService';
 import DadosCobrancaModal, { CHAVE_MARCA } from './modals/DadosCobrancaModal';
+import { brl } from '../services/formatoService';
+import { hojeLocal } from '../services/statusService';
+import { ratear, recebidoDe, temParcial } from '../services/recebimentoService';
+import { ehNativo, compartilharArquivo } from '../services/nativoService';
 
 interface InvoicesTabProps {
     freelas: Freela[];
@@ -19,17 +23,13 @@ interface InvoicesTabProps {
 
 type Filtro = 'todas' | 'abertas' | 'vencidas' | 'pagas' | 'canceladas';
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
-const hojeStr = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hojeStr = () => hojeLocal();
 const emAberto = (s: SituacaoInvoice) => s === 'aberta' || s === 'vencida' || s === 'parcial';
 
 const DICA_SITUACAO: Record<SituacaoInvoice, string> = {
     paga: 'O pagamento desta invoice já entrou.',
-    parcial: 'Parte dos freelas desta invoice já foi marcada como paga, um a um.',
+    parcial: 'Parte do valor desta invoice já entrou (baixa parcial ou freelas pagos um a um).',
     vencida: 'Passou do vencimento e ainda não foi paga.',
     aberta: 'Enviada e aguardando o pagamento, dentro do prazo.',
     cancelada: 'Invoice cancelada: não conta nos totais.',
@@ -49,7 +49,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onNova }) => {
     const [dadosAbertos, setDadosAbertos] = useState(false);
 
     const lista = useMemo(() => ops.lista
-        .map(inv => ({ inv, ...situacaoInvoice(inv, freelas, hoje) }))
+        .map(inv => ({ inv, ...situacaoInvoice(inv, freelas, hoje), saldo: saldoInvoice(inv, freelas) }))
         .sort((a, b) => b.inv.emissao.localeCompare(a.inv.emissao) || b.inv.numero.localeCompare(a.inv.numero)),
     [ops.lista, freelas, hoje]);
 
@@ -57,6 +57,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onNova }) => {
     const vencidas = lista.filter(x => x.situacao === 'vencida');
     const pagas = lista.filter(x => x.situacao === 'paga');
     const soma = (xs: typeof lista) => xs.reduce((s, x) => s + x.inv.total, 0);
+    // Em aberto conta só o que falta entrar (invoice paga em parte)
+    const somaFalta = (xs: typeof lista) => xs.reduce((s, x) => s + x.saldo.falta, 0);
     const termo = nameKey(busca);
     const visiveis = lista
         .filter(x => filtro === 'todas'
@@ -122,12 +124,12 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onNova }) => {
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-white rounded-xl shadow-sm p-3 border-l-4 border-amber-400" data-dica="Soma das invoices enviadas que ainda não foram pagas.">
                     <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">A receber</p>
-                    <p className="text-lg font-black text-gray-900 leading-tight">{brl(soma(abertas))}</p>
+                    <p className="text-lg font-black text-gray-900 leading-tight">{brl(somaFalta(abertas))}</p>
                     <p className="text-[11px] text-gray-500">{abertas.length} invoice{abertas.length !== 1 ? 's' : ''} em aberto</p>
                 </div>
                 <div className="bg-white rounded-xl shadow-sm p-3 border-l-4 border-green-500" data-dica="Soma das invoices que já foram pagas.">
                     <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Recebido</p>
-                    <p className="text-lg font-black text-gray-900 leading-tight">{brl(soma(pagas))}</p>
+                    <p className="text-lg font-black text-gray-900 leading-tight">{brl(soma(pagas) + abertas.reduce((t, x) => t + x.saldo.recebido, 0))}</p>
                     <p className="text-[11px] text-gray-500">{pagas.length} invoice{pagas.length !== 1 ? 's' : ''} paga{pagas.length !== 1 ? 's' : ''}</p>
                 </div>
             </div>
@@ -138,7 +140,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = ({ freelas, ops, onNova }) => {
                     data-dica="Mostra só as invoices vencidas, para você cobrar o contratante."
                 >
                     <span className="text-xs font-semibold text-red-800">
-                        {vencidas.length} invoice{vencidas.length !== 1 ? 's' : ''} vencida{vencidas.length !== 1 ? 's' : ''}: {brl(soma(vencidas))}
+                        {vencidas.length} invoice{vencidas.length !== 1 ? 's' : ''} vencida{vencidas.length !== 1 ? 's' : ''}: {brl(somaFalta(vencidas))}
                     </span>
                     <span className="text-xs font-bold text-red-700 flex-shrink-0">Ver</span>
                 </button>
@@ -205,6 +207,30 @@ const CartaoInvoice: React.FC<{
     const [marca] = useLocalStorage<Marca>(CHAVE_MARCA, MARCA_PADRAO);
     const [confirmar, setConfirmar] = useState<'pagar' | 'cancelar' | 'excluir' | null>(null);
     const [dataPagamento, setDataPagamento] = useState(hoje);
+    // Baixa: tudo o que falta ou só uma parte (dividida entre os freelas)
+    const [quanto, setQuanto] = useState<'tudo' | 'parte'>('tudo');
+    const [valorParte, setValorParte] = useState('');
+    const saldo = saldoInvoice(inv, freelas);
+    const baixas = inv.baixas || [];
+    const valorDigitado = Math.round((parseFloat(valorParte.replace(',', '.')) || 0) * 100) / 100;
+    const atuaisDaInvoice = inv.itens.map(i => freelas.find(f => f.id === i.id)).filter((f): f is Freela => !!f);
+    const previa = quanto === 'parte' && valorDigitado > 0 ? ratear(atuaisDaInvoice, valorDigitado) : {};
+    const parteValida = valorDigitado > 0 && valorDigitado <= saldo.falta + 0.004;
+
+    const confirmarBaixa = () => {
+        const data = dataPagamento || hoje;
+        if (quanto === 'tudo') {
+            // Nada recebido antes: baixa integral de sempre. Já havia parte recebida: quita o que falta.
+            if (saldo.recebido > 0) ops.pagarParte(inv.id, saldo.falta, data); else ops.pagar(inv.id, data);
+        } else {
+            if (!parteValida) return;
+            ops.pagarParte(inv.id, valorDigitado, data);
+        }
+        setConfirmar(null);
+        setSegundaVia(null);
+        setValorParte('');
+        setQuanto('tudo');
+    };
     const [gerando, setGerando] = useState(false);
     const [segundaVia, setSegundaVia] = useState<{ blob: Blob; arquivo: string } | null>(null);
     const [aviso, setAviso] = useState<string | null>(null);
@@ -230,6 +256,9 @@ const CartaoInvoice: React.FC<{
                 marca: { ...marca, cor: inv.cor || marca.cor },
                 segundaVia: true,
                 pagaEm: situacao === 'paga' ? pagaEm : null,
+                // Paga em parte: a 2ª via cobra só o saldo
+                recebido: situacao === 'paga' ? 0 : saldo.recebido,
+                recebimentos: (inv.baixas || []).map(b => ({ data: b.data, valor: b.valor })),
             };
             const blob = await gerarInvoicePdf(dados);
             setSegundaVia({ blob, arquivo: nomeArquivoInvoice(dados).replace('.pdf', '-2a-via.pdf') });
@@ -243,6 +272,8 @@ const CartaoInvoice: React.FC<{
 
     const baixar = () => {
         if (!segundaVia) return;
+        // No app das lojas não existe "download": o PDF sai pelo compartilhar do celular
+        if (ehNativo()) { void compartilharArquivo(segundaVia.blob, segundaVia.arquivo); return; }
         const url = URL.createObjectURL(segundaVia.blob);
         const link = document.createElement('a');
         link.href = url;
@@ -266,11 +297,14 @@ const CartaoInvoice: React.FC<{
 
     const enviar = async () => {
         if (!segundaVia) return;
+        if (await compartilharArquivo(segundaVia.blob, segundaVia.arquivo)) return;
         const arquivo = new File([segundaVia.blob], segundaVia.arquivo, { type: 'application/pdf' });
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
         if (nav.canShare && nav.canShare({ files: [arquivo] })) {
             try {
-                await nav.share({ files: [arquivo], title: `Invoice ${inv.numero} (2ª via)`, text: `Segue a 2ª via da invoice nº ${inv.numero} (${brl(inv.total)}).` });
+                await nav.share({ files: [arquivo], title: `Invoice ${inv.numero} (2ª via)`, text: saldo.recebido > 0 && saldo.falta > 0
+                    ? `Segue a 2ª via da invoice nº ${inv.numero}: total de ${brl(inv.total)}, já recebido ${brl(saldo.recebido)}, saldo de ${brl(saldo.falta)}.`
+                    : `Segue a 2ª via da invoice nº ${inv.numero} (${brl(inv.total)}).` });
             } catch (e) {
                 if ((e as Error).name !== 'AbortError') setAviso('Não foi possível compartilhar. Use "Baixar".');
             }
@@ -305,6 +339,7 @@ const CartaoInvoice: React.FC<{
                     </div>
                     <div className="text-right flex-shrink-0">
                         <p className="text-base font-black text-gray-900 whitespace-nowrap">{brl(inv.total)}</p>
+                        {situacao === 'parcial' && saldo.recebido > 0 && <p className="text-[11px] font-semibold text-sky-700 whitespace-nowrap" data-dica="Quanto ainda falta entrar desta invoice.">falta {brl(saldo.falta)}</p>}
                         <span className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${estilo.selo}`} data-dica={DICA_SITUACAO[situacao]}>{estilo.texto}</span>
                     </div>
                 </div>
@@ -325,7 +360,10 @@ const CartaoInvoice: React.FC<{
                                             {st ? <span className={`font-semibold ${st.cor}`} data-dica="Situação de hoje deste freela na sua agenda."> • {st.texto}</span> : <span className="text-gray-400" data-dica="Este freela foi apagado da agenda depois da emissão. A invoice guarda os dados dele."> • freela excluído</span>}
                                         </p>
                                     </div>
-                                    <span className="font-bold text-gray-900 whitespace-nowrap">{brl(item.valor)}</span>
+                                    <span className="text-right flex-shrink-0">
+                                        <span className="block font-bold text-gray-900 whitespace-nowrap">{brl(item.valor)}</span>
+                                        {atual && temParcial(atual) && <span className="block text-[11px] font-semibold text-sky-700 whitespace-nowrap" data-dica="Parte deste freela que já entrou pelas baixas parciais.">recebido {brl(recebidoDe(atual))}</span>}
+                                    </span>
                                 </li>
                             );
                         })}
@@ -333,20 +371,64 @@ const CartaoInvoice: React.FC<{
 
                     {/* Baixa do pagamento */}
                     {emCobranca && confirmar === 'pagar' && (
-                        <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 space-y-2">
-                            <p className="text-xs text-green-900 font-semibold">
-                                Os {n} freela{n !== 1 ? 's' : ''} desta invoice {n !== 1 ? 'serão marcados' : 'será marcado'} como pago{n !== 1 ? 's' : ''}.
-                            </p>
-                            <label className="block text-xs text-green-900" data-dica="O dia em que o dinheiro entrou. Vale para todos os freelas desta invoice.">
+                        <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 space-y-3">
+                            <div className="grid grid-cols-2 gap-1 bg-white border border-green-200 p-1 rounded-lg">
+                                <button type="button" onClick={() => setQuanto('tudo')} aria-pressed={quanto === 'tudo'} data-dica="O contratante pagou tudo o que faltava desta invoice." className={`py-2 rounded-md text-xs font-bold ${quanto === 'tudo' ? 'bg-green-600 text-white' : 'text-gray-600'}`}>Tudo ({brl(saldo.falta)})</button>
+                                <button type="button" onClick={() => setQuanto('parte')} aria-pressed={quanto === 'parte'} data-dica="O contratante pagou só uma parte. Você informa o valor e o app divide entre os freelas, na proporção de cada um." className={`py-2 rounded-md text-xs font-bold ${quanto === 'parte' ? 'bg-green-600 text-white' : 'text-gray-600'}`}>Só uma parte</button>
+                            </div>
+                            {quanto === 'tudo' ? (
+                                <p className="text-xs text-green-900 font-semibold">
+                                    {saldo.recebido > 0
+                                        ? `Entram os ${brl(saldo.falta)} que faltam e os freelas desta invoice ficam pagos.`
+                                        : `Os ${n} freela${n !== 1 ? 's' : ''} desta invoice ${n !== 1 ? 'serão marcados' : 'será marcado'} como pago${n !== 1 ? 's' : ''}.`}
+                                </p>
+                            ) : (
+                                <>
+                                    <label className="block text-xs text-green-900" data-dica="Quanto entrou agora. O app divide entre os freelas em aberto desta invoice, na proporção do que falta em cada um.">
+                                        Valor recebido agora (falta {brl(saldo.falta)})
+                                        <input type="number" inputMode="decimal" min="0" step="0.01" value={valorParte} onChange={(e) => setValorParte(e.target.value)} className="w-full mt-1 p-2 border border-green-300 rounded-lg text-sm" placeholder="0,00" autoFocus />
+                                    </label>
+                                    {valorDigitado > saldo.falta + 0.004 && <p className="text-xs font-semibold text-red-700">O valor é maior do que falta receber ({brl(saldo.falta)}).</p>}
+                                    {parteValida && (
+                                        <div className="bg-white border border-green-200 rounded-lg p-2 space-y-1" data-dica="Como o valor será dividido. Cada freela continua pendente até receber o total.">
+                                            <p className="text-[11px] font-bold text-gray-700">Divisão proporcional</p>
+                                            {atuaisDaInvoice.filter(f => previa[f.id]).map(f => {
+                                                const depois = Math.round((recebidoDe(f) + previa[f.id]) * 100) / 100;
+                                                return (
+                                                    <p key={f.id} className="flex justify-between gap-2 text-[11px] text-gray-700">
+                                                        <span className="truncate">{f.descricao}</span>
+                                                        <span className="flex-shrink-0 font-semibold">+ {brl(previa[f.id])} <span className="font-normal text-gray-500">({depois >= f.valor - 0.004 ? 'quita' : `fica ${brl(depois)} de ${brl(f.valor)}`})</span></span>
+                                                    </p>
+                                                );
+                                            })}
+                                            <p className="text-[11px] text-gray-600 pt-1 border-t border-green-100">Depois desta baixa ainda falta {brl(Math.max(0, saldo.falta - valorDigitado))}.</p>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                            <label className="block text-xs text-green-900" data-dica="O dia em que o dinheiro entrou.">
                                 Data do pagamento
                                 <input type="date" value={dataPagamento} max={hoje} onChange={(e) => setDataPagamento(e.target.value)} className="w-full mt-1 p-2 border border-green-300 rounded-lg text-sm" />
                             </label>
                             <div className="grid grid-cols-2 gap-2">
-                                <button onClick={() => { ops.pagar(inv.id, dataPagamento || hoje); setConfirmar(null); setSegundaVia(null); }} className={`bg-green-600 hover:bg-green-700 text-white ${botaoMenor}`} data-dica="Marca a invoice e os freelas dela como pagos nesta data.">
-                                    Confirmar
+                                <button onClick={confirmarBaixa} disabled={quanto === 'parte' && !parteValida} className={`bg-green-600 hover:bg-green-700 text-white disabled:opacity-50 ${botaoMenor}`} data-dica={quanto === 'parte' ? 'Registra esta parte e divide entre os freelas. A invoice segue em aberto pelo que falta.' : 'Marca a invoice e os freelas dela como pagos nesta data.'}>
+                                    {quanto === 'parte' ? 'Dar baixa parcial' : 'Confirmar'}
                                 </button>
                                 <button onClick={() => setConfirmar(null)} className={`bg-gray-100 text-gray-700 ${botaoMenor}`} data-dica="Volta sem dar baixa.">Voltar</button>
                             </div>
+                        </div>
+                    )}
+                    {baixas.length > 0 && confirmar !== 'pagar' && (
+                        <div className="bg-sky-50 border border-sky-200 rounded-lg p-2.5 space-y-1.5">
+                            <p className="text-xs font-bold text-sky-900">Recebido em partes: {brl(saldo.recebido)} de {brl(inv.total)}{saldo.falta > 0 ? ` • falta ${brl(saldo.falta)}` : ''}</p>
+                            {baixas.map((b, i) => (
+                                <div key={b.id} className="flex items-center justify-between gap-2 text-xs text-sky-900">
+                                    <span>{dataBR(b.data)} • {brl(b.valor)}</span>
+                                    {i === baixas.length - 1 && !inv.paga_em && (
+                                        <button onClick={() => { ops.desfazerBaixa(inv.id, b.id); setSegundaVia(null); }} className="font-semibold underline" data-dica="Desfaz esta baixa: o valor sai dos freelas e volta a constar como a receber.">Desfazer</button>
+                                    )}
+                                </div>
+                            ))}
                         </div>
                     )}
                     {situacao === 'paga' && (
@@ -378,7 +460,7 @@ const CartaoInvoice: React.FC<{
                     {confirmar !== 'pagar' && !segundaVia && (
                         <div className={`grid gap-2 ${emCobranca ? 'grid-cols-2' : 'grid-cols-1'}`}>
                             {emCobranca && (
-                                <button onClick={() => setConfirmar('pagar')} className={`bg-green-600 hover:bg-green-700 text-white ${botaoMenor}`} data-dica="Dá baixa: informa a data do pagamento e marca os freelas desta invoice como pagos.">
+                                <button onClick={() => setConfirmar('pagar')} className={`bg-green-600 hover:bg-green-700 text-white ${botaoMenor}`} data-dica="Dá baixa: tudo o que falta ou só uma parte. Na baixa parcial o app divide o valor entre os freelas.">
                                     ✅ Recebi
                                 </button>
                             )}

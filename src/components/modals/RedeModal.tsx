@@ -4,6 +4,7 @@ import EntrarNaConta from '../EntrarNaConta';
 import { useConta } from '../../contexts/ContaContext';
 import { Perfil, AREAS, UFS, areaPorId, lugarDe } from '../../services/perfilService';
 import { whatsappNumero } from '../../services/subService';
+import LinksDoPerfil from '../LinksDoPerfil';
 import {
     Membro, Contatos, ItemContato, buscarMembros, buscarContatos, pedirContato, responderContato, removerContato, mensagemDoErro,
 } from '../../services/contaService';
@@ -13,6 +14,9 @@ interface RedeModalProps {
     onClose: () => void;
     perfil: Perfil | null;
     onAbrirPerfil: () => void;
+    onConvidar?: (membro: { id: number; nome: string }) => void; // convidar um contato para um trabalho
+    onVerPerfil?: (usuarioId: number) => void;
+    buscaInicial?: string; // nome já digitado na busca (vindo da ficha do contratante)
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -26,7 +30,7 @@ const Avatar: React.FC<{ m: Membro }> = ({ m }) => (m.foto
     ? <img src={m.foto} alt="" className="w-11 h-11 rounded-full flex-shrink-0" referrerPolicy="no-referrer" loading="lazy" />
     : <span className="w-11 h-11 rounded-full bg-purple-100 flex items-center justify-center text-xl flex-shrink-0">{m.tipos.includes('parceiro') && !m.tipos.includes('freela') ? '🏢' : '👤'}</span>);
 
-const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode }> = ({ m, children }) => {
+const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode; onVerPerfil?: (id: number) => void }> = ({ m, children, onVerPerfil }) => {
     const funcoes = m.areas.flatMap(a => m.funcoes[a] || []).slice(0, 4);
     const areas = m.areas.map(a => areaPorId(a)).filter(Boolean).map(a => `${a!.icone} ${a!.nome}`);
     return (
@@ -39,20 +43,23 @@ const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode }> = ({ m, 
                         {m.tipos.includes('parceiro') ? (m.tipos.includes('freela') ? 'Freela e parceiro' : 'Parceiro') : 'Freela'}
                         {lugarDe(m) ? ` • ${lugarDe(m)}` : ''}
                     </p>
+                    {m.reputacao && <p data-dica="Média das notas que esta pessoa recebeu em trabalhos combinados pelo app, e quantas avaliações foram." className="text-xs font-semibold text-amber-600">★ {m.reputacao.media.toFixed(1).replace('.', ',')} <span className="font-normal text-gray-500">({m.reputacao.n} avaliaç{m.reputacao.n > 1 ? 'ões' : 'ão'})</span></p>}
                     {funcoes.length > 0 && <p data-dica="Funções que esta pessoa diz exercer no setor." className="text-xs text-gray-800 mt-0.5">{funcoes.join(' · ')}</p>}
                     <p data-dica="Áreas de trabalho em que esta pessoa atua." className="text-[11px] text-gray-500 mt-0.5">{areas.join('  ')}</p>
                 </div>
             </div>
             {m.sobre && <p className="text-sm text-gray-700 whitespace-pre-line">{m.sobre}</p>}
+            <LinksDoPerfil linkedin={m.linkedin} instagram={m.instagram} nome={m.nome} />
+            {onVerPerfil && <button type="button" onClick={() => onVerPerfil(m.id)} data-dica="Abre a página de perfil desta pessoa: áreas, funções, avaliações e histórico pelo app." className="w-full bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-sm font-semibold">👤 Ver perfil completo</button>}
             {children}
         </li>
     );
 };
 
-const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirPerfil, showToast }) => {
+const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirPerfil, showToast, buscaInicial, onConvidar, onVerPerfil }) => {
     const { usuario, avisos, atualizar } = useConta();
     const [aba, setAba] = useState<Aba>('buscar');
-    const [q, setQ] = useState('');
+    const [q, setQ] = useState(buscaInicial || '');
     const [area, setArea] = useState('');
     const [tipo, setTipo] = useState('');
     const [uf, setUf] = useState('');
@@ -214,7 +221,7 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                         <p className="text-[11px] text-gray-500">{total > membros.length ? `Mostrando ${membros.length} de ${total}. Refine a busca para ver os demais.` : `${total} ${total === 1 ? 'pessoa' : 'pessoas'}`}</p>
                                         <ul className="space-y-2">
                                             {membros.map(m => (
-                                                <CartaoMembro key={m.id} m={m}>
+                                                <CartaoMembro key={m.id} m={m} onVerPerfil={onVerPerfil}>
                                                     {pedindo === m.id ? (
                                                         <div className="bg-purple-50 border-2 border-purple-200 rounded-lg p-3 space-y-2">
                                                             <textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} maxLength={300} rows={2} aria-label="Mensagem do pedido" data-dica="Uma linha para a pessoa saber quem é você. Pode deixar em branco." placeholder="Apresente-se em uma linha (opcional)" className="w-full p-2 border border-purple-300 rounded-lg text-sm" />
@@ -252,7 +259,7 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                 {contatos.recebidos.length > 0 && <p data-dica="Pessoas que pediram para trocar contato com você." className="text-xs font-bold text-gray-700 uppercase tracking-wider">Querem seu contato</p>}
                                 <ul className="space-y-2">
                                     {contatos.recebidos.map(item => (
-                                        <CartaoMembro key={item.contato_id} m={item.membro}>
+                                        <CartaoMembro key={item.contato_id} m={item.membro} onVerPerfil={onVerPerfil}>
                                             {item.mensagem && <p className="text-sm text-gray-800 bg-gray-50 rounded-lg p-2 whitespace-pre-line">“{item.mensagem}”</p>}
                                             <div className="grid grid-cols-2 gap-2">
                                                 <button type="button" onClick={() => responder(item, true)} data-dica="Aceita o pedido. Vocês passam a ver o WhatsApp um do outro." className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">Aceitar</button>
@@ -265,7 +272,7 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                 {contatos.enviados.length > 0 && <p data-dica="Pedidos que você enviou e ainda não foram respondidos." className="text-xs font-bold text-gray-700 uppercase tracking-wider pt-2">Você pediu</p>}
                                 <ul className="space-y-2">
                                     {contatos.enviados.map(item => (
-                                        <CartaoMembro key={item.contato_id} m={item.membro}>
+                                        <CartaoMembro key={item.contato_id} m={item.membro} onVerPerfil={onVerPerfil}>
                                             <button type="button" onClick={() => desfazer(item)} onBlur={() => setDesfazendo(null)} data-dica={desfazendo === item.contato_id ? 'Confirma e cancela o pedido de contato.' : 'Cancela o pedido que você fez. Pede mais um toque para confirmar.'} className={`w-full py-2 rounded-lg text-sm font-semibold ${desfazendo === item.contato_id ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700'}`}>
                                                 {desfazendo === item.contato_id ? 'Toque de novo para cancelar' : 'Aguardando • cancelar pedido'}
                                             </button>
@@ -288,12 +295,15 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                     {contatos.aceitos.map(item => {
                                         const numero = whatsappNumero(item.whatsapp);
                                         return (
-                                            <CartaoMembro key={item.contato_id} m={item.membro}>
+                                            <CartaoMembro key={item.contato_id} m={item.membro} onVerPerfil={onVerPerfil}>
                                                 <div className="flex gap-2">
                                                     {numero && <a data-dica="Abre uma conversa no WhatsApp com este contato." href={`https://wa.me/${numero}`} target="_blank" rel="noopener noreferrer" className="flex-1 text-center bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-semibold">WhatsApp</a>}
                                                     {item.email && <a data-dica="Abre o seu e-mail para escrever a este contato." href={`mailto:${item.email}`} className="flex-1 text-center bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold">E-mail</a>}
                                                     {!numero && !item.email && <p className="flex-1 text-xs text-gray-500 py-2">Ainda não cadastrou WhatsApp nem liberou o e-mail.</p>}
                                                 </div>
+                                                {onConvidar && (
+                                                    <button type="button" onClick={() => onConvidar({ id: item.membro.id, nome: item.membro.nome })} data-dica="Envia um convite de trabalho a este contato, com data e cachê. Se ele aceitar, entra na agenda dele." className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg text-sm font-semibold">📨 Convidar para um trabalho</button>
+                                                )}
                                                 <button type="button" onClick={() => desfazer(item)} onBlur={() => setDesfazendo(null)} data-dica={desfazendo === item.contato_id ? 'Confirma e desfaz esta conexão.' : 'Desfaz a conexão com esta pessoa. Pede mais um toque para confirmar.'} className={`text-xs font-semibold underline ${desfazendo === item.contato_id ? 'text-red-600' : 'text-gray-500'}`}>
                                                     {desfazendo === item.contato_id ? 'Toque de novo para remover' : 'Remover contato'}
                                                 </button>

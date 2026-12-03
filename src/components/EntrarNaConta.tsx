@@ -38,20 +38,22 @@ const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
                     {motivo || 'Com a conta você publica no Mural, vê quem se interessou e faz contatos na rede.'}
                 </p>
             </div>
-            <ul className="text-xs text-gray-600 space-y-1">
-                <li>✓ Seu perfil (nome, cidade, áreas e funções) fica guardado no servidor do app.</li>
-                <li>✓ Seus freelas, valores e clientes <strong>não saem do seu aparelho</strong>.</li>
-                <li>✓ Você pode sair ou excluir a conta quando quiser, em Meu perfil.</li>
-            </ul>
             <button
                 type="button"
                 onClick={() => tentar(() => entrar(user?.email))}
                 disabled={entrando}
-                data-dica="Abre o login do Google para criar ou acessar sua conta. Seus freelas continuam só no seu aparelho."
+                data-dica="Abre o login do Google uma vez só: entra na sua conta do app e já liga o backup no seu Google Drive."
                 className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold disabled:opacity-60"
             >
                 {entrando ? 'Abrindo o Google...' : 'Entrar com Google'}
             </button>
+            <ul className="text-xs text-gray-600 space-y-1">
+                <li>✓ Seu perfil (nome, cidade, áreas e funções) fica guardado no servidor do app.</li>
+                <li>✓ Seus freelas, valores e clientes <strong>não saem do seu aparelho</strong>.</li>
+                <li>✓ Um login só: o mesmo acesso liga o backup no seu Google Drive e a sua agenda.</li>
+                <li>✓ Este aparelho lembra do seu login, para você não entrar de novo a cada visita.</li>
+                <li>✓ Você pode sair ou excluir a conta quando quiser, em Meu perfil.</li>
+            </ul>
             {teste && (
                 <div className="border-t border-purple-200 pt-2">
                     <p className="text-[11px] text-gray-500 mb-1">Só no computador de desenvolvimento:</p>

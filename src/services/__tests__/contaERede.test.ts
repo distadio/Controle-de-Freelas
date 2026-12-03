@@ -81,8 +81,8 @@ describe('lista de interessados', () => {
     it('gera planilha com cabeçalho, uma linha por pessoa e aspas tratadas', () => {
         const linhas = interessadosCsv(lista).split('\r\n');
         expect(linhas).toHaveLength(3);
-        expect(linhas[0]).toBe('Nome;Cidade;WhatsApp;E-mail;Mensagem;Quando');
-        expect(linhas[1]).toContain('"Ana ""PA"" Souza";"São Paulo, SP";"11988887777";"";"Olá! Tenho interesse; posso sábado."');
+        expect(linhas[0]).toBe('Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;Mensagem;Quando');
+        expect(linhas[1]).toContain('"Ana ""PA"" Souza";"São Paulo, SP";"11988887777";"";"";"";"Olá! Tenho interesse; posso sábado."');
     });
     it('não deixa um nome virar fórmula na planilha', () => {
         expect(interessadosCsv(lista).split('\r\n')[2].startsWith('"\'=cmd()"')).toBe(true);

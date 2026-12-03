@@ -4,6 +4,8 @@ import {
     EXEMPLOS, GUIA_PATROCINIO, Patrocinador, carregarPatrocinadores, ehGlobal, escolherApoios, escolherOferecimento, imagemDoPatrocinador,
     linkDoPatrocinador, patrocinadoresDoUsuario, patrocinadoresEmCache, proximaRodada, registrarEvento,
 } from '../services/patrocinioService';
+import { hojeLocal } from '../services/statusService';
+import { urlDoSite } from '../services/nativoService';
 
 interface SplashScreenProps {
     onStart: () => void;
@@ -16,10 +18,7 @@ interface SplashScreenProps {
 // um toque em qualquer lugar entra no app.
 
 const BASE = import.meta.env.BASE_URL;
-const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hoje = () => hojeLocal();
 
 // Área e estado do perfil guardado no aparelho (é o que decide o patrocinador de nicho)
 const perfilDoAparelho = (): { areas: string[]; uf: string } | null => {
@@ -40,31 +39,41 @@ const publico = (p: Patrocinador): string => {
     return nomes.length ? `Oferecimento • ${nomes.slice(0, 2).join(' e ')}` : 'Oferecimento';
 };
 
-// Feixes de luz do palco: cor, posição no alto (%), abertura e balanço
+// Cores da marca Pulo do Gato EAD: preto e o dourado do olho de gato
+const OURO = '#ffbf05';
+const OURO_CLARO = '#ffd24a';
+
+// Feixes de luz do palco, nos tons do dourado: cor, posição no alto (%), abertura e balanço
 const FEIXES = [
-    { cor: '#f472b6', x: 12, largura: 30, giro: -9, tempo: 11 },
-    { cor: '#60a5fa', x: 36, largura: 26, giro: 6, tempo: 14 },
-    { cor: '#fbbf24', x: 64, largura: 26, giro: -6, tempo: 12 },
-    { cor: '#a78bfa', x: 88, largura: 30, giro: 9, tempo: 15 },
+    { cor: '#ff9d00', x: 12, largura: 30, giro: -9, tempo: 11 },
+    { cor: '#ffd24a', x: 36, largura: 26, giro: 6, tempo: 14 },
+    { cor: '#fff1b8', x: 64, largura: 26, giro: -6, tempo: 12 },
+    { cor: '#ffbf05', x: 88, largura: 30, giro: 9, tempo: 15 },
 ];
 
 const Arte: React.FC = () => (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, #070b1f 0%, #15113d 38%, #2c1553 72%, #4a1d5f 100%)' }} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, #050505 0%, #0d0d0d 40%, #1a1303 74%, #2b1d00 100%)' }} />
         <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
             <defs>
                 {FEIXES.map((f, i) => (
                     <linearGradient key={i} id={`feixe${i}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor={f.cor} stopOpacity="0.55" />
-                        <stop offset="0.55" stopColor={f.cor} stopOpacity="0.14" />
+                        <stop offset="0" stopColor={f.cor} stopOpacity="0.42" />
+                        <stop offset="0.55" stopColor={f.cor} stopOpacity="0.10" />
                         <stop offset="1" stopColor={f.cor} stopOpacity="0" />
                     </linearGradient>
                 ))}
                 <radialGradient id="chao" cx="0.5" cy="1" r="0.75">
-                    <stop offset="0" stopColor="#f0abfc" stopOpacity="0.34" />
-                    <stop offset="1" stopColor="#f0abfc" stopOpacity="0" />
+                    <stop offset="0" stopColor={OURO} stopOpacity="0.30" />
+                    <stop offset="1" stopColor={OURO} stopOpacity="0" />
+                </radialGradient>
+                {/* Brilho atrás do olho de gato */}
+                <radialGradient id="aura" cx="0.5" cy="0.17" r="0.42">
+                    <stop offset="0" stopColor={OURO} stopOpacity="0.26" />
+                    <stop offset="1" stopColor={OURO} stopOpacity="0" />
                 </radialGradient>
             </defs>
+            <rect x="0" y="0" width="100" height="60" fill="url(#aura)" />
             <rect x="0" y="55" width="100" height="45" fill="url(#chao)" />
             {FEIXES.map((f, i) => (
                 <polygon
@@ -76,23 +85,23 @@ const Arte: React.FC = () => (
                 />
             ))}
             {/* Treliça com os refletores */}
-            <g stroke="#0b0f24" strokeWidth="0.5" fill="none" opacity="0.95">
+            <g stroke="#2a2a2a" strokeWidth="0.5" fill="none" opacity="0.95">
                 <line x1="0" y1="2.4" x2="100" y2="2.4" />
                 <line x1="0" y1="4.6" x2="100" y2="4.6" />
                 {Array.from({ length: 25 }, (_, i) => <line key={i} x1={i * 4} y1={i % 2 ? 2.4 : 4.6} x2={i * 4 + 4} y2={i % 2 ? 4.6 : 2.4} />)}
             </g>
             {FEIXES.map((f, i) => (
                 <g key={i}>
-                    <rect x={f.x - 2} y="4.4" width="4" height="1.5" rx="0.4" fill="#0b0f24" />
+                    <rect x={f.x - 2} y="4.4" width="4" height="1.5" rx="0.4" fill="#1c1c1c" />
                     <ellipse cx={f.x} cy="5.9" rx="1.5" ry="0.35" fill={f.cor} opacity="0.95" />
                 </g>
             ))}
         </svg>
         {/* Poeira de luz */}
         {[[14, 30, 5], [78, 22, 7], [88, 58, 4], [8, 66, 6], [56, 44, 3], [34, 76, 5]].map(([x, y, t], i) => (
-            <span key={i} className="abertura-poeira absolute rounded-full bg-white" style={{ left: `${x}%`, top: `${y}%`, width: t, height: t, animationDelay: `${i * 0.9}s` }} />
+            <span key={i} className="abertura-poeira absolute rounded-full" style={{ left: `${x}%`, top: `${y}%`, width: t, height: t, background: OURO_CLARO, animationDelay: `${i * 0.9}s` }} />
         ))}
-        <div className="absolute inset-x-0 bottom-0 h-1/3" style={{ background: 'linear-gradient(180deg, rgba(7,11,31,0) 0%, rgba(7,11,31,0.55) 100%)' }} />
+        <div className="absolute inset-x-0 bottom-0 h-1/3" style={{ background: 'linear-gradient(180deg, rgba(5,5,5,0) 0%, rgba(5,5,5,0.6) 100%)' }} />
     </div>
 );
 
@@ -139,7 +148,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
 
     const arte = imagemDoPatrocinador(oferecimento?.arte);
     const logo = imagemDoPatrocinador(oferecimento?.logo);
-    const corMarca = oferecimento?.cor || '#ffffff';
+    const corMarca = oferecimento?.cor || OURO;
 
     return (
         <div
@@ -151,19 +160,32 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
 
             <div
                 className="relative h-full max-w-md mx-auto flex flex-col items-center px-6"
-                style={{ paddingTop: 'max(3.25rem, calc(env(safe-area-inset-top) + 2.5rem))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+                style={{ paddingTop: 'max(min(3.25rem, 6vh), calc(env(safe-area-inset-top) + 2.2rem))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
             >
-                {/* Marca do app */}
+                {/* Marca: Pulo do Gato EAD apresenta o Controle & Freela (controle das finanças + os freelas) */}
                 <div className="flex flex-col items-center text-center">
                     <img
-                        src={`${BASE}icons/icon-192.png`}
-                        alt=""
-                        className="w-20 h-20 rounded-3xl shadow-2xl ring-2 ring-white/25"
-                        style={{ boxShadow: '0 0 60px rgba(240,171,252,0.45), 0 18px 40px rgba(0,0,0,0.5)' }}
+                        src={`${BASE}marca/pulo-do-gato-vertical-branco.png`}
+                        alt="Pulo do Gato EAD"
+                        width={560}
+                        height={469}
+                        className="abertura-logo h-auto w-40 max-w-[46vw] [@media(max-height:720px)]:w-24"
+                        style={{ filter: 'drop-shadow(0 0 28px rgba(255,191,5,0.45)) drop-shadow(0 12px 24px rgba(0,0,0,0.6))' }}
                     />
-                    <h1 className="mt-4 text-4xl font-black tracking-tight leading-none drop-shadow-2xl">Controle de Freelas</h1>
-                    <p className="mt-2.5 text-sm text-white/85 font-medium leading-snug max-w-[18rem]">
-                        Sua vida de freelancer, agora 100% automatizada e organizada na nuvem!
+                    <div className="mt-3 flex items-center gap-3 w-full max-w-[17rem]" aria-hidden="true">
+                        <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${OURO})` }} />
+                        <span className="text-[10px] font-bold uppercase tracking-[0.3em]" style={{ color: OURO }}>apresenta</span>
+                        <span className="h-px flex-1" style={{ background: `linear-gradient(270deg, transparent, ${OURO})` }} />
+                    </div>
+                    <h1
+                        className="mt-2 font-marca text-[3.4rem] leading-[0.9] tracking-[0.03em] uppercase [@media(max-height:720px)]:text-[2.5rem] [@media(max-height:720px)]:mt-1"
+                        style={{ color: '#fff8e1', filter: 'drop-shadow(0 4px 14px rgba(0,0,0,0.65))' }}
+                        aria-label="Controle e Freela"
+                    >
+                        Controle <span style={{ color: OURO, textShadow: '0 0 22px rgba(255,191,5,0.55)' }}>&amp;</span> Freela
+                    </h1>
+                    <p className="mt-2 text-sm text-white/85 font-medium leading-snug max-w-[18rem] [@media(max-height:720px)]:hidden">
+                        O <strong style={{ color: OURO_CLARO }}>controle</strong> das suas finanças e os <strong style={{ color: OURO_CLARO }}>freelas</strong> da sua área, num lugar só.
                     </p>
                 </div>
 
@@ -174,13 +196,13 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                             type="button"
                             onClick={(e) => abrir(e, oferecimento, 'abertura')}
                             className="abertura-cartao relative w-full overflow-hidden rounded-3xl text-left border border-white/25 shadow-2xl"
-                            style={{ background: arte ? '#0b0f24' : 'rgba(255,255,255,0.10)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
+                            style={{ background: arte ? '#0d0d0d' : 'rgba(255,255,255,0.08)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
                             data-dica={`Patrocinador desta abertura. Toque para conhecer ${oferecimento.nome}; o app continua aberto.`}
                         >
                             {arte && (
                                 <>
                                     <img src={arte} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                                    <span className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(7,11,31,0.15) 0%, rgba(7,11,31,0.82) 100%)' }} />
+                                    <span className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,5,5,0.15) 0%, rgba(5,5,5,0.84) 100%)' }} />
                                 </>
                             )}
                             {!arte && <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: corMarca }} />}
@@ -195,7 +217,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                                 </span>
                                 {oferecimento.frase && <span className="mt-2 block text-sm text-white/90 leading-snug">{oferecimento.frase}</span>}
                                 {oferecimento.link && (
-                                    <span className="mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-gray-900" style={{ background: oferecimento.cor || '#ffffff' }}>
+                                    <span className="mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-gray-900" style={{ background: oferecimento.cor || OURO }}>
                                         {oferecimento.botao || 'Conhecer'} <span aria-hidden="true">›</span>
                                     </span>
                                 )}
@@ -203,7 +225,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                         </button>
                     ) : (
                         <a
-                            href={`${BASE}anuncie.html`}
+                            href={urlDoSite('anuncie.html')}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -246,22 +268,27 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                     type="button"
                     autoFocus
                     onClick={(e) => { e.stopPropagation(); onStart(); }}
-                    className="w-full bg-white text-gray-900 py-3.5 rounded-2xl font-black text-base shadow-2xl active:scale-[0.99] transition-transform"
+                    className="w-full text-black py-3 rounded-2xl font-marca text-2xl tracking-[0.12em] uppercase active:scale-[0.99] transition-transform"
+                    style={{ background: `linear-gradient(135deg, ${OURO} 0%, ${OURO_CLARO} 55%, #ff9d00 100%)`, boxShadow: '0 8px 32px -8px rgba(255,191,5,0.6)' }}
                     data-dica="Entra no app. Tocar em qualquer outro ponto da tela também entra."
                 >
                     Entrar
                 </button>
-                <p className="mt-2 text-[11px] text-white/60">ou toque em qualquer lugar</p>
+                <p className="mt-2 text-[11px] text-white/60 [@media(max-height:720px)]:hidden">ou toque em qualquer lugar</p>
 
                 <div className="mt-3 text-center text-[11px] text-white/65">
                     <div className="space-x-2">
-                        <a href={`${BASE}politica-privacidade.html`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a política de privacidade: o que o app guarda e como usa os seus dados.">Privacidade</a>
+                        <a href={urlDoSite('politica-privacidade.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a política de privacidade: o que o app guarda e como usa os seus dados.">Privacidade</a>
                         <span>•</span>
-                        <a href={`${BASE}termos-servico.html`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre os termos de uso do app.">Termos</a>
+                        <a href={urlDoSite('termos-servico.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre os termos de uso do app.">Termos</a>
                         <span>•</span>
-                        <a href={`${BASE}anuncie.html`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a página para empresas que querem patrocinar o app.">Anuncie</a>
+                        <a href={urlDoSite('anuncie.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a página para empresas que querem patrocinar o app.">Anuncie</a>
                     </div>
-                    <p className="mt-1.5">este app foi desenvolvido por pulodogatoead</p>
+                    <p className="mt-1.5">
+                        Uma iniciativa{' '}
+                        <a href="https://pulodogatoead.com.br" target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="font-bold underline underline-offset-2" style={{ color: OURO_CLARO }} data-dica="Abre o site da Pulo do Gato EAD, com cursos gratuitos de audiovisual. O app continua aberto.">Pulo do Gato EAD</a>
+                        {' '}• cursos gratuitos de audiovisual
+                    </p>
                 </div>
             </div>
         </div>

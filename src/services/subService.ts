@@ -1,16 +1,27 @@
-import { Freela, SubFreela } from '../types';
+import { Freela, SubFreela, DespesaFreela } from '../types';
 import { nameKey, normalizeName } from './textService';
+import { hojeLocal } from './statusService';
 
-const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hoje = () => hojeLocal();
 
 // Quanto do cachê vai para o sub (integral acompanha o valor atual do freela)
 export const repasseSub = (f: Freela): number => (f.sub ? (f.sub.integral ? f.valor : f.sub.valor || 0) : 0);
 
-// O que sobra para mim depois de pagar o sub
-export const liquidoFreela = (f: Freela): number => f.valor - repasseSub(f);
+// Soma dos gastos lançados no freela (transporte, alimentação...)
+export const totalDespesas = (f: Freela): number => (f.despesas || []).reduce((s, d) => s + (d.valor || 0), 0);
+
+// Fica só com as despesas que têm valor; sem descrição vira "Despesa"
+export const normalizarDespesas = (lista?: DespesaFreela[] | null): DespesaFreela[] | null => {
+    const validas = (lista || [])
+        .filter(d => d && d.valor > 0)
+        .map(d => ({ descricao: (d.descricao || '').trim() || 'Despesa', valor: Math.round(d.valor * 100) / 100 }));
+    return validas.length > 0 ? validas : null;
+};
+
+export const DESPESAS_COMUNS = ['Transporte', 'Combustível', 'Estacionamento', 'Pedágio', 'Alimentação', 'Hospedagem', 'Aluguel de equipamento', 'Ajudante'];
+
+// O que sobra para mim depois de pagar o sub e as despesas do freela
+export const liquidoFreela = (f: Freela): number => f.valor - repasseSub(f) - totalDespesas(f);
 
 // Freelas em que eu vou pessoalmente: só esses ocupam a agenda (conflito, festival, bloqueio)
 export const meOcupa = (f: Freela): boolean => !f.sub;

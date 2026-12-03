@@ -8,6 +8,14 @@ export const addDays = (dateStr: string, days: number): string => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// Mesmo dia nos meses seguintes; dia 31 em mês de 30 (ou 29/30 em fevereiro) cai no último dia do mês
+export const addMonths = (dateStr: string, months: number): string => {
+    const [ano, mes, dia] = dateStr.split('-').map(Number);
+    const alvo = new Date(ano, mes - 1 + months, 1);
+    const ultimoDia = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate();
+    return `${alvo.getFullYear()}-${String(alvo.getMonth() + 1).padStart(2, '0')}-${String(Math.min(dia, ultimoDia)).padStart(2, '0')}`;
+};
+
 export const daysBetween = (start: string, end: string): number =>
     Math.round((new Date(end + 'T00:00:00').getTime() - new Date(start + 'T00:00:00').getTime()) / 86400000);
 

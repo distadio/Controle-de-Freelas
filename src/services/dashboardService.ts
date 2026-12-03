@@ -1,7 +1,8 @@
 import { Freela } from '../types';
 import { nameKey, normalizeName } from './textService';
-import { repasseSub } from './subService';
+import { repasseSub, totalDespesas } from './subService';
 import { daysBetween, eachDate, isMultiDay } from './bloqueioService';
+import { recebidoDe, aReceberDe } from './recebimentoService';
 
 // Cálculos financeiros do Dashboard. Datas sempre em YYYY-MM-DD.
 
@@ -31,6 +32,7 @@ export interface Resumo {
     situacoes: Record<Situacao, { valor: number; count: number }>;
     subs: number;
     subsCount: number;
+    despesas: number; // gastos lançados nos freelas
     liquido: number;
     ticket: number;
     diarias: number; // dias em que trabalhei pessoalmente (sem sub, sem prazo de entrega)
@@ -42,11 +44,15 @@ export const resumir = (lista: Freela[], hoje: string): Resumo => {
     const situacoes = Object.fromEntries(SITUACOES.map(s => [s.id, { valor: 0, count: 0 }])) as Resumo['situacoes'];
     lista.forEach(f => {
         const s = situacoes[situacaoDe(f, hoje)];
-        s.valor += f.valor;
+        // A parte já recebida de um freela ainda em aberto conta como recebido
+        const parcial = f.status === 'pago' ? 0 : recebidoDe(f);
+        s.valor += f.valor - parcial;
+        situacoes.recebido.valor += parcial;
         s.count += 1;
     });
     const total = lista.reduce((s, f) => s + f.valor, 0);
     const subs = lista.reduce((s, f) => s + repasseSub(f), 0);
+    const despesas = lista.reduce((s, f) => s + totalDespesas(f), 0);
 
     const presenciais = lista.filter(f => !f.sub && !f.entrega);
     const dias = new Set<string>();
@@ -59,7 +65,8 @@ export const resumir = (lista: Freela[], hoje: string): Resumo => {
         situacoes,
         subs,
         subsCount: lista.filter(f => f.sub).length,
-        liquido: total - subs,
+        despesas,
+        liquido: total - subs - despesas,
         ticket: lista.length ? total / lista.length : 0,
         diarias: dias.size,
         mediaDiaria: dias.size ? valorPresencial / dias.size : 0,
@@ -91,6 +98,9 @@ export const porMesCaixa = (todos: Freela[], ano: number) =>
             if (f.status === 'pago') {
                 const d = f.data_pagamento || f.data_evento;
                 if (anoDe(d) === ano && mesDe(d) === i) entradas += f.valor;
+            } else if (recebidoDe(f) > 0) {
+                const d = f.recebido_em || f.data_evento;
+                if (anoDe(d) === ano && mesDe(d) === i) entradas += recebidoDe(f);
             }
             if (f.sub?.pago) {
                 const d = f.sub.data_pagamento || f.data_evento;
@@ -117,10 +127,10 @@ export const devedores = (todos: Freela[], hoje: string): Devedor[] => {
         if (s !== 'aReceber' && s !== 'atrasado') return;
         const k = nameKey(f.contratante);
         const d = mapa.get(k) || { nome: normalizeName(f.contratante) || 'Sem contratante', semNome: !k, aberto: 0, atrasado: 0, count: 0, diasAtraso: 0 };
-        d.aberto += f.valor;
+        d.aberto += aReceberDe(f);
         d.count += 1;
         if (s === 'atrasado') {
-            d.atrasado += f.valor;
+            d.atrasado += aReceberDe(f);
             const venc = f.data_vencimento || f.data_evento;
             d.diasAtraso = Math.max(d.diasAtraso, daysBetween(venc, hoje));
         }

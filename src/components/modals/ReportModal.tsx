@@ -7,8 +7,11 @@ import InvoicesTab from '../InvoicesTab';
 import type { InvoiceOps } from '../../services/invoiceService';
 import { normalizeName, nameKey } from '../../services/textService';
 import { periodoFreelaTexto } from '../../services/bloqueioService';
-import { repasseSub, liquidoFreela } from '../../services/subService';
-import { rotuloCategoria, rotuloTipoServico } from '../../services/rotuloService';
+import { repasseSub, liquidoFreela, totalDespesas } from '../../services/subService';
+import { rotuloCategoria, rotuloTipoServico, infoCategoria } from '../../services/rotuloService';
+import { brl as formatCurrency } from '../../services/formatoService';
+import { hojeLocal } from '../../services/statusService';
+import { recebidoDe, aReceberDe, temParcial } from '../../services/recebimentoService';
 
 interface ReportModalProps {
     isOpen: boolean;
@@ -38,7 +41,7 @@ const SUB_EU = '__eu';
 const SUB_QUALQUER = '__sub';
 
 // Quadro (KPI) tocado: filtra só a Lista de Freelas, sem mexer nos números dos quadros
-type Quadro = '' | 'recebido' | 'receber' | 'atrasado' | 'mei' | 'ticket' | 'subs' | 'liquido';
+type Quadro = '' | 'recebido' | 'receber' | 'atrasado' | 'mei' | 'ticket' | 'subs' | 'despesas' | 'liquido';
 
 const QUADROS: Record<Exclude<Quadro, ''>, {
     titulo: string;
@@ -46,12 +49,13 @@ const QUADROS: Record<Exclude<Quadro, ''>, {
     ordena?: (a: Freela, b: Freela) => number;
     soma: (f: Freela) => number; // o rodapé da lista bate com o valor do quadro
 }> = {
-    recebido: { titulo: 'Recebido', filtra: f => f.status === 'pago', soma: f => f.valor },
-    receber: { titulo: 'A receber', filtra: f => f.status !== 'pago', soma: f => f.valor },
-    atrasado: { titulo: 'Atrasado', filtra: f => f.status === 'atrasada', soma: f => f.valor },
+    recebido: { titulo: 'Recebido', filtra: f => recebidoDe(f) > 0, soma: recebidoDe },
+    receber: { titulo: 'A receber', filtra: f => f.status !== 'pago', soma: aReceberDe },
+    atrasado: { titulo: 'Atrasado', filtra: f => f.status === 'atrasada', soma: aReceberDe },
     mei: { titulo: 'MEI declarado', filtra: f => f.declara_mei, soma: f => f.valor },
     ticket: { titulo: 'Acima do ticket médio', filtra: (f, m) => f.valor >= m - 0.005, ordena: (a, b) => b.valor - a.valor, soma: f => f.valor },
     subs: { titulo: 'Gasto com subs', filtra: f => !!f.sub, soma: repasseSub },
+    despesas: { titulo: 'Despesas dos freelas', filtra: f => totalDespesas(f) > 0, ordena: (a, b) => totalDespesas(b) - totalDespesas(a), soma: totalDespesas },
     liquido: { titulo: 'Lucro líquido', filtra: () => true, ordena: (a, b) => liquidoFreela(b) - liquidoFreela(a), soma: liquidoFreela },
 };
 
@@ -59,18 +63,11 @@ const STATUS_LABEL: Record<string, string> = { pago: 'Pago', pendente: 'Pendente
 // Texto digitado pelo usuário (ou vindo de um backup importado) entra no HTML do PDF: sempre escapado
 const escHtml = (s?: string | null) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const monthShort = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const monthLong = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
-const CategoriaInfo: Record<string, { icon: string; label: string }> = {
-    'som': { icon: '🔊', label: 'Som' }, 'iluminacao': { icon: '💡', label: 'Iluminação' }, 'video': { icon: '📹', label: 'Vídeo' },
-    'producao': { icon: '🎬', label: 'Produção' }, 'performance': { icon: '🎭', label: 'Performance' }, 'bombeiro_civil': { icon: '⛑️', label: 'Bombeiro Civil' },
-    'seguranca_patrimonial': { icon: '🛡️', label: 'Segurança' }, 'fotografia': { icon: '📸', label: 'Fotografia' }, 'videomaker': { icon: '🎥', label: 'VideoMaker' },
-    'edicao_audiovisual': { icon: '✂️', label: 'Ed. Audiovisual' }, 'mixagem_masterizacao': { icon: '🎚️', label: 'Mix/Master' }, 'garcom': { icon: '🤵', label: 'Garçom' }, 'outro': { icon: '⚙️', label: 'Outro' }
-};
 
-const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fmtDate = hojeLocal;
 
 const getPeriodRange = (anchor: Date, scope: Scope, datas?: { de: string; ate: string }): { start: string; end: string } | null => {
     const y = anchor.getFullYear();
@@ -114,12 +111,7 @@ const shiftAnchor = (anchor: Date, scope: Scope, direction: 1 | -1): Date => {
     return new Date(y + direction, m, 1);
 };
 
-const getCategoriaDisplay = (freela: Freela): { icon: string; label: string } => {
-    if (freela.categoria === 'outro' && freela.categoria_customizada) {
-        return { icon: CategoriaInfo['outro'].icon, label: freela.categoria_customizada };
-    }
-    return CategoriaInfo[freela.categoria] || CategoriaInfo['outro'];
-};
+const getCategoriaDisplay = infoCategoria;
 
 const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, currentDate, invoiceOps, abaInicial = 'relatorio' }) => {
     const [aba, setAba] = useState<'relatorio' | 'invoices'>(abaInicial);
@@ -203,17 +195,21 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
 
         const calcStats = (list: Freela[]) => {
             const total = list.reduce((s, f) => s + f.valor, 0);
-            const paid = list.filter(f => f.status === 'pago').reduce((s, f) => s + f.valor, 0);
-            const late = list.filter(f => f.status === 'atrasada').reduce((s, f) => s + f.valor, 0);
+            const paid = list.reduce((s, f) => s + recebidoDe(f), 0); // inclui partes recebidas de freelas ainda pendentes
+            const late = list.filter(f => f.status === 'atrasada').reduce((s, f) => s + aReceberDe(f), 0);
             const mei = list.filter(f => f.declara_mei).reduce((s, f) => s + f.valor, 0);
             const comSub = list.filter(f => f.sub);
             const subs = comSub.reduce((s, f) => s + repasseSub(f), 0);
             const subsPagar = comSub.filter(f => !f.sub!.pago).reduce((s, f) => s + repasseSub(f), 0);
+            const despesas = list.reduce((s, f) => s + totalDespesas(f), 0);
             return {
+                despesas,
+                despesasCount: list.filter(f => totalDespesas(f) > 0).length,
+                temDescontos: comSub.length > 0 || despesas > 0,
                 total, paid, late, mei,
                 subs, subsPagar,
                 subsCount: comSub.length,
-                liquido: total - subs,
+                liquido: total - subs - despesas,
                 receivable: total - paid,
                 count: list.length,
                 paidCount: list.filter(f => f.status === 'pago').length,
@@ -306,7 +302,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     const handleExportCsv = () => {
         const esc = (s: string) => `"${(s || '').replace(/"/g, '""')}"`;
         const rows: string[][] = [
-            ['Data', 'Descrição', 'Categoria', 'Tipo de Serviço', 'Contratante', 'Local', 'Status', 'MEI', 'Valor (R$)', 'Sub', 'Repasse ao sub (R$)', 'Sub pago', 'Líquido (R$)'],
+            ['Data', 'Descrição', 'Categoria', 'Tipo de Serviço', 'Contratante', 'Local', 'Status', 'MEI', 'Valor (R$)', 'Sub', 'Repasse ao sub (R$)', 'Sub pago', 'Despesas (R$)', 'Líquido (R$)'],
             ...filteredFreelas.map(f => [
                 periodoFreelaTexto(f),
                 esc(f.descricao),
@@ -314,13 +310,14 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                 esc(rotuloTipoServico(f.tipo_servico)),
                 esc(f.contratante || ''),
                 esc(f.local || ''),
-                f.status === 'pago' ? 'Pago' : f.status === 'atrasada' ? 'Atrasado' : 'Pendente',
+                f.status === 'pago' ? 'Pago' : `${f.status === 'atrasada' ? 'Atrasado' : 'Pendente'}${temParcial(f) ? ` (recebido ${csvNumber(recebidoDe(f))})` : ''}`,
                 f.declara_mei ? 'Sim' : 'Não',
                 csvNumber(f.valor),
                 esc(f.sub?.nome || ''),
                 f.sub ? csvNumber(repasseSub(f)) : '',
                 f.sub ? (f.sub.pago ? 'Sim' : 'Não') : '',
-                csvNumber(f.valor - repasseSub(f)),
+                totalDespesas(f) > 0 ? csvNumber(totalDespesas(f)) : '',
+                csvNumber(liquidoFreela(f)),
             ]),
             [],
             [`TOTAL ACUMULADO (${stats.count} freelas)`, '', '', '', '', '', '', '', csvNumber(stats.total)],
@@ -332,8 +329,9 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
             ...(stats.subsCount > 0 ? [
                 [`Gasto com subs (${stats.subsCount} freelas)`, '', '', '', '', '', '', '', csvNumber(stats.subs)],
                 ['A pagar aos subs', '', '', '', '', '', '', '', csvNumber(stats.subsPagar)],
-                ['Lucro líquido (total - subs)', '', '', '', '', '', '', '', csvNumber(stats.liquido)],
             ] : []),
+            ...(stats.despesas > 0 ? [[`Despesas dos freelas (${stats.despesasCount} freelas)`, '', '', '', '', '', '', '', csvNumber(stats.despesas)]] : []),
+            ...(stats.temDescontos ? [['Lucro líquido (total - subs - despesas)', '', '', '', '', '', '', '', csvNumber(stats.liquido)]] : []),
             [],
             ['Período', esc(periodLabel)],
             ...(descricaoFiltros ? [['Filtros aplicados', esc(descricaoFiltros)]] : []),
@@ -414,7 +412,9 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
         <div class="kpi"><div class="l">Ticket Médio</div><div class="v">${formatCurrency(stats.avg)}</div></div>
         ${stats.subsCount > 0 ? `
         <div class="kpi sub"><div class="l">Gasto com Subs</div><div class="v">${formatCurrency(stats.subs)}</div><div class="l">${stats.subsCount} freela${stats.subsCount !== 1 ? 's' : ''} &bull; ${formatCurrency(stats.subsPagar)} a pagar</div></div>
-        <div class="kpi hl"><div class="l">Lucro Líquido</div><div class="v">${formatCurrency(stats.liquido)}</div><div class="l">total &minus; subs</div></div>` : ''}
+` : ''}
+        ${stats.despesas > 0 ? `<div class="kpi sub"><div class="l">Despesas</div><div class="v">${formatCurrency(stats.despesas)}</div><div class="l">${stats.despesasCount} freela${stats.despesasCount !== 1 ? 's' : ''}</div></div>` : ''}
+        ${stats.temDescontos ? `<div class="kpi hl"><div class="l">Lucro Líquido</div><div class="v">${formatCurrency(stats.liquido)}</div><div class="l">total &minus; subs &minus; despesas</div></div>` : ''}
     </div>
 
     ${categorias.length > 0 ? `<h2>Por Categoria</h2>
@@ -431,8 +431,9 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
         <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Contratante</th><th>Status</th><th>MEI</th><th class="num-h">Valor</th></tr></thead>
         <tbody>${rowsHtml || '<tr><td colspan="7">Nenhum freela no período.</td></tr>'}</tbody>
         <tfoot><tr><td colspan="6">TOTAL ACUMULADO — ${stats.count} freela${stats.count !== 1 ? 's' : ''}</td><td class="num">${formatCurrency(stats.total)}</td></tr>
-        ${stats.subsCount > 0 ? `<tr><td colspan="6">Gasto com subs</td><td class="num">&minus; ${formatCurrency(stats.subs)}</td></tr>
-        <tr><td colspan="6">LUCRO LÍQUIDO</td><td class="num">${formatCurrency(stats.liquido)}</td></tr>` : ''}</tfoot>
+        ${stats.subsCount > 0 ? `<tr><td colspan="6">Gasto com subs</td><td class="num">&minus; ${formatCurrency(stats.subs)}</td></tr>` : ''}
+        ${stats.despesas > 0 ? `<tr><td colspan="6">Despesas dos freelas</td><td class="num">&minus; ${formatCurrency(stats.despesas)}</td></tr>` : ''}
+        ${stats.temDescontos ? `<tr><td colspan="6">LUCRO LÍQUIDO</td><td class="num">${formatCurrency(stats.liquido)}</td></tr>` : ''}</tfoot>
     </table>
 </body></html>`;
 
@@ -576,7 +577,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
 
                 {/* KPIs */}
                 <div className="grid grid-cols-2 gap-3">
-                    <div className={`col-span-2 bg-gradient-to-br from-emerald-500 to-green-600 text-white p-2 rounded-xl shadow-lg transition-opacity ${quadroApagado('recebido', 'subs', 'liquido') ? 'opacity-60' : ''}`}>
+                    <div className={`col-span-2 bg-gradient-to-br from-emerald-500 to-green-600 text-white p-2 rounded-xl shadow-lg transition-opacity ${quadroApagado('recebido', 'subs', 'despesas', 'liquido') ? 'opacity-60' : ''}`}>
                         <button type="button" onClick={() => escolherQuadro('')} data-dica="Soma de todos os freelas do período, pagos ou não. Toque para a lista abaixo voltar a mostrar todos." className="w-full text-left p-2 rounded-lg active:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Ver todos os freelas na lista">
                             <div className="flex items-start justify-between">
                                 <div>
@@ -606,12 +607,17 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                                 <div className="h-full bg-white rounded-full transition-all duration-500" style={{ width: `${stats.paidPercent}%` }}></div>
                             </div>
                         </button>
-                        {stats.subsCount > 0 && (
-                            <div className="mt-1 pt-1 border-t border-white/30 flex justify-between gap-2 text-xs font-semibold">
-                                <button type="button" onClick={() => escolherQuadro('subs')} aria-pressed={quadro === 'subs'} data-dica="Quanto você repassa a quem foi no seu lugar. Toque para ver só os freelas com sub." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'subs' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                        {stats.temDescontos && (
+                            <div className="mt-1 pt-1 border-t border-white/30 flex flex-wrap justify-between gap-2 text-xs font-semibold">
+                                {stats.despesas > 0 && (
+                                    <button type="button" onClick={() => escolherQuadro('despesas')} aria-pressed={quadro === 'despesas'} data-dica="Soma dos gastos lançados nos freelas (transporte, alimentação...). Toque para ver só os freelas com despesa." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'despesas' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                                        🧾 Despesas: − {formatCurrency(stats.despesas)}
+                                    </button>
+                                )}
+                                {stats.subsCount > 0 && <button type="button" onClick={() => escolherQuadro('subs')} aria-pressed={quadro === 'subs'} data-dica="Quanto você repassa a quem foi no seu lugar. Toque para ver só os freelas com sub." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'subs' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
                                     🔁 Subs: − {formatCurrency(stats.subs)}
-                                </button>
-                                <button type="button" onClick={() => escolherQuadro('liquido')} aria-pressed={quadro === 'liquido'} data-dica="O que sobra para você depois de pagar os subs. Toque para ver o líquido de cada freela." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'liquido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
+                                </button>}
+                                <button type="button" onClick={() => escolherQuadro('liquido')} aria-pressed={quadro === 'liquido'} data-dica="O que sobra para você depois de pagar os subs e as despesas. Toque para ver o líquido de cada freela." className={`p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${quadro === 'liquido' ? 'bg-white/20 ring-2 ring-white' : 'active:bg-white/10'}`}>
                                     Líquido: {formatCurrency(stats.liquido)}
                                 </button>
                             </div>
@@ -622,10 +628,11 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
                     <MiniKpi label="Atrasado" dica="Soma dos freelas que passaram do vencimento sem pagamento. Toque para ver só eles." value={formatCurrency(stats.late)} sub={`${stats.lateCount} freela${stats.lateCount !== 1 ? 's' : ''}`} color="from-red-400 to-rose-500" ativo={quadroAtivo('atrasado')} apagado={quadroApagado('atrasado')} onClick={() => escolherQuadro('atrasado')} />
                     <MiniKpi label="MEI Declarado" dica="Soma dos freelas marcados como declarados no MEI. Toque para ver só eles." value={formatCurrency(stats.mei)} sub={`${stats.meiCount} freela${stats.meiCount !== 1 ? 's' : ''}`} color="from-cyan-400 to-sky-500" ativo={quadroAtivo('mei')} apagado={quadroApagado('mei')} onClick={() => escolherQuadro('mei')} />
                     <MiniKpi label="Ticket Médio" dica="Valor médio por freela no período. Toque para ver os que ficaram acima da média." value={formatCurrency(stats.avg)} sub={quadro === 'ticket' ? 'acima da média' : 'por freela'} color="from-violet-400 to-purple-500" ativo={quadroAtivo('ticket')} apagado={quadroApagado('ticket')} onClick={() => escolherQuadro('ticket')} />
-                    {stats.subsCount > 0 && (
+                    {stats.temDescontos && (
                         <>
-                            <MiniKpi label="Gasto com Subs" dica="Quanto você repassa aos subs no período, com o que ainda falta pagar a eles." value={formatCurrency(stats.subs)} sub={`${formatCurrency(stats.subsPagar)} a pagar`} color="from-teal-500 to-cyan-600" ativo={quadroAtivo('subs')} apagado={quadroApagado('subs')} onClick={() => escolherQuadro('subs')} />
-                            <MiniKpi label="Lucro Líquido" dica="Total do período menos os repasses aos subs." value={formatCurrency(stats.liquido)} sub="total − subs" color="from-emerald-600 to-teal-700" ativo={quadroAtivo('liquido')} apagado={quadroApagado('liquido')} onClick={() => escolherQuadro('liquido')} />
+                            {stats.despesas > 0 && <MiniKpi label="Despesas" dica="Gastos lançados nos freelas do período, como transporte e alimentação." value={formatCurrency(stats.despesas)} sub={`${stats.despesasCount} freela${stats.despesasCount !== 1 ? 's' : ''}`} color="from-rose-500 to-pink-600" ativo={quadroAtivo('despesas')} apagado={quadroApagado('despesas')} onClick={() => escolherQuadro('despesas')} />}
+                            {stats.subsCount > 0 && <MiniKpi label="Gasto com Subs" dica="Quanto você repassa aos subs no período, com o que ainda falta pagar a eles." value={formatCurrency(stats.subs)} sub={`${formatCurrency(stats.subsPagar)} a pagar`} color="from-teal-500 to-cyan-600" ativo={quadroAtivo('subs')} apagado={quadroApagado('subs')} onClick={() => escolherQuadro('subs')} />}
+                            <MiniKpi label="Lucro Líquido" dica="Total do período menos os repasses aos subs e as despesas." value={formatCurrency(stats.liquido)} sub="total − subs − despesas" color="from-emerald-600 to-teal-700" ativo={quadroAtivo('liquido')} apagado={quadroApagado('liquido')} onClick={() => escolherQuadro('liquido')} />
                         </>
                     )}
                     <p className="col-span-2 text-center text-[11px] text-gray-500 -mt-1">
@@ -807,7 +814,10 @@ const ReportFreelaCard: React.FC<{ freela: Freela; mostrarLiquido?: boolean }> =
             </div>
             <div className="flex-shrink-0 text-right">
                 <p className="font-bold text-gray-900">{formatCurrency(freela.valor)}</p>
-                {mostrarLiquido && freela.sub && (
+                {totalDespesas(freela) > 0 && (
+                    <p className="text-[11px] font-semibold text-rose-700 whitespace-nowrap">🧾 − {formatCurrency(totalDespesas(freela))}</p>
+                )}
+                {mostrarLiquido && (freela.sub || totalDespesas(freela) > 0) && (
                     <p className="text-[11px] font-bold text-emerald-700 whitespace-nowrap">líquido {formatCurrency(liquidoFreela(freela))}</p>
                 )}
                 {freela.declara_mei && (

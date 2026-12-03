@@ -5,14 +5,26 @@ import { Perfil, AREAS, UFS, lugarDe } from '../../services/perfilService';
 import { TipoPost, TIPOS_POST } from '../../services/muralService';
 import { whatsappNumero } from '../../services/subService';
 import { hojeLocal } from '../../services/statusService';
-import { NovoPost, StatusPost, criarPost, mensagemDoErro } from '../../services/contaService';
+import { NovoPost, StatusPost, PostDoDono, criarPost, editarPost, mensagemDoErro } from '../../services/contaService';
 
 interface PublicarModalProps {
     isOpen: boolean;
     onClose: () => void;
     perfil: Perfil | null;
-    onPublicado: (status: StatusPost) => void;
+    onPublicado: (status: StatusPost, editado: boolean) => void;
+    postParaEditar?: PostDoDono | null; // preenchido: a tela corrige esse post em vez de criar outro
 }
+
+// "São Paulo, SP" volta a ser cidade e estado para o formulário de edição
+const lerRegiao = (regiao?: string | null): { onde: 'cidade' | 'brasil' | 'online'; cidade: string; uf: string } => {
+    const r = (regiao || '').trim();
+    if (r === 'Todo o Brasil') return { onde: 'brasil', cidade: '', uf: '' };
+    if (r === 'Online') return { onde: 'online', cidade: '', uf: '' };
+    const partes = r.split(',').map(p => p.trim()).filter(Boolean);
+    const ultima = partes[partes.length - 1] || '';
+    if (UFS.includes(ultima)) return { onde: 'cidade', cidade: partes.slice(0, -1).join(', '), uf: ultima };
+    return { onde: 'cidade', cidade: r, uf: '' };
+};
 
 const inputClass = 'w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent';
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
@@ -29,29 +41,31 @@ const DICAS: Record<TipoPost, string> = {
     comunicado: 'Ex.: Aviso para toda a rede',
 };
 
-const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, onPublicado }) => {
+const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, onPublicado, postParaEditar }) => {
+    const ed = postParaEditar || null;
+    const regiaoEd = ed ? lerRegiao(ed.regiao) : null;
     const { usuario } = useConta();
     const confiavel = usuario?.papel === 'admin' || usuario?.papel === 'verificado';
     const tipos = (Object.keys(TIPOS_POST) as TipoPost[]).filter(t => t !== 'comunicado' || usuario?.admin);
 
-    const [tipo, setTipo] = useState<TipoPost>('freela');
-    const [titulo, setTitulo] = useState('');
-    const [texto, setTexto] = useState('');
-    const [autor, setAutor] = useState(perfil?.nome || usuario?.nome || '');
-    const [todas, setTodas] = useState(false);
-    const [areas, setAreas] = useState<string[]>(() => (perfil?.areas || []).slice(0, 2));
-    const [ondeTipo, setOndeTipo] = useState<'cidade' | 'brasil' | 'online'>('cidade');
-    const [cidade, setCidade] = useState(perfil?.cidade || '');
-    const [uf, setUf] = useState(perfil?.uf || '');
-    const [data, setData] = useState('');
-    const [dataFim, setDataFim] = useState('');
-    const [hora, setHora] = useState('');
-    const [local, setLocal] = useState('');
-    const [valor, setValor] = useState('');
-    const [whatsapp, setWhatsapp] = useState(perfil?.whatsapp || '');
-    const [email, setEmail] = useState('');
-    const [link, setLink] = useState('');
-    const [instagram, setInstagram] = useState('');
+    const [tipo, setTipo] = useState<TipoPost>(ed?.tipo || 'freela');
+    const [titulo, setTitulo] = useState(ed?.titulo || '');
+    const [texto, setTexto] = useState(ed?.texto || '');
+    const [autor, setAutor] = useState(ed?.autor.nome || perfil?.nome || usuario?.nome || '');
+    const [todas, setTodas] = useState(ed?.areas === 'todas');
+    const [areas, setAreas] = useState<string[]>(() => (ed ? (Array.isArray(ed.areas) ? ed.areas : []) : (perfil?.areas || []).slice(0, 2)));
+    const [ondeTipo, setOndeTipo] = useState<'cidade' | 'brasil' | 'online'>(regiaoEd?.onde || 'cidade');
+    const [cidade, setCidade] = useState(regiaoEd ? regiaoEd.cidade : perfil?.cidade || '');
+    const [uf, setUf] = useState(regiaoEd ? regiaoEd.uf : perfil?.uf || '');
+    const [data, setData] = useState(ed?.data || '');
+    const [dataFim, setDataFim] = useState(ed?.data_fim || '');
+    const [hora, setHora] = useState(ed?.hora || '');
+    const [local, setLocal] = useState(ed?.local || '');
+    const [valor, setValor] = useState(ed?.valor || '');
+    const [whatsapp, setWhatsapp] = useState(ed ? ed.contato?.whatsapp || '' : perfil?.whatsapp || '');
+    const [email, setEmail] = useState(ed?.contato?.email || '');
+    const [link, setLink] = useState(ed?.link || '');
+    const [instagram, setInstagram] = useState(ed?.instagram || '');
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
 
@@ -99,15 +113,16 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
             local: local.trim(),
             valor: valor.trim(),
             link: comHttps(link),
+            link_rotulo: ed?.link_rotulo || undefined,
             instagram: comHttps(instagram),
             contato: { whatsapp: whatsapp.trim(), email: email.trim() },
         };
         setEnviando(true);
         try {
-            const r = await criarPost(post);
-            onPublicado(r.status);
+            const r = ed ? await editarPost(ed.id, post) : await criarPost(post);
+            onPublicado(r.status, !!ed);
         } catch (e) {
-            setErro(mensagemDoErro(e, 'Não foi possível publicar. Tente de novo.'));
+            setErro(mensagemDoErro(e, ed ? 'Não foi possível salvar as alterações. Tente de novo.' : 'Não foi possível publicar. Tente de novo.'));
         } finally {
             setEnviando(false);
         }
@@ -116,12 +131,16 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
     const temData = tipo !== 'novidade' && tipo !== 'comunicado';
 
     return (
-        <BaseModal isOpen={isOpen} onClose={onClose} title="Publicar no Mural" titleIcon="✍️" headerGradient="from-purple-600 to-indigo-600" applyPhoneAspectRatio={false}>
+        <BaseModal isOpen={isOpen} onClose={onClose} title={ed ? 'Editar post' : 'Publicar no Mural'} titleIcon="✍️" headerGradient="from-purple-600 to-indigo-600" applyPhoneAspectRatio={false}>
             <div className="p-5 space-y-5">
                 <div data-dica={confiavel ? 'Como seu perfil é confiável, o post vai ao ar na hora.' : 'Todo post novo é conferido pelo administrador antes de aparecer no Mural.'} className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 text-xs text-gray-700">
-                    {confiavel
-                        ? 'Seu post vai ao ar na hora, só para as áreas que você escolher.'
-                        : 'Seu post passa por uma revisão rápida antes de ir ao ar. Ele aparece só para as áreas que você escolher.'}
+                    {ed
+                        ? (confiavel
+                            ? 'As alterações valem na hora. Quem já registrou interesse continua na sua lista, e quem pôs na agenda é avisado se a data mudar.'
+                            : 'Depois de alterado, o post passa de novo pela revisão antes de voltar ao ar. Quem já registrou interesse continua na sua lista.')
+                        : confiavel
+                            ? 'Seu post vai ao ar na hora, só para as áreas que você escolher.'
+                            : 'Seu post passa por uma revisão rápida antes de ir ao ar. Ele aparece só para as áreas que você escolher.'}
                 </div>
 
                 <div data-dica="Escolha o tipo do post: freela, vaga, curso e assim por diante. Isso muda como ele aparece.">
@@ -247,7 +266,7 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
                 )}
 
                 <button type="button" onClick={publicar} disabled={enviando} data-dica={confiavel ? 'Coloca o post no Mural agora mesmo.' : 'Manda o post para o administrador revisar. Ele aparece depois de aprovado.'} className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg transition-colors font-semibold disabled:opacity-60">
-                    {enviando ? 'Enviando...' : confiavel ? 'Publicar agora' : 'Enviar para revisão'}
+                    {enviando ? 'Enviando...' : ed ? (confiavel ? 'Salvar alterações' : 'Salvar e enviar para revisão') : confiavel ? 'Publicar agora' : 'Enviar para revisão'}
                 </button>
             </div>
         </BaseModal>

@@ -14,6 +14,10 @@ import {
     nomeArquivoInvoice, prazoInvoice, proximoNumero, totalInvoice,
 } from '../../services/invoiceService';
 import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, textoSobre } from '../../services/marcaService';
+import { brl } from '../../services/formatoService';
+import { hojeLocal } from '../../services/statusService';
+import { aReceberDe } from '../../services/recebimentoService';
+import { ehNativo, compartilharArquivo } from '../../services/nativoService';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -26,11 +30,7 @@ interface InvoiceModalProps {
 
 type Passo = 1 | 2 | 3;
 
-const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
-const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hoje = () => hojeLocal();
 const dataBR = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
 
 const inputClass = 'w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm';
@@ -73,7 +73,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
             const k = nameKey(f.contratante);
             if (!k) return;
             const e = mapa.get(k) || { nome: normalizeName(f.contratante), aberto: 0 };
-            if (f.status !== 'pago') e.aberto += f.valor;
+            if (f.status !== 'pago') e.aberto += aReceberDe(f);
             mapa.set(k, e);
         });
         return [...mapa.values()].sort((a, b) => b.aberto - a.aberto || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -270,6 +270,8 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
 
     const baixar = () => {
         if (!pronto) return;
+        // No app das lojas não existe "download": o PDF sai pelo compartilhar do celular
+        if (ehNativo()) { void compartilharArquivo(pronto.blob, pronto.arquivo); return; }
         const url = URL.createObjectURL(pronto.blob);
         const link = document.createElement('a');
         link.href = url;
@@ -291,6 +293,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
 
     const enviar = async () => {
         if (!pronto) return;
+        if (await compartilharArquivo(pronto.blob, pronto.arquivo)) return;
         setAviso(null);
         const arquivo = new File([pronto.blob], pronto.arquivo, { type: 'application/pdf' });
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };

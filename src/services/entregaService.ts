@@ -1,12 +1,12 @@
 import { Freela } from '../types';
 import { daysBetween } from './bloqueioService';
+import { hojeLocal } from './statusService';
 
 // Trabalhos com prazo de entrega: data_evento é o deadline e entrega.hora o limite opcional.
 
 export const DIAS_ALERTA_ENTREGA = 3;
 
-const hojeStr = (agora: Date) =>
-    `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+const hojeStr = hojeLocal;
 const horaStr = (agora: Date) => `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
 
 export const entregaPendente = (f: Freela): boolean => !!f.entrega && !f.entrega.entregue;

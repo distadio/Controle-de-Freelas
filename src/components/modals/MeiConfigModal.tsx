@@ -3,6 +3,7 @@ import BaseModal from './BaseModal';
 import MarcaEditor from '../MarcaEditor';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { Marca, MARCA_PADRAO } from '../../services/marcaService';
+import { brl as formatCurrency } from '../../services/formatoService';
 
 interface MeiConfigModalProps {
     isOpen: boolean;
@@ -11,7 +12,6 @@ interface MeiConfigModalProps {
     onSave: (novoLimite: number) => void;
 }
 
-const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
 const MeiConfigModal: React.FC<MeiConfigModalProps> = ({ isOpen, onClose, limiteAnual, onSave }) => {
     const [valor, setValor] = useState<string>(String(limiteAnual));

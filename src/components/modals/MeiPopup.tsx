@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { brl as formatCurrency } from '../../services/formatoService';
 
 interface MeiPopupProps {
     status: 'warning' | 'danger';
@@ -7,7 +8,6 @@ interface MeiPopupProps {
     onClose: () => void;
 }
 
-const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
 const MeiPopup: React.FC<MeiPopupProps> = ({ status, meiInfo, onClose }) => {
     const [show, setShow] = useState(false);

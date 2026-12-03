@@ -17,6 +17,7 @@ interface PerfilModalProps {
     freelas: Freela[];
     onSave: (perfil: Perfil) => void;
     primeiroAcesso?: boolean; // convite na primeira entrada: mostra as boas-vindas e o "Agora não"
+    onVerPublico?: (usuarioId: number) => void; // abre a página de perfil como os outros veem
 }
 
 const TIPOS: { id: TipoPerfil; icone: string; titulo: string; desc: string }[] = [
@@ -29,7 +30,7 @@ const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
 const chip = (ativo: boolean) =>
     `px-3 py-2 rounded-full border-2 text-sm font-semibold transition-colors ${ativo ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
 
-const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, freelas, onSave, primeiroAcesso = false }) => {
+const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, freelas, onSave, primeiroAcesso = false, onVerPublico }) => {
     const [p, setP] = useState<Perfil>(() => perfil || perfilVazio());
     const [novaFuncao, setNovaFuncao] = useState<Record<string, string>>({});
     const [erro, setErro] = useState<string | null>(null);
@@ -117,6 +118,11 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     <div data-dica="Convite para você contar como atua e receber só o que for da sua área." className="bg-purple-50 border-2 border-purple-200 rounded-lg p-3 text-sm text-gray-700">
                         <strong>Novidade:</strong> conte como você atua. Vem aí o <strong>Mural do Freela</strong>, com cursos, vagas e freelas só da sua área.
                     </div>
+                )}
+
+                {/* Entrar vem primeiro: quem já tem conta recebe o perfil preenchido e não digita nada à toa */}
+                {conta.disponivel && !conta.usuario && (
+                    <EntrarNaConta onEntrou={aoEntrar} motivo="Comece por aqui. Se você já tem conta, seu perfil vem preenchido; se não tem, ela é criada agora e o mesmo login já liga o backup no seu Google Drive." />
                 )}
 
                 <div data-dica="Diz se você faz freelas, se contrata e divulga para o setor, ou os dois.">
@@ -241,10 +247,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                             Seu perfil fica salvo neste aparelho. A conta (para publicar no Mural e fazer contatos) não está disponível no momento.
                         </p>
                     ) : !conta.usuario ? (
-                        <>
-                            <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente.</p>
-                            <EntrarNaConta onEntrou={aoEntrar} />
-                        </>
+                        <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente. Para entrar, use o botão "Entrar com Google" no topo desta tela.</p>
                     ) : (
                         <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
                             <div className="flex items-center gap-3">
@@ -270,6 +273,8 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                 </span>
                             </label>
 
+                            {onVerPublico && <button type="button" onClick={() => onVerPublico(conta.usuario!.id)} data-dica="Mostra a sua página de perfil como os outros veem: áreas, funções, links, avaliações e trabalhos pelo app. Salve antes para ver as mudanças." className="w-full bg-white border border-gray-300 text-gray-800 py-2.5 rounded-lg text-sm font-semibold">👁 Ver minha página de perfil</button>}
+
                             <div data-dica="Uma frase sobre você, que aparece para quem vê seu perfil na Rede.">
                                 <label htmlFor="perfilSobre" className={labelClass}>Sobre você <span className="text-gray-400 font-normal">(opcional)</span></label>
                                 <textarea id="perfilSobre" value={p.sobre || ''} onChange={(e) => alterar({ sobre: e.target.value })} maxLength={MAX_SOBRE} rows={2} className={inputClass} placeholder="Ex: 10 anos de PA em shows e corporativos." />
@@ -278,6 +283,15 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                 <label htmlFor="perfilWhats" className={labelClass}>WhatsApp <span className="text-gray-400 font-normal">(opcional)</span></label>
                                 <input id="perfilWhats" type="tel" inputMode="tel" value={p.whatsapp || ''} onChange={(e) => alterar({ whatsapp: e.target.value })} maxLength={20} className={inputClass} placeholder="11 99999-0000" />
                                 <p className="text-xs text-gray-500 mt-1">Só os contatos que você aceitar veem este número.</p>
+                            </div>
+                            <div data-dica="Endereço do seu perfil no LinkedIn. Aparece no seu cartão da Rede e para o anunciante quando você registra interesse numa vaga.">
+                                <label htmlFor="perfilLinkedin" className={labelClass}>LinkedIn <span className="text-gray-400 font-normal">(opcional)</span></label>
+                                <input id="perfilLinkedin" type="url" inputMode="url" autoCapitalize="none" value={p.linkedin || ''} onChange={(e) => alterar({ linkedin: e.target.value })} maxLength={150} className={inputClass} placeholder="linkedin.com/in/seu-nome" />
+                            </div>
+                            <div data-dica="Seu @ do Instagram, para mostrar seu trabalho. Aparece junto com o LinkedIn.">
+                                <label htmlFor="perfilInstagram" className={labelClass}>Instagram <span className="text-gray-400 font-normal">(opcional)</span></label>
+                                <input id="perfilInstagram" type="text" autoCapitalize="none" value={p.instagram || ''} onChange={(e) => alterar({ instagram: e.target.value })} maxLength={150} className={inputClass} placeholder="@seuperfil" />
+                                <p className="text-xs text-gray-500 mt-1">LinkedIn e Instagram são públicos: aparecem no seu cartão da Rede e para quem recebe o seu "Tenho interesse".</p>
                             </div>
                             <label data-dica="Marcado, os contatos que você aceitar também veem o e-mail da sua conta." className="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" checked={!!p.mostrar_email} onChange={(e) => alterar({ mostrar_email: e.target.checked })} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />

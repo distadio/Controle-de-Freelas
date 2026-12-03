@@ -51,6 +51,13 @@ export interface EntregaFreela {
     data_entregue?: string | null; // YYYY-MM-DD
 }
 
+// Gasto que eu tive para fazer o freela (transporte, alimentação, estacionamento...).
+// Não muda o cachê nem o MEI: só entra na conta do lucro líquido.
+export interface DespesaFreela {
+    descricao: string;
+    valor: number;
+}
+
 export interface Freela {
     id: string;
     descricao: string;
@@ -68,10 +75,14 @@ export interface Freela {
     observacoes?: string | null;
     status: FreelaStatus | string;
     data_pagamento?: string | null; // YYYY-MM-DD
+    valor_recebido?: number | null; // parte do cachê que já entrou (baixa parcial); o freela segue pendente até completar
+    recebido_em?: string | null; // YYYY-MM-DD da última parte recebida
     declara_mei: boolean;
     google_calendar_event_id?: string | null;
     sub?: SubFreela | null; // sub no meu lugar: a data fica livre para outro freela
     entrega?: EntregaFreela | null; // prazo de entrega no lugar de horário
+    job_id?: string | null; // trabalho combinado pelo app (convite aceito) que originou este freela
+    despesas?: DespesaFreela[] | null; // gastos do freela; descontam só do lucro líquido
     created_at: string; // ISO String
     updated_at: string; // ISO String
     conflictWith?: string; // ID of the conflicting freela
@@ -113,6 +124,7 @@ export interface Backup {
     invoices?: import('./services/invoiceService').InvoiceRegistro[];
     compromissos?: Compromisso[];
     perfil?: import('./services/perfilService').Perfil | null;
+    extras?: import('./services/sincService').ExtrasBackup; // favoritos e fichas de contratantes
     count: number;
 }
 

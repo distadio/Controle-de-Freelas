@@ -3,6 +3,7 @@ import type { Perfil } from './perfilService';
 import type { InvoiceRegistro } from './invoiceService';
 import { addDays, isMultiDay } from './bloqueioService';
 import { rotuloCategoria, rotuloTipoServico } from './rotuloService';
+import { lerExtras } from './sincService';
 
 declare global {
     interface Window {
@@ -33,6 +34,46 @@ const CALENDAR_NAME = 'Controle de Freelas';
 const CALENDAR_ID_STORAGE_KEY = 'freela_calendar_id';
 
 let tokenClient: any = null;
+
+// ---- Login lembrado neste aparelho
+// O Google só entrega, a um app que roda no navegador, uma chave que vale cerca de 1 hora.
+// Guardamos essa chave e o e-mail: enquanto ela vale, o app abre já conectado; depois disso,
+// no primeiro toque na tela, pedimos outra ao Google sem a pessoa precisar escolher conta de novo.
+const SESSAO_KEY = 'controle_freelas_google_sessao';
+export const EVENTO_GOOGLE_CONECTADO = 'controle-freelas:google-conectado';
+interface SessaoGoogle { access_token?: string; expira?: number; email?: string }
+
+const lerSessao = (): SessaoGoogle => {
+    try { return JSON.parse(localStorage.getItem(SESSAO_KEY) || '{}') || {}; } catch { return {}; }
+};
+const gravarSessao = (s: SessaoGoogle) => { try { localStorage.setItem(SESSAO_KEY, JSON.stringify(s)); } catch { /* sem espaço: vale só agora */ } };
+export const esquecerSessaoGoogle = () => { try { localStorage.removeItem(SESSAO_KEY); } catch { /* nada a fazer */ } };
+export const lembrarEmailGoogle = (email: string) => { if (email) gravarSessao({ ...lerSessao(), email }); };
+export const emailGoogleLembrado = (): string | null => lerSessao().email || null;
+// A chave guardada ainda vale? (com 2 minutos de folga)
+export const tokenGoogleValido = (agora: number = Date.now()): string | null => {
+    const s = lerSessao();
+    return s.access_token && s.expira && s.expira > agora + 120000 ? s.access_token : null;
+};
+
+let renovando = false; // pedido automático: se falhar, não incomoda com aviso
+let esperandoToken: ((token: string | null) => void) | null = null; // quem chamou pedirTokenCompleto
+const entregarToken = (token: string | null) => { esperandoToken?.(token); esperandoToken = null; };
+
+// Chave vencida de quem já estava conectado: renova no primeiro toque na tela (o navegador só
+// deixa abrir a janela do Google a partir de um toque). A janela abre e fecha sozinha.
+const armarRenovacao = (email: string) => {
+    const renovar = () => {
+        if (!tokenClient || window.gapi?.client?.getToken?.()) return;
+        renovando = true;
+        try {
+            tokenClient.requestAccessToken({ prompt: '', login_hint: email });
+        } catch {
+            renovando = false;
+        }
+    };
+    document.addEventListener('click', renovar, { capture: true, once: true });
+};
 let inicializacao: Promise<void> | null = null;
 let authCallback: ((tokenResponse: any) => void) | null = null;
 
@@ -77,20 +118,41 @@ const inicializar = async () => {
         // "calendar" completo, que é sensível e dispara o aviso de app não verificado).
         include_granted_scopes: false,
         callback: (response: any) => {
+            const automatico = renovando;
+            renovando = false;
             if (response.access_token) {
                 window.gapi.client.setToken({ access_token: response.access_token });
+                gravarSessao({ ...lerSessao(), access_token: response.access_token, expira: Date.now() + (Number(response.expires_in) || 3600) * 1000 });
                 authCallback?.(response);
+                entregarToken(response.access_token);
             } else {
                 console.error('Erro na autenticação do Google:', response);
+                if (automatico) esquecerSessaoGoogle(); // não insiste: a pessoa entra de novo quando quiser
                 authCallback?.(null);
-                if (response.error && response.error !== 'access_denied') {
+                entregarToken(null);
+                if (!automatico && response.error && response.error !== 'access_denied') {
                     alert('Não foi possível entrar com o Google. Tente de novo.');
                 }
             }
         },
         // Janela fechada ou bloqueada: só volta ao estado "desconectado"
-        error_callback: () => authCallback?.(null),
+        error_callback: () => {
+            if (renovando) esquecerSessaoGoogle();
+            renovando = false;
+            authCallback?.(null);
+            entregarToken(null);
+        },
     });
+
+    // Já estava conectado neste aparelho: retoma sem pedir nada, ou renova no primeiro toque
+    const guardado = tokenGoogleValido();
+    if (guardado) {
+        window.gapi.client.setToken({ access_token: guardado });
+        authCallback?.({ access_token: guardado });
+    } else {
+        const email = emailGoogleLembrado();
+        if (email) armarRenovacao(email);
+    }
 };
 
 // Pode ser chamada várias vezes: reaproveita a inicialização em andamento e,
@@ -107,9 +169,30 @@ export const initGoogleClient = (callback: (tokenResponse: any) => void): Promis
     return inicializacao;
 };
 
-const pedirToken = () => {
-    const token = window.gapi.client.getToken();
-    tokenClient.requestAccessToken({ prompt: token === null ? 'consent' : '' });
+// O Google só mostra a tela de permissões quando ainda falta alguma; quem já autorizou passa direto
+const pedirToken = (dicaEmail?: string | null) => {
+    const email = dicaEmail || emailGoogleLembrado();
+    tokenClient.requestAccessToken({ prompt: '', ...(email ? { login_hint: email } : {}) });
+};
+
+// Um login só para tudo: a mesma chave conecta o backup, a agenda e a conta do app.
+// Se o aparelho já está conectado ao Google, devolve a chave guardada sem abrir janela nenhuma.
+export const pedirTokenCompleto = async (dicaEmail?: string): Promise<string | null> => {
+    try {
+        if (!tokenClient) {
+            if (!authCallback) throw new Error('login do Google ainda não preparado');
+            await initGoogleClient(authCallback);
+        }
+    } catch {
+        return pedirTokenIdentidade(dicaEmail); // sem o cliente completo: entra só na conta
+    }
+    const guardado = window.gapi?.client?.getToken?.() ? tokenGoogleValido() : null;
+    if (guardado) return guardado;
+    return new Promise<string | null>((resolve) => {
+        entregarToken(null);
+        esperandoToken = resolve;
+        pedirToken(dicaEmail);
+    });
 };
 
 // Retorna false quando não deu para abrir o login (sem internet)
@@ -128,8 +211,8 @@ export const signIn = async (): Promise<boolean> => {
     }
 };
 
-// Login da conta do Mural: pede ao Google um token que só diz QUEM é a pessoa (nome, e-mail,
-// foto). Não dá acesso ao Drive nem à Agenda, e é esse token que vai ao nosso servidor.
+// Reserva para quando o cliente completo não carregou: pede ao Google um token que só diz QUEM
+// é a pessoa (nome, e-mail, foto), sem acesso ao Drive nem à Agenda.
 // Devolve null se a pessoa fechou a janela ou o Google não respondeu.
 export const pedirTokenIdentidade = async (dicaEmail?: string): Promise<string | null> => {
     if (!window.google?.accounts?.oauth2) {
@@ -161,6 +244,7 @@ export const signOut = () => {
         window.gapi.client.setToken(null);
         localStorage.removeItem(CALENDAR_ID_STORAGE_KEY);
     }
+    esquecerSessaoGoogle(); // sair de verdade: o aparelho deixa de lembrar o login
 };
 
 // Lança em caso de erro (rede, sessão expirada): "não achei o arquivo" e "não consegui
@@ -185,6 +269,8 @@ export const isAuthError = (error: any): boolean => {
 export interface BackupExtras {
     compromissos?: Compromisso[];
     perfil?: Perfil | null;
+    excluidos?: Record<string, string>; // registro de exclusões (sincService)
+    extras?: import('./sincService').ExtrasBackup; // favoritos e fichas de contratantes
 }
 
 export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = [], invoices: InvoiceRegistro[] = [], extras: BackupExtras = {}) => {
@@ -196,6 +282,8 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
             invoices,
             compromissos: extras.compromissos || [],
             perfil: extras.perfil || null,
+            excluidos: extras.excluidos || {},
+            extras: extras.extras || {},
             timestamp: new Date().toISOString()
         });
         
@@ -236,7 +324,7 @@ export const uploadBackup = async (freelas: Freela[], bloqueios: Bloqueio[] = []
 };
 
 // null = não existe backup na nuvem. Erros (rede, sessão expirada, arquivo ilegível) são lançados.
-export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; timestamp: string } | null> => {
+export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bloqueio[]; invoices?: InvoiceRegistro[]; compromissos?: Compromisso[]; perfil?: Perfil; excluidos?: Record<string, string>; extras?: import('./sincService').ExtrasBackup; timestamp: string } | null> => {
     const fileId = await getFileId();
     if (!fileId) return null;
 
@@ -255,6 +343,8 @@ export const getCloudBackup = async (): Promise<{ data: Freela[]; bloqueios?: Bl
         invoices: Array.isArray(backupObject.invoices) ? backupObject.invoices as InvoiceRegistro[] : undefined,
         compromissos: Array.isArray(backupObject.compromissos) ? backupObject.compromissos as Compromisso[] : undefined,
         perfil: backupObject.perfil && Array.isArray(backupObject.perfil.areas) ? backupObject.perfil as Perfil : undefined,
+        excluidos: backupObject.excluidos && typeof backupObject.excluidos === 'object' && !Array.isArray(backupObject.excluidos) ? backupObject.excluidos : undefined,
+        extras: lerExtras(backupObject.extras),
         timestamp: backupObject.timestamp || '',
     };
 };

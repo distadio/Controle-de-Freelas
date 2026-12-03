@@ -8,7 +8,7 @@ hospedagem que já existe. Não há mensalidade nova.
 
 | Peça | Onde está | Para que serve |
 |---|---|---|
-| Servidor | `public/api/index.php` e `public/api/_lib/base.php` | Recebe os pedidos do app e responde em JSON |
+| Servidor | `public/api/index.php`, `public/api/_lib/base.php` e `public/api/_lib/extras.php` (comentários e contratação) | Recebe os pedidos do app e responde em JSON |
 | Banco de dados | Arquivo `dados.sqlite`, **fora** da pasta pública do site | Guarda contas, perfis, posts, interesses, denúncias e contatos |
 | Lado do app | `src/services/contaService.ts`, `src/contexts/ContaContext.tsx` e as telas em `src/components/modals/` | Login, Publicar, Meus posts, Rede, Admin |
 
@@ -30,8 +30,9 @@ de `estado` diz onde ele ficou:
 ## O que vai e o que não vai para o servidor
 
 **Vai:** nome, e-mail e foto da Conta Google de quem entra; o perfil (tipo, nome, cidade,
-estado, áreas, funções, apresentação, WhatsApp); os posts; os interesses; as denúncias; os
-pedidos e contatos da rede.
+estado, áreas, funções, apresentação, WhatsApp); os posts; os comentários; os interesses; as
+denúncias; os pedidos e contatos da rede; os trabalhos combinados pelo app (o que foi combinado,
+a situação, a cobrança) e as avaliações.
 
 **Não vai, nunca:** freelas, valores, clientes, invoices, relatórios, backups. Isso continua
 no aparelho e no Google Drive da própria pessoa.
@@ -59,11 +60,23 @@ printf '%s' 'email@exemplo.com' | shasum -a 256
   Admin e verificados. O filtro por área continua sendo feito no aparelho.
 - **Validade.** Post com data some depois da data. Sem data, fica 30 dias (no máximo 120).
 - **Revisão.** Post de parceiro comum só aparece depois de aprovado. Recusado, o autor vê o motivo.
+- **Edição.** O dono corrige o post em Meus posts › Editar. Post de parceiro comum volta para
+  revisão (o texto aprovado mudou); o de Admin e verificado vale na hora. A lista de interessados
+  é mantida e as denúncias antigas são encerradas. Quem pôs o post na agenda tem o compromisso
+  atualizado e recebe um aviso se a data ou o horário mudarem.
+- **Aberturas.** Cada post conta quantas vezes foi aberto no Mural (só o total; não guarda quem
+  abriu, e o próprio autor não conta). O número aparece em Meus posts.
 - **Denúncia.** Três denúncias de pessoas diferentes tiram o post do ar até você olhar.
 - **Contato protegido.** Na Rede, WhatsApp e e-mail só aparecem depois que o pedido é aceito.
   Quem pede não fica sabendo de uma recusa.
-- **Limites.** 6 posts por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
+- **Limites.** 6 posts e 12 edições por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de
   contato por dia, 20 denúncias por dia.
+- **Comentários.** Qualquer pessoa lê; comentar pede a conta (30 por dia). Quem escreveu, o dono do
+  post e a administração apagam. Três denúncias escondem o comentário até você decidir em
+  Admin › Comentários.
+- **Trabalhos.** Só dá para convidar quem já é contato aceito na Rede (30 convites por dia). O
+  trabalho só fica "pago" quando o freela confirma que recebeu. A avaliação abre depois da data
+  do trabalho, uma por trabalho para cada lado, e pode ser corrigida.
 - **Pedidos de patrocínio.** A página "Anuncie" manda pedidos de proposta sem pedir conta
   (rota `patro/pedido`): só PNG, JPG ou WebP conferidos de verdade, logo até 1 MB e arte até
   2 MB, guardados em `dados-controle-freelas/pedidos/`; 5 pedidos por dia por visitante e um
@@ -118,3 +131,17 @@ O banco de teste fica em `.dados-dev/` (fora do git); apagar a pasta zera tudo.
 Este servidor atende bem alguns milhares de contas. Passando disso, ou quando entrar
 contratação e pagamento, o plano é migrar para um serviço gerenciado (PRD, seção 8.2). As
 tabelas e as rotas já estão separadas de um jeito que facilita essa mudança.
+
+## Painel de quem contrata (versão 6 do banco)
+
+Arquivo `public/api/_lib/eventos.php`. Três tabelas novas, criadas sozinhas na primeira chamada depois da publicação:
+
+| Tabela | O que guarda | Quem vê |
+|---|---|---|
+| `eventos` | nome, cliente, local, datas, orçamento e avisos | só o dono |
+| `escala` | as vagas do evento: disciplina, função, cachê, horários e quem ocupa (conta do app, ligada a um trabalho, ou pessoa de fora com nome e WhatsApp) | só o dono; a pessoa com conta vê o convite em Trabalhos |
+| `ocorrencias` | atraso, falta, hora extra, elogio ou outro, por pessoa e evento | só quem registrou |
+
+Regras: só dá para escalar pelo app quem é contato aceito ou demonstrou interesse num post do contratante; vaga com convite enviado não muda função, cachê nem horário; tirar a pessoa cancela o convite e a avisa; vaga já paga não é removida. A vaga publicada no Mural passa pela mesma moderação dos outros posts. Excluir a conta apaga eventos, escalas e ocorrências junto.
+
+Rotas: `eventos`, `evento`, `evento/salvar`, `evento/remover`, `escala/salvar`, `escala/atribuir`, `escala/liberar`, `escala/situacao`, `escala/remover`, `escala/publicar`, `ocorrencia/salvar`, `ocorrencia/remover`, `perfil-publico`, `posts/preenchida`.
