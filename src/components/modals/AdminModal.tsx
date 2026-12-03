@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import BaseModal from './BaseModal';
 import { useConta } from '../../contexts/ContaContext';
 import { areaPorId, ehFuncaoNova } from '../../services/perfilService';
+import { REGIOES_PATROCINIO } from '../../services/patrocinioService';
 import { TIPOS_POST, TipoPost, quandoPost, areasDoPost } from '../../services/muralService';
 import {
     PostPendente, DenunciaAdmin, ContaAdmin, ResumoAdmin,
@@ -28,11 +29,13 @@ const linkWhats = (numero: string, texto: string) => {
     return `https://wa.me/${n.length <= 11 ? `55${n}` : n}?text=${encodeURIComponent(texto)}`;
 };
 
+// Público do pedido: as áreas e onde (Nacional ou as regiões escolhidas)
 const publicoDoPedido = (p: PedidoPatrocinio): string => {
     const i = p.interesse || {};
-    if (!i.publico || i.publico === 'todos' || !(i.areas || []).length) return 'Todas as áreas';
-    const areas = (i.areas || []).map(a => areaPorId(a)?.nome || a).join(', ');
-    return i.publico === 'uf' && (i.ufs || []).length ? `${areas} · ${(i.ufs || []).join(', ')}` : areas;
+    const areas = (i.areas || []).length ? (i.areas || []).map(a => areaPorId(a)?.nome || a).join(', ') : 'Todas as áreas';
+    const regioes = (i.regioes || []).map(r => REGIOES_PATROCINIO.find(x => x.id === r)?.nome || r);
+    const onde = regioes.length ? regioes.join(' + ') : (i.ufs || []).length ? (i.ufs || []).join(', ') : 'Nacional';
+    return `${areas} · ${onde}`;
 };
 
 // Texto do pedido para guardar ou montar a proposta na calculadora
@@ -91,7 +94,7 @@ const PedidoCard: React.FC<{
             </div>
             <ul className="text-xs text-gray-700 space-y-0.5">
                 <li data-dica="Espaços de patrocínio que a marca marcou.">📦 {lotes.length ? lotes.join(', ') : 'Ainda não escolheu os espaços'}</li>
-                <li data-dica="Com quem a marca quer falar: todas as áreas, algumas áreas ou áreas em alguns estados.">🎯 {publicoDoPedido(p)}</li>
+                <li data-dica="Com quem a marca quer falar: as áreas e onde (Nacional ou as regiões escolhidas).">🎯 {publicoDoPedido(p)}</li>
                 <li data-dica="Período e começo que a marca deseja.">📅 {PERIODOS_PEDIDO[i.periodo || 'nao_sei'] || i.periodo}{i.inicio ? ` • começo ${i.inicio.split('-').reverse().join('/')}` : ''}</li>
                 {p.frase && <li data-dica="Frase que a marca escreveu para o cartão.">💬 {p.frase}</li>}
                 {p.site && <li className="break-all">🔗 <a href={p.site} target="_blank" rel="noopener noreferrer" data-dica="Abre o site da marca em outra página." className="text-blue-600 underline">{p.site}</a></li>}

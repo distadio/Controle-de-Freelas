@@ -167,7 +167,7 @@ tr.master-row td { font-weight: 700; }
 <div class="wrap">
   <header class="top">
     <div>
-      <span class="eyebrow">Controle de Freelas · uso interno</span>
+      <span class="eyebrow">Controle &amp; Freela · uso interno</span>
       <h1>Calculadora de patrocínio</h1>
       <p>Digite o valor do Master. Cada lote sai como porcentagem dele, nunca abaixo do piso, e os ajustes de público, período e exclusividade são multiplicadores. Tudo fica guardado neste navegador.</p>
     </div>
@@ -252,7 +252,7 @@ tr.master-row td { font-weight: 700; }
     <p class="sub">Valores de 1 mês, sem temporada, sem fundador e sem exclusividade de segmento.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Lote</th><th class="m">% do Master</th><th class="m">Piso</th><th class="m">Todos</th><th class="m">Uma área</th><th class="m">Área + estados</th><th class="m">Ano · todos</th></tr></thead>
+        <thead><tr><th>Lote</th><th class="m">% do Master</th><th class="m">Piso</th><th class="m">Nacional · todas</th><th class="m">Uma área</th><th class="m">Uma região</th><th class="m">Área + região</th><th class="m">Ano · todos</th></tr></thead>
         <tbody id="refBody"></tbody>
       </table>
     </div>
@@ -277,7 +277,8 @@ tr.master-row td { font-weight: 700; }
   ];
   var MULS = [
     { id: 'area', name: 'Só uma área', hint: 'Fator sobre o valor "todos"', val: 0.60 },
-    { id: 'uf', name: 'Uma área + estados', hint: 'Fator sobre o valor "todos"', val: 0.40 },
+    { id: 'reg1', name: 'Uma região', hint: 'Sudeste, Sul e Centro-Oeste ou Norte e Nordeste', val: 0.60 },
+    { id: 'reg2', name: 'Duas regiões', hint: 'Fator sobre o valor Nacional', val: 0.85 },
     { id: 'seg', name: 'Exclusividade do segmento', hint: 'Nenhum concorrente na área', val: 1.50 },
     { id: 'temp', name: 'Mês de temporada', hint: 'Dez a fev, festivais e formaturas', val: 1.30 },
     { id: 'fund', name: 'Cota de fundador', hint: '3 a 5 vagas, contrato de 6 meses ou mais', val: 0.70 },
@@ -286,6 +287,7 @@ tr.master-row td { font-weight: 700; }
     { id: 'ano', name: 'Ano', hint: '0,8333 = paga 10 de 12', val: 0.8333 }
   ];
   var AREAS = ['Áudio', 'Iluminação', 'Vídeo e LED', 'Palco e estrutura', 'Produção', 'Artistas e performance', 'Foto e filmagem', 'Pós-produção', 'Bar e alimentação', 'Segurança e brigada', 'Recepção e promoção', 'Logística e apoio'];
+  var REGS = { nacional: 'Nacional', sudeste: 'Sudeste', sul_centro_oeste: 'Sul e Centro-Oeste', norte_nordeste: 'Norte e Nordeste', duas: 'Duas regiões' };
   var PERIODS = { mes: { label: '1 mês', m: 1 }, tri: { label: 'Trimestre', m: 3 }, sem: { label: 'Semestre', m: 6 }, ano: { label: 'Ano', m: 12 } };
   var KEY = 'alp.calc.patrocinio.v1';
 
@@ -299,9 +301,9 @@ tr.master-row td { font-weight: 700; }
       prop: {
         client: 'Áudio Pro (exemplo)', valid: '15 dias', disc: 0,
         lines: [
-          { lot: 'master', scope: 'todos', area: 'Áudio', ufs: '', seg: false, period: 'ano', temp: 3, fund: true, qty: 1 },
-          { lot: 'post', scope: 'area', area: 'Áudio', ufs: '', seg: false, period: 'mes', temp: 0, fund: true, qty: 4 },
-          { lot: 'lead', scope: 'area', area: 'Áudio', ufs: '', seg: false, period: 'mes', temp: 0, fund: false, qty: 40 }
+          { lot: 'master', scope: 'todos', area: 'Áudio', regiao: 'nacional', seg: false, period: 'ano', temp: 3, fund: true, qty: 1 },
+          { lot: 'post', scope: 'area', area: 'Áudio', regiao: 'sudeste', seg: false, period: 'mes', temp: 0, fund: true, qty: 4 },
+          { lot: 'lead', scope: 'area', area: 'Áudio', regiao: 'nacional', seg: false, period: 'mes', temp: 0, fund: false, qty: 40 }
         ]
       }
     };
@@ -317,6 +319,8 @@ tr.master-row td { font-weight: 700; }
   if (!(S.leadPrice >= 0)) S.leadPrice = D.leadPrice;
   S.prop = S.prop || D.prop;
   S.prop.lines = Array.isArray(S.prop.lines) ? S.prop.lines : [];
+  // Proposta antiga com "área + estados": vira uma área, Nacional
+  S.prop.lines.forEach(function (l) { if (l.scope === 'uf') l.scope = 'area'; if (!REGS[l.regiao]) l.regiao = 'nacional'; });
   if (!(S.master >= 0)) S.master = D.master;
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -334,6 +338,7 @@ tr.master-row td { font-weight: 700; }
   function base(id) { return S.master * (S.pct[id] || 0) / 100; }
   function floorOf(id) { return +S.floor[id] || 0; }
   /* valor de 1 mês (ou 1 post) para um público, já com o piso */
+  function regMul(r) { return r === 'duas' ? S.mul.reg2 : (r && r !== 'nacional' ? S.mul.reg1 : 1); }
   function monthly(id, scopeMul) {
     var v = base(id) * scopeMul, fl = floorOf(id);
     return v < fl ? { v: fl, floored: true } : { v: v, floored: false };
@@ -347,7 +352,7 @@ tr.master-row td { font-weight: 700; }
     }
     var sm = 1, parts = [money(base(l.lot))];
     if (l.scope === 'area') { sm = S.mul.area; parts.push(f2(S.mul.area) + ' área'); }
-    if (l.scope === 'uf') { sm = S.mul.uf; parts.push(f2(S.mul.uf) + ' área+UF'); }
+    if (l.regiao && l.regiao !== 'nacional') { sm *= regMul(l.regiao); parts.push(f2(regMul(l.regiao)) + ' ' + (l.regiao === 'duas' ? 'duas regiões' : 'região')); }
     var mo = monthly(l.lot, sm), v = mo.v;
     if (mo.floored) parts = ['piso ' + money(mo.v)];
     if (l.seg && l.scope !== 'todos') { v *= S.mul.seg; parts.push(f2(S.mul.seg) + ' segmento'); }
@@ -372,7 +377,7 @@ tr.master-row td { font-weight: 700; }
     var bits = [L.name];
     if (l.scope === 'todos') bits.push('todas as áreas');
     if (l.scope === 'area') bits.push(l.area);
-    if (l.scope === 'uf') bits.push(l.area + (l.ufs ? ' · ' + l.ufs.toUpperCase() : ' · estados a definir'));
+    bits.push(REGS[l.regiao] || 'Nacional');
     if (l.seg && l.scope !== 'todos') bits.push('exclusividade do segmento');
     if (L.perPost) bits.push(Math.max(1, Math.round(l.qty || 1)) + ' post(s)');
     else {
@@ -428,9 +433,9 @@ tr.master-row td { font-weight: 700; }
       return '<article class="line" data-i="' + i + '">' + top +
         '<div class="line-fields">' +
           '<div class="field wide"><label for="lot-' + i + '">Lote</label><select id="lot-' + i + '" data-k="lot">' + lotSel + '</select></div>' +
-          '<div class="field"><label for="scope-' + i + '">Público</label><select id="scope-' + i + '" data-k="scope">' + opt('todos', 'Todos', l.scope) + opt('area', 'Uma área', l.scope) + opt('uf', 'Área + estados', l.scope) + '</select></div>' +
+          '<div class="field"><label for="scope-' + i + '">Público</label><select id="scope-' + i + '" data-k="scope">' + opt('todos', 'Todas as áreas', l.scope) + opt('area', 'Uma área', l.scope) + '</select></div>' +
           '<div class="field"><label for="area-' + i + '">Área</label><select id="area-' + i + '" data-k="area"' + (scopeOff ? ' disabled' : '') + '>' + areaSel + '</select></div>' +
-          (l.scope === 'uf' ? '<div class="field"><label for="ufs-' + i + '">Estados</label><input id="ufs-' + i + '" data-k="ufs" value="' + esc(l.ufs) + '" placeholder="SP, RJ"></div>' : '') +
+          '<div class="field"><label for="reg-' + i + '">Onde</label><select id="reg-' + i + '" data-k="regiao">' + Object.keys(REGS).map(function (k) { return opt(k, REGS[k], l.regiao || 'nacional'); }).join('') + '</select></div>' +
           (lt.perPost
             ? '<div class="field"><label for="qty-' + i + '">Quantos posts</label><input id="qty-' + i + '" data-k="qty" inputmode="numeric" value="' + esc(l.qty || 1) + '"></div>'
             : '<div class="field"><label for="period-' + i + '">Período</label><select id="period-' + i + '" data-k="period">' + perSel + '</select></div>' +
@@ -512,10 +517,10 @@ tr.master-row td { font-weight: 700; }
       if (l.lead) return;
       var yr = monthly(l.id, 1).v * 12 * S.mul.ano;
       rows.push('<tr class="' + (l.id === 'master' ? 'master-row' : '') + '"><td>' + esc(l.name) + (l.perPost ? ' <small>por post</small>' : '') + '</td><td class="m">' + f2(S.pct[l.id]) + ' %</td><td class="m">' + money(floorOf(l.id)) + '</td>' +
-        cell(l.id, 1) + cell(l.id, S.mul.area) + cell(l.id, S.mul.uf) + '<td class="m">' + (l.perPost ? '—' : money(yr)) + '</td></tr>');
+        cell(l.id, 1) + cell(l.id, S.mul.area) + cell(l.id, S.mul.reg1) + cell(l.id, S.mul.area * S.mul.reg1) + '<td class="m">' + (l.perPost ? '—' : money(yr)) + '</td></tr>');
       if (l.id === 'tela') {
         var lat = S.master * (100 - S.pct.tela) / 100;
-        rows.push('<tr><td>Laterais no computador <small>só no Master</small></td><td class="m">' + f2(100 - S.pct.tela) + ' %</td><td class="m">—</td><td class="m">' + money(lat) + '</td><td class="m">' + money(lat * S.mul.area) + '</td><td class="m">' + money(lat * S.mul.uf) + '</td><td class="m">' + money(lat * 12 * S.mul.ano) + '</td></tr>');
+        rows.push('<tr><td>Laterais no computador <small>só no Master</small></td><td class="m">' + f2(100 - S.pct.tela) + ' %</td><td class="m">—</td><td class="m">' + money(lat) + '</td><td class="m">' + money(lat * S.mul.area) + '</td><td class="m">' + money(lat * S.mul.reg1) + '</td><td class="m">' + money(lat * S.mul.area * S.mul.reg1) + '</td><td class="m">' + money(lat * 12 * S.mul.ano) + '</td></tr>');
       }
     });
     document.getElementById('refBody').innerHTML = rows.join('');
@@ -544,17 +549,16 @@ tr.master-row td { font-weight: 700; }
     else if (t.dataset.floor) { S.floor[t.dataset.floor] = Math.max(0, parseNum(t.value)); refresh(); }
     else if (t.dataset.lead) { S.leadPrice = Math.max(0, parseNum(t.value)); refresh(); }
     else if (t.dataset.mul) { S.mul[t.dataset.mul] = Math.max(0, parseNum(t.value)); refresh(); }
-    else if (t.closest && t.closest('.line') && (t.dataset.k === 'ufs' || t.dataset.k === 'qty' || t.dataset.k === 'temp')) {
+    else if (t.closest && t.closest('.line') && (t.dataset.k === 'qty' || t.dataset.k === 'temp')) {
       var l = S.prop.lines[+t.closest('.line').dataset.i];
-      if (t.dataset.k === 'ufs') l.ufs = t.value;
-      else l[t.dataset.k] = Math.max(0, Math.round(parseNum(t.value)));
+      l[t.dataset.k] = Math.max(0, Math.round(parseNum(t.value)));
       refresh();
     }
   });
   linesEl.addEventListener('change', function (e) {
     var t = e.target, box = t.closest('.line'); if (!box || !t.dataset.k) return;
     var l = S.prop.lines[+box.dataset.i], k = t.dataset.k;
-    if (k === 'ufs' || k === 'qty' || k === 'temp') return;
+    if (k === 'qty' || k === 'temp') return;
     var wasLead = lot(l.lot).lead;
     l[k] = t.type === 'checkbox' ? t.checked : t.value;
     if (k === 'lot' && lot(l.lot).lead !== wasLead) l.qty = lot(l.lot).lead ? 40 : 1;
@@ -570,7 +574,7 @@ tr.master-row td { font-weight: 700; }
   });
   document.querySelector('.add').addEventListener('click', function (e) {
     var id = e.target.dataset.add; if (!id) return;
-    S.prop.lines.push({ lot: id, scope: (id === 'master' || id === 'tela') ? 'todos' : 'area', area: 'Áudio', ufs: '', seg: false, period: 'mes', temp: 0, fund: false, qty: id === 'lead' ? 40 : 1 });
+    S.prop.lines.push({ lot: id, scope: (id === 'master' || id === 'tela') ? 'todos' : 'area', area: 'Áudio', regiao: 'nacional', seg: false, period: 'mes', temp: 0, fund: false, qty: id === 'lead' ? 40 : 1 });
     renderLines(); refresh();
   });
   document.getElementById('clientIn').value = S.prop.client || '';
@@ -592,7 +596,7 @@ tr.master-row td { font-weight: 700; }
   document.getElementById('resetMul').addEventListener('click', function () { S.mul = defaults().mul; renderSettings(); refresh(); });
 
   function proposalText() {
-    var t = totals(), out = ['PROPOSTA DE PATROCÍNIO · CONTROLE DE FREELAS'];
+    var t = totals(), out = ['PROPOSTA DE PATROCÍNIO · CONTROLE & FREELA'];
     if (S.prop.client) out.push('Para: ' + S.prop.client);
     out.push('');
     var n = 0;

@@ -97,7 +97,7 @@ para mandar por e-mail ou WhatsApp.
 | `nome` | Sim | Nome da marca |
 | `cota` | Sim | `oferecimento` ou `apoio` |
 | `areas` | Sim | `"todas"` (global) ou a lista de áreas: `audio`, `iluminacao`, `video_led`, `palco`, `producao`, `artistas`, `foto_filmagem`, `pos_producao`, `bar_alimentacao`, `seguranca` e as demais do Anexo A do PRD |
-| `ufs` | Não | Limita a campanha a estados, por exemplo `["SP", "RJ"]`. Só aparece para quem informou o estado no perfil |
+| `regioes` | Não | Limita a campanha a regiões de patrocínio: `"sudeste"` (SP, RJ, MG, ES), `"sul_centro_oeste"` (PR, SC, RS, DF, GO, MT, MS) e `"norte_nordeste"` (os 16 estados do Norte e do Nordeste). Sem o campo, ou com as três, é Nacional. Só aparece para quem informou o estado no perfil. O antigo `ufs` (estados soltos) ainda funciona, mas a venda é por região: assim nenhum estado fica sem patrocínio |
 | `frase` | Não | Chamada do cartão, até 90 letras |
 | `botao` | Não | Texto do botão. Sem ele, fica "Conhecer" |
 | `link` | Não | Endereço que abre ao tocar. Precisa começar com `https://` |

@@ -470,7 +470,7 @@ export const relatorioDePatrocinio = (p: PatrocinioAdmin): string => {
 export type StatusPedido = 'novo' | 'respondido' | 'arquivado';
 export interface PedidoPatrocinio {
     id: string; empresa: string; contato: string; whatsapp: string; email: string; site: string;
-    interesse: { lotes?: string[]; publico?: 'todos' | 'area' | 'uf'; areas?: string[]; ufs?: string[]; periodo?: string; inicio?: string };
+    interesse: { lotes?: string[]; publico?: 'todos' | 'area' | 'uf'; areas?: string[]; regioes?: string[]; ufs?: string[]; periodo?: string; inicio?: string };
     frase: string; cor: string; mensagem: string; tem_logo: boolean; tem_arte: boolean;
     status: StatusPedido; criado_em: number; respondido_em: number | null;
 }

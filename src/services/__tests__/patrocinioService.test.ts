@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     Patrocinador, apareceParaPerfil, escolherApoios, escolherOferecimento, filaDeRevezamento, lerLista,
-    linkDoPatrocinador, noAr, normalizarPatrocinador, patrocinadoresDoUsuario,
+    linkDoPatrocinador, noAr, normalizarPatrocinador, patrocinadoresDoUsuario, REGIOES_PATROCINIO, regiaoDaUf,
 } from '../patrocinioService';
 
 const p = (extra: Partial<Patrocinador>): Patrocinador => ({ id: 'marca', nome: 'Marca', cota: 'oferecimento', areas: 'todas', peso: 1, ...extra });
@@ -24,6 +24,25 @@ describe('quem vê cada patrocinador', () => {
         expect(apareceParaPerfil(paulista, som)).toBe(true);
         expect(apareceParaPerfil(paulista, bar)).toBe(false);
         expect(apareceParaPerfil(paulista, { areas: ['audio'], uf: '' })).toBe(false);
+    });
+    it('campanha por região: o estado do perfil decide, e as 3 regiões juntas são Nacional', () => {
+        const sudeste = p({ regioes: ['sudeste'] });
+        expect(apareceParaPerfil(sudeste, som)).toBe(true); // SP
+        expect(apareceParaPerfil(sudeste, { areas: ['audio'], uf: 'BA' })).toBe(false);
+        expect(apareceParaPerfil(sudeste, { areas: ['audio'], uf: '' })).toBe(false);
+        const norteNordeste = p({ regioes: ['norte_nordeste'] });
+        expect(apareceParaPerfil(norteNordeste, { areas: ['audio'], uf: 'am' })).toBe(true);
+        expect(apareceParaPerfil(p({ regioes: ['sul_centro_oeste'] }), { areas: ['audio'], uf: 'DF' })).toBe(true);
+        const todas = normalizarPatrocinador({ id: 'x', nome: 'X', cota: 'apoio', areas: 'todas', regioes: ['sudeste', 'sul_centro_oeste', 'norte_nordeste', 'marte'] });
+        expect(todas?.regioes).toBeUndefined();
+        expect(normalizarPatrocinador({ id: 'y', nome: 'Y', cota: 'apoio', areas: 'todas', regioes: ['sudeste', 'marte', 'sudeste'] })?.regioes).toEqual(['sudeste']);
+    });
+    it('todo estado pertence a exatamente uma região', () => {
+        const ufs = REGIOES_PATROCINIO.flatMap(r => [...r.ufs]);
+        expect(ufs.length).toBe(27);
+        expect(new Set(ufs).size).toBe(27);
+        expect(regiaoDaUf('rj')).toBe('sudeste');
+        expect(regiaoDaUf('XX')).toBeNull();
     });
     it('respeita o período da campanha, com os dois dias incluídos', () => {
         const campanha = p({ inicio: '2026-12-01', fim: '2026-12-31' });

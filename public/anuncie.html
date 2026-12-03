@@ -193,7 +193,11 @@
         .opcoes label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d1d5db; border-radius: 99px; padding: 6px 12px; font-size: 14px; cursor: pointer; background: #fff; }
         .opcoes label:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); color: var(--violet); font-weight: 700; }
         .opcoes input { accent-color: var(--violet); }
-        .opcoes.ufs label { padding: 4px 9px; font-size: 13px; }
+        .opcoes label small { color: var(--muted); font-weight: 400; font-size: 12px; }
+        .regioes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 14px; }
+        .regiao { background: var(--soft-2); border-radius: 14px; padding: 12px 14px; }
+        .regiao b { display: block; }
+        .regiao span { color: var(--muted); font-size: 13px; }
         .aceite { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); margin: 4px 0 16px; }
         .aceite input { margin-top: 4px; accent-color: var(--violet); }
         .escondido { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
@@ -263,7 +267,12 @@
                         <div class="txt">
                             <h3><span class="num">2</span>Para todos ou só para a sua área <span class="status on">No ar</span></h3>
                             <p>O cartão de oferecimento pode falar com todos os profissionais ou só com a área da sua marca. No nicho, cada profissional vê a marca que tem a ver com o trabalho dele: o técnico de som vê o fabricante de microfones, a bartender vê a distribuidora de bebidas.</p>
-                            <p>A campanha também pode ser limitada a alguns estados. Quando combinada, a exclusividade garante que nenhum concorrente apareça na mesma área durante o período.</p>
+                            <p>Também dá para escolher onde: Nacional (o Brasil inteiro) ou uma das três regiões de patrocínio. Quando combinada, a exclusividade garante que nenhum concorrente apareça na mesma área durante o período.</p>
+                            <div class="regioes">
+                                <div class="regiao"><b>Sudeste</b><span>SP, RJ, MG e ES</span></div>
+                                <div class="regiao"><b>Sul e Centro-Oeste</b><span>PR, SC, RS, DF, GO, MT e MS</span></div>
+                                <div class="regiao"><b>Norte e Nordeste</b><span>Os 16 estados do Norte e do Nordeste</span></div>
+                            </div>
                         </div>
                     </article>
 
@@ -328,7 +337,7 @@
                     <article class="passo largo">
                         <div class="txt">
                             <h3><span class="num">7</span>Selo e painel do patrocinador <span class="status soon">Em implantação</span></h3>
-                            <p>Todo patrocinador ganha um selo no perfil e nos posts, conforme a cota (Master, por área ou Apoiador), e uma tela própria para acompanhar exibições, toques, interessados, faturas e o público alcançado por área e estado. O painel mostra números somados: nunca quem viu, pessoa por pessoa.</p>
+                            <p>Todo patrocinador ganha um selo no perfil e nos posts, conforme a cota (Master, por área ou Apoiador), e uma tela própria para acompanhar exibições, toques, interessados, faturas e o público alcançado por área e região. O painel mostra números somados: nunca quem viu, pessoa por pessoa.</p>
                         </div>
                     </article>
                 </div>
@@ -337,7 +346,7 @@
             <section class="bloco">
                 <span class="etq">Resumo</span>
                 <h2>Cada plano e onde ele aparece</h2>
-                <p class="sub">Para todas as áreas ou para uma área, por mês, trimestre, semestre ou ano. Os valores vão na proposta. Em todos os planos: relatório de exibições e toques, link marcado para o Google Analytics e campanha que entra e sai do ar nas datas combinadas.</p>
+                <p class="sub">Para todas as áreas ou para uma área, Nacional ou por região, por mês, trimestre, semestre ou ano. Os valores vão na proposta. Em todos os planos: relatório de exibições e toques, link marcado para o Google Analytics e campanha que entra e sai do ar nas datas combinadas.</p>
                 <div class="rolar">
                     <table class="matriz">
                         <thead><tr><th>Plano</th><th>Topo A</th><th>Cartão B</th><th>Rodapé C</th><th>Laterais</th><th>Mural</th><th>Fatura</th><th>Selo</th><th>Painel</th></tr></thead>
@@ -403,11 +412,18 @@
                                     <div class="opcoes" id="publico">
                                         <label><input type="radio" name="publico" value="todos" checked> Todas as áreas</label>
                                         <label><input type="radio" name="publico" value="area"> Algumas áreas</label>
-                                        <label><input type="radio" name="publico" value="uf"> Áreas em alguns estados</label>
                                     </div>
                                 </div>
                                 <div class="campo inteiro" id="areasCampo" hidden><span class="rot2">Áreas</span><div class="opcoes" id="areas"></div></div>
-                                <div class="campo inteiro" id="ufsCampo" hidden><span class="rot2">Estados</span><div class="opcoes ufs" id="ufs"></div></div>
+                                <div class="campo inteiro">
+                                    <span class="rot2">Onde</span>
+                                    <div class="opcoes" id="regioes">
+                                        <label><input type="checkbox" value="nacional" checked> Nacional <small>o Brasil inteiro</small></label>
+                                        <label><input type="checkbox" value="sudeste"> Sudeste <small>SP, RJ, MG, ES</small></label>
+                                        <label><input type="checkbox" value="sul_centro_oeste"> Sul e Centro-Oeste <small>PR, SC, RS, DF, GO, MT, MS</small></label>
+                                        <label><input type="checkbox" value="norte_nordeste"> Norte e Nordeste <small>16 estados</small></label>
+                                    </div>
+                                </div>
                                 <div class="campo"><label for="periodo">Período</label>
                                     <select id="periodo"><option value="nao_sei">Ainda não sei</option><option value="mes">1 mês</option><option value="trimestre">Trimestre</option><option value="semestre">Semestre</option><option value="ano">Ano</option></select></div>
                                 <div class="campo"><label for="inicio">Começo desejado</label><input type="date" id="inicio"></div>
@@ -475,7 +491,7 @@
     var AREAS = [['audio', 'Áudio'], ['iluminacao', 'Iluminação'], ['video_led', 'Vídeo e LED'], ['palco', 'Palco e estrutura'], ['producao', 'Produção'],
         ['artistas', 'Artistas e performance'], ['foto_filmagem', 'Foto e filmagem'], ['pos_producao', 'Pós-produção'], ['bar_alimentacao', 'Bar e alimentação'],
         ['seguranca', 'Segurança e brigada'], ['recepcao', 'Recepção e promoção'], ['logistica', 'Logística e apoio']];
-    var UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+    var REGIOES = { sudeste: 'Sudeste', sul_centro_oeste: 'Sul e Centro-Oeste', norte_nordeste: 'Norte e Nordeste' };
     var API = 'api/index.php?r=patro/pedido';
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -538,16 +554,29 @@
     var modo = 'cartao';
 
     $('areas').innerHTML = AREAS.map(function (a) { return '<label><input type="checkbox" value="' + a[0] + '"> ' + a[1] + '</label>'; }).join('');
-    $('ufs').innerHTML = UFS.map(function (u) { return '<label><input type="checkbox" value="' + u + '"> ' + u + '</label>'; }).join('');
 
     function marcados(id) { return Array.prototype.map.call(document.querySelectorAll('#' + id + ' input:checked'), function (i) { return i.value; }); }
     function publico() { var r = document.querySelector('#publico input:checked'); return r ? r.value : 'todos'; }
+    // Onde: Nacional ou as regiões. Marcar uma região tira o Nacional; marcar o Nacional (ou as 3 regiões) volta ao Brasil inteiro.
+    function regioes() { return marcados('regioes').filter(function (r) { return r !== 'nacional'; }); }
+    $('regioes').addEventListener('change', function (e) {
+        var caixas = document.querySelectorAll('#regioes input');
+        var nacional = caixas[0];
+        if (e.target === nacional || regioes().length === 0 || regioes().length === 3) {
+            caixas.forEach(function (c) { c.checked = c === nacional; });
+        } else {
+            nacional.checked = false;
+        }
+        desenhar();
+    });
 
     function desenhar() {
         var nome = $('empresa').value.trim() || 'Sua marca';
         var areas = marcados('areas');
+        var regs = regioes();
         var tag = 'Oferecimento · ' + (publico() === 'todos' || !areas.length ? 'todas as áreas'
-            : areas.map(function (v) { return AREAS.filter(function (a) { return a[0] === v; })[0][1]; }).slice(0, 2).join(', ') + (areas.length > 2 ? '…' : ''));
+            : areas.map(function (v) { return AREAS.filter(function (a) { return a[0] === v; })[0][1]; }).slice(0, 2).join(', ') + (areas.length > 2 ? '…' : ''))
+            + (regs.length ? ' · ' + regs.map(function (r) { return REGIOES[r]; }).join(' + ') : '');
         var cor = $('cor').value;
         var minha = { tag: tag, name: nome, ph: $('frase').value.trim() || 'A frase da sua marca aparece aqui.', bt: $('botaoTxt').value.trim() || 'Conhecer', c: cor, logo: img.logo, arte: img.arte };
         var outra = { tag: 'Oferecimento', name: 'Outra marca', ph: '', bt: 'Conhecer', c: '#94a3b8' };
@@ -571,7 +600,6 @@
     $('publico').addEventListener('change', function () {
         var p = publico();
         $('areasCampo').hidden = p === 'todos';
-        $('ufsCampo').hidden = p !== 'uf';
         desenhar();
     });
 
@@ -624,7 +652,7 @@
             empresa: empresa, contato: $('contato').value.trim(), whatsapp: wa, email: em, site: site,
             frase: $('frase').value.trim(), cor: $('cor').value, mensagem: $('mensagem').value.trim(),
             logo: img.logo, arte: img.arte, aceite: true, site_web: $('site_web').value,
-            interesse: { lotes: marcados('lotes'), publico: publico(), areas: marcados('areas'), ufs: marcados('ufs'), periodo: $('periodo').value, inicio: $('inicio').value }
+            interesse: { lotes: marcados('lotes'), publico: publico(), areas: marcados('areas'), regioes: regioes(), periodo: $('periodo').value, inicio: $('inicio').value }
         };
         var btn = $('enviar');
         btn.disabled = true; btn.textContent = 'Enviando…';

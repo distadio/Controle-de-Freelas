@@ -1,4 +1,4 @@
-# Controle de Freelas — apresentação para patrocinadores
+# Controle & Freela — apresentação para patrocinadores
 
 **O app de quem faz o evento acontecer.**
 Agenda, cachês, cobrança e MEI na palma da mão do técnico, do produtor e do artista — e, ao
@@ -19,7 +19,7 @@ entre o bloco de notas, o WhatsApp, a planilha e a memória — e dinheiro se pe
 Ao mesmo tempo, cursos, vagas, freelas e lançamentos do setor chegam por grupos e perfis
 genéricos, misturados com tudo, e raramente para a pessoa certa.
 
-## 2. O que o Controle de Freelas é
+## 2. O que o Controle & Freela é
 
 Um aplicativo gratuito, pensado para o celular, que funciona em três camadas:
 
@@ -106,7 +106,7 @@ dos freelas que a pessoa já lançou. São doze áreas:
 | Recepção e promoção | Recepcionista, promotor, credenciamento, cerimonialista |
 | Logística e apoio | Motorista, técnico de gerador, montagem e decoração |
 
-**É isso que nenhuma mídia genérica oferece:** falar com "os técnicos de áudio de São Paulo",
+**É isso que nenhuma mídia genérica oferece:** falar com "os técnicos de áudio do Sudeste",
 e não com um público anônimo.
 
 ## 7. Como a sua marca aparece
@@ -117,7 +117,7 @@ abre o app.
 | Espaço | Onde | Quem vê |
 |---|---|---|
 | **Oferecimento global** | Cartão principal da abertura, com logo, frase, arte e botão para o seu site | Todos os profissionais |
-| **Oferecimento de nicho** | O mesmo cartão | Só quem trabalha na área da sua marca (e, se quiser, só em alguns estados) |
+| **Oferecimento de nicho** | O mesmo cartão | Só quem trabalha na área da sua marca, Nacional ou uma região (Sudeste; Sul e Centro-Oeste; Norte e Nordeste) |
 | **Apoio** | Faixa de marcas logo abaixo do cartão | Todos ou por área |
 | **Post patrocinado** | Destaque no topo do Mural, marcado como "Patrocinado" | A área do post, com a lista de interessados |
 
@@ -184,7 +184,7 @@ Para colocar a marca no ar precisamos de:
 | Arte do cartão (opcional) | 1200 × 800 px |
 | Frase | Até 90 caracteres |
 | Botão e link | Texto do botão e endereço de destino |
-| Público e período | Todas as áreas ou quais, estados (se houver), datas de início e fim |
+| Público e período | Todas as áreas ou quais, Nacional ou a região, datas de início e fim |
 
 A marca entra no ar em poucos minutos depois de aprovada.
 
@@ -192,4 +192,4 @@ A marca entra no ar em poucos minutos depois de aprovada.
 atuais de audiência e uma proposta.
 
 > _[Preencher antes de enviar: número de usuários ativos, aberturas por mês, distribuição por
-> área e por estado, valores das cotas e contato.]_
+> área e por região, valores das cotas e contato.]_

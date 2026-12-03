@@ -275,7 +275,7 @@ try {
     const pedidoDe = (extra = {}) => ({
         empresa: 'Áudio Pro', contato: 'Marina', whatsapp: '(11) 91234-5678', email: 'marina@audio.pro', site: 'https://audio.pro',
         frase: 'Sistemas sem fio para técnicos.', cor: '#0EA5E9', mensagem: 'Queremos exclusividade em Áudio.', aceite: true,
-        interesse: { lotes: ['cartao', 'post', 'inventado'], publico: 'uf', areas: ['audio', 'nao-existe'], ufs: ['SP', 'XX'], periodo: 'trimestre', inicio: '2027-01-10' },
+        interesse: { lotes: ['cartao', 'post', 'inventado'], publico: 'area', areas: ['audio', 'nao-existe'], regioes: ['norte_nordeste', 'marte'], periodo: 'trimestre', inicio: '2027-01-10' },
         ...extra,
     });
     r = await chamar('patro/pedido', { corpo: pedidoDe({ empresa: ' ' }) });
@@ -302,7 +302,7 @@ try {
         confere('admin vê o pedido limpo', r.ok && r.pedidos.length === 1 && p.empresa === 'Áudio Pro' && p.whatsapp === '11912345678' && p.cor === '#0ea5e9'
             && p.tem_logo === true && p.tem_arte === false && p.status === 'novo'
             && JSON.stringify(p.interesse.lotes) === '["cartao","post"]' && JSON.stringify(p.interesse.areas) === '["audio"]'
-            && JSON.stringify(p.interesse.ufs) === '["SP"]' && p.interesse.periodo === 'trimestre' && p.interesse.inicio === '2027-01-10', JSON.stringify(p));
+            && JSON.stringify(p.interesse.regioes) === '["norte_nordeste"]' && p.interesse.ufs === undefined && p.interesse.periodo === 'trimestre' && p.interesse.inicio === '2027-01-10', JSON.stringify(p));
     }
     r = await chamar(`admin/pedido-imagem?id=${pedidoId}&tipo=logo`, { token: admin.token });
     confere('admin baixa o logo', r.ok && r.imagem === pngDataUrl(40, 20), (r.imagem || '').slice(0, 40));
@@ -319,8 +319,15 @@ try {
     confere('apagar leva o pedido e o logo', r.ok && (await chamar('admin/pedidos?arquivados=1', { token: admin.token })).pedidos.length === 0
         && !readdirSync(join(dados, 'pedidos')).some(f => f.startsWith(pedidoId)));
     confere('pedido inexistente = 404', (await chamar('admin/pedido', { token: admin.token, corpo: { id: 'a'.repeat(16), status: 'novo' } })).status === 404);
+    r = await chamar('patro/pedido', { corpo: pedidoDe({ interesse: { publico: 'area', areas: [], regioes: ['sudeste', 'sul_centro_oeste', 'norte_nordeste'] } }) });
+    {
+        const lista = (await chamar('admin/pedidos', { token: admin.token })).pedidos || [];
+        const p = lista.find(x => x.id === r.id) || {};
+        confere('as 3 regiões juntas viram Nacional e área vazia vira todas', r.ok && JSON.stringify(p.interesse?.regioes) === '[]' && p.interesse?.publico === 'todos', JSON.stringify(p.interesse));
+        await chamar('admin/pedido', { token: admin.token, corpo: { id: r.id, apagar: true } });
+    }
     let ultimoPedido = 200;
-    for (let i = 0; i < 6; i++) ultimoPedido = (await chamar('patro/pedido', { corpo: pedidoDe({ empresa: `Marca ${i}` }) })).status;
+    for (let i = 0; i < 5; i++) ultimoPedido = (await chamar('patro/pedido', { corpo: pedidoDe({ empresa: `Marca ${i}` }) })).status;
     confere('limite diário de pedidos por visitante', ultimoPedido === 429, String(ultimoPedido));
 
     // ---- LinkedIn e Instagram no perfil

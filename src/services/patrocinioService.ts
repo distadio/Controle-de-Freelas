@@ -10,12 +10,24 @@ import { urlDoSite } from './nativoService';
 
 export type Cota = 'oferecimento' | 'apoio';
 
+// O Brasil em 3 regiões de patrocínio, juntando estados para nenhum ficar sem marca.
+// Sem região = Nacional (o Brasil inteiro).
+export const REGIOES_PATROCINIO = [
+    { id: 'sudeste', nome: 'Sudeste', ufs: ['SP', 'RJ', 'MG', 'ES'] },
+    { id: 'sul_centro_oeste', nome: 'Sul e Centro-Oeste', ufs: ['PR', 'SC', 'RS', 'DF', 'GO', 'MT', 'MS'] },
+    { id: 'norte_nordeste', nome: 'Norte e Nordeste', ufs: ['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO', 'AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'] },
+] as const;
+export type RegiaoPatrocinio = typeof REGIOES_PATROCINIO[number]['id'];
+export const regiaoDaUf = (uf: string): RegiaoPatrocinio | null =>
+    REGIOES_PATROCINIO.find(r => (r.ufs as readonly string[]).includes(uf.toUpperCase()))?.id ?? null;
+
 export interface Patrocinador {
     id: string;                  // letras minúsculas, números e hífen (aparece no relatório)
     nome: string;
     cota: Cota;
     areas: string[] | 'todas';   // 'todas' = global
-    ufs?: string[];              // opcional: só para quem é destes estados
+    regioes?: RegiaoPatrocinio[]; // opcional: só para quem é destas regiões (sem o campo = Nacional)
+    ufs?: string[];              // antigo: só para quem é destes estados (use regioes)
     frase?: string;              // chamada curta do cartão
     botao?: string;              // texto do botão (padrão: "Conhecer")
     link?: string;               // https://...
@@ -51,12 +63,18 @@ export const normalizarPatrocinador = (bruto: unknown): Patrocinador | null => {
         : Array.isArray(b.areas) ? b.areas.filter((a): a is string => typeof a === 'string' && !!a.trim()).map(a => a.trim()) : [];
     if (areas !== 'todas' && areas.length === 0) return null;
     const ufs = Array.isArray(b.ufs) ? b.ufs.filter((u): u is string => typeof u === 'string' && /^[A-Za-z]{2}$/.test(u)).map(u => u.toUpperCase()) : [];
+    const ids = REGIOES_PATROCINIO.map(r => r.id) as string[];
+    const regioes = Array.isArray(b.regioes)
+        ? [...new Set(b.regioes.filter((r): r is RegiaoPatrocinio => typeof r === 'string' && ids.includes(r)))]
+        : [];
     const peso = Math.round(Number(b.peso));
     return {
         id,
         nome,
         cota: b.cota === 'oferecimento' ? 'oferecimento' : 'apoio',
         areas,
+        // As 3 regiões juntas = Nacional
+        ...(regioes.length && regioes.length < REGIOES_PATROCINIO.length ? { regioes } : {}),
         ...(ufs.length ? { ufs } : {}),
         frase: texto(b.frase, 90) || undefined,
         botao: texto(b.botao, 24) || undefined,
@@ -87,9 +105,16 @@ export const ehGlobal = (p: Patrocinador): boolean => p.areas === 'todas';
 export const noAr = (p: Patrocinador, hoje: string): boolean =>
     (!p.inicio || p.inicio <= hoje) && (!p.fim || hoje <= p.fim);
 
-// Global: todo mundo. De nicho: só quem tem a área no perfil (e o estado, se a campanha for regional).
+// Global: todo mundo. De nicho: só quem tem a área no perfil. Regional: só quem é da região
+// (pelo estado do perfil; quem não informou o estado vê só as campanhas nacionais).
 export const apareceParaPerfil = (p: Patrocinador, perfil: Pick<Perfil, 'areas' | 'uf'> | null): boolean => {
-    if (p.ufs && !(perfil?.uf && p.ufs.includes(perfil.uf))) return false;
+    if (p.regioes || p.ufs) {
+        const uf = (perfil?.uf || '').toUpperCase();
+        const regiao = uf ? regiaoDaUf(uf) : null;
+        const pelaRegiao = !!regiao && !!p.regioes?.includes(regiao);
+        const peloEstado = !!uf && !!p.ufs?.includes(uf);
+        if (!pelaRegiao && !peloEstado) return false;
+    }
     if (p.areas === 'todas') return true;
     return !!perfil && p.areas.some(a => perfil.areas.includes(a));
 };

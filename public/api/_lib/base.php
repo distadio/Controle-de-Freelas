@@ -31,6 +31,8 @@ const CF_TIPOS_POST = ['curso', 'workshop', 'vaga', 'freela', 'novidade', 'comun
 // Pedidos de patrocínio: os espaços e os períodos que a página "Anuncie" oferece
 const CF_LOTES = ['master', 'tela', 'cartao', 'marca_dagua', 'rodape', 'fatura', 'post', 'pacote'];
 const CF_PERIODOS = ['mes', 'trimestre', 'semestre', 'ano', 'nao_sei'];
+// O Brasil em 3 regiões de patrocínio (nenhuma = Nacional). A mesma lista do app (patrocinioService).
+const CF_REGIOES = ['sudeste', 'sul_centro_oeste', 'norte_nordeste'];
 const CF_UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
     'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 

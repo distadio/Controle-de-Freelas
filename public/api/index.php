@@ -915,12 +915,15 @@ function rota_patro_pedido(): void
         cf_erro(400, 'aceite', 'Confirme que podemos usar o contato para enviar a proposta.');
     }
     $i = is_array($corpo['interesse'] ?? null) ? $corpo['interesse'] : [];
-    $publico = in_array($i['publico'] ?? '', ['todos', 'area', 'uf'], true) ? $i['publico'] : 'todos';
+    // Público: todas as áreas ou algumas; onde: Nacional (nenhuma região) ou até 2 das 3 regiões
+    $publico = in_array($i['publico'] ?? '', ['area', 'uf'], true) ? 'area' : 'todos';
+    $areas = $publico === 'area' ? array_slice(cf_lista($i['areas'] ?? [], CF_AREAS), 0, 12) : [];
+    $regioes = cf_lista($i['regioes'] ?? [], CF_REGIOES);
     $interesse = [
         'lotes' => cf_lista($i['lotes'] ?? [], CF_LOTES),
-        'publico' => $publico,
-        'areas' => $publico === 'todos' ? [] : array_slice(cf_lista($i['areas'] ?? [], CF_AREAS), 0, 12),
-        'ufs' => $publico === 'uf' ? cf_lista($i['ufs'] ?? [], CF_UFS) : [],
+        'publico' => $areas ? 'area' : 'todos',
+        'areas' => $areas,
+        'regioes' => count($regioes) === count(CF_REGIOES) ? [] : $regioes,
         'periodo' => in_array($i['periodo'] ?? '', CF_PERIODOS, true) ? $i['periodo'] : 'nao_sei',
         'inicio' => cf_data($i['inicio'] ?? '') ?? '',
     ];
