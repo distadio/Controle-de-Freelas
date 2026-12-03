@@ -135,6 +135,10 @@ function rota_entrar(): void
     $u = $q->fetch();
     $admin = cf_eh_admin_email($identidade['email']);
     $novo = !$u;
+    // Login que veio junto com o do backup: entra na conta que já existe, mas não cria uma nova
+    if ($novo && !empty($corpo['so_existente'])) {
+        cf_erro(404, 'sem_conta', 'Ainda não há conta para este login.');
+    }
     if ($novo) {
         $db->prepare('INSERT INTO usuarios (google_sub, email, nome, foto, papel, criado_em, visto_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([$identidade['sub'], $identidade['email'], $identidade['nome'], $identidade['foto'], $admin ? 'admin' : 'usuario', $agora, $agora]);

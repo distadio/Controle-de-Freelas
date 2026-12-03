@@ -248,8 +248,9 @@ type RespostaEntrar = { token: string; usuario: UsuarioConta; perfil: Perfil | n
 
 const concluirEntrada = (r: RespostaEntrar) => { guardarToken(r.token); return r; };
 
-export const entrarComGoogle = async (accessToken: string) =>
-    concluirEntrada(await api<RespostaEntrar>('entrar', { corpo: { access_token: accessToken }, semToken: true }));
+// soExistente: só entra se a conta já existir (não cria conta para quem apenas conectou o backup)
+export const entrarComGoogle = async (accessToken: string, soExistente = false) =>
+    concluirEntrada(await api<RespostaEntrar>('entrar', { corpo: { access_token: accessToken, ...(soExistente ? { so_existente: true } : {}) }, semToken: true }));
 
 // Só existe no servidor de desenvolvimento (na hospedagem o servidor recusa)
 export const entrarTeste = async (email: string, nome: string) =>

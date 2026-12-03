@@ -120,6 +120,11 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                     </div>
                 )}
 
+                {/* Entrar vem primeiro: quem já tem conta recebe o perfil preenchido e não digita nada à toa */}
+                {conta.disponivel && !conta.usuario && (
+                    <EntrarNaConta onEntrou={aoEntrar} motivo="Comece por aqui. Se você já tem conta, seu perfil vem preenchido; se não tem, ela é criada agora e o mesmo login já liga o backup no seu Google Drive." />
+                )}
+
                 <div data-dica="Diz se você faz freelas, se contrata e divulga para o setor, ou os dois.">
                     <span className={labelClass}>Como você usa o app?</span>
                     <div className="grid grid-cols-2 gap-2">
@@ -242,10 +247,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                             Seu perfil fica salvo neste aparelho. A conta (para publicar no Mural e fazer contatos) não está disponível no momento.
                         </p>
                     ) : !conta.usuario ? (
-                        <>
-                            <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente.</p>
-                            <EntrarNaConta onEntrou={aoEntrar} />
-                        </>
+                        <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente. Para entrar, use o botão "Entrar com Google" no topo desta tela.</p>
                     ) : (
                         <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
                             <div className="flex items-center gap-3">

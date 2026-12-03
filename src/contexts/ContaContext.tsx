@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import type { Perfil } from '../services/perfilService';
-import { pedirTokenIdentidade } from '../services/googleService';
+import { pedirTokenCompleto, tokenGoogleValido, EVENTO_GOOGLE_CONECTADO } from '../services/googleService';
 import {
     UsuarioConta, AvisosConta, ErroApi, EVENTO_SESSAO_ENCERRADA,
     estadoServidor, entrarComGoogle, entrarTeste, sairDaConta, buscarEu, excluirConta, tokenConta, esquecerToken,
@@ -52,6 +52,7 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const [entrando, setEntrando] = useState(false);
     const [carregada, setCarregada] = useState(false);
     const ativo = useRef(true);
+    const ocupado = useRef(false); // um login em andamento: não começa outro por cima
 
     const setUsuario = useCallback((u: UsuarioConta | null) => {
         setUsuarioState(u);
@@ -119,15 +120,47 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
     }, [atualizar, setUsuario]);
 
+    // Um login só: a mesma janela do Google conecta a conta do app, o backup e a agenda
     const entrar = useCallback(async (dicaEmail?: string): Promise<ResultadoEntrar> => {
         setEntrando(true);
-        const token = await pedirTokenIdentidade(dicaEmail);
-        if (!token) {
-            setEntrando(false);
-            return { ok: false, cancelado: true, mensagem: 'O login do Google não foi concluído. Tente de novo.' };
+        ocupado.current = true;
+        try {
+            const token = await pedirTokenCompleto(dicaEmail);
+            if (!token) {
+                setEntrando(false);
+                return { ok: false, cancelado: true, mensagem: 'O login do Google não foi concluído. Tente de novo.' };
+            }
+            return await concluir(() => entrarComGoogle(token));
+        } finally {
+            ocupado.current = false;
         }
-        return concluir(() => entrarComGoogle(token));
     }, [concluir]);
+
+    // Conectou o Google por outro caminho (foto no topo, backup) ou o aparelho lembrou o login:
+    // quem já tem conta no app entra nela junto. Quem nunca criou conta continua sem.
+    const entrarJunto = useCallback(async (tokenGoogle: string) => {
+        if (ocupado.current || tokenConta()) return;
+        ocupado.current = true;
+        try {
+            const r = await entrarComGoogle(tokenGoogle, true);
+            if (!ativo.current) return;
+            setUsuario(r.usuario);
+            setPerfilDoServidor(r.perfil);
+            setCarregada(true);
+            atualizar();
+        } catch { /* sem conta ainda, ou sem rede: fica como está */ } finally {
+            ocupado.current = false;
+        }
+    }, [atualizar, setUsuario]);
+
+    useEffect(() => {
+        if (!disponivel) return;
+        const guardado = tokenGoogleValido();
+        if (guardado && window.gapi?.client?.getToken?.()) entrarJunto(guardado);
+        const aoConectar = (e: Event) => { const t = (e as CustomEvent<string>).detail; if (t) entrarJunto(t); };
+        window.addEventListener(EVENTO_GOOGLE_CONECTADO, aoConectar);
+        return () => window.removeEventListener(EVENTO_GOOGLE_CONECTADO, aoConectar);
+    }, [disponivel, entrarJunto]);
 
     const entrarComoTeste = useCallback((email: string, nome: string) => {
         setEntrando(true);
