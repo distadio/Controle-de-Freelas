@@ -8,15 +8,18 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https'
   },
+  android: {
+    // Android 15+ desenha o app atrás das barras do sistema: isto mantém o app entre elas
+    adjustMarginsForEdgeToEdge: 'auto',
+  },
   plugins: {
     LocalNotifications: {
       iconColor: '#FFBF05',
     },
-    GoogleAuth: {
-      scopes: ["profile", "email", "https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/calendar.app.created"],
-      serverClientId: "165800758744-iagdlnets04qum5939s8bnpomqk1v4hm.apps.googleusercontent.com",
-      forceCodeForRefreshToken: true
-    }
+    // Login nativo: só o Google entra no pacote (sem o componente do Facebook, que traria permissões de anúncio)
+    SocialLogin: {
+      providers: { google: true, facebook: false, apple: true, twitter: false },
+    },
   }
 };
 

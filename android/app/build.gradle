@@ -1,5 +1,16 @@
 apply plugin: 'com.android.application'
 
+// Assinatura do pacote da loja: lida de android/keystore.properties (fica FORA do repositório)
+// ou das variáveis de ambiente CF_KEYSTORE_* (compilação pelo GitHub). Sem nenhuma das duas,
+// o pacote "release" sai sem assinatura.
+def chaves = new Properties()
+def arquivoChaves = rootProject.file('keystore.properties')
+if (arquivoChaves.exists()) {
+    arquivoChaves.withInputStream { chaves.load(it) }
+}
+def chave = { String nome, String env -> chaves.getProperty(nome) ?: System.getenv(env) }
+def temAssinatura = chave('storeFile', 'CF_KEYSTORE_ARQUIVO') != null
+
 android {
     namespace "br.com.pulodogatoead.controlefreelas"
     compileSdk rootProject.ext.compileSdkVersion
@@ -8,7 +19,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +27,21 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (temAssinatura) {
+            loja {
+                storeFile rootProject.file(chave('storeFile', 'CF_KEYSTORE_ARQUIVO'))
+                storePassword chave('storePassword', 'CF_KEYSTORE_SENHA')
+                keyAlias chave('keyAlias', 'CF_KEYSTORE_APELIDO')
+                keyPassword chave('keyPassword', 'CF_KEYSTORE_SENHA_CHAVE') ?: chave('storePassword', 'CF_KEYSTORE_SENHA')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (temAssinatura) {
+                signingConfig signingConfigs.loja
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -4,6 +4,7 @@ import type { InvoiceRegistro } from './invoiceService';
 import { addDays, isMultiDay } from './bloqueioService';
 import { rotuloCategoria, rotuloTipoServico } from './rotuloService';
 import { lerExtras } from './sincService';
+import { ehNativo } from './nativoService';
 
 declare global {
     interface Window {
@@ -94,11 +95,29 @@ const carregarScript = (src: string): Promise<void> => new Promise((resolve, rej
     document.head.appendChild(script);
 });
 
-const googleCarregado = () => !!(window.gapi && window.google?.accounts?.oauth2);
+// No app das lojas o login é do aparelho (googleNativo): só a biblioteca das APIs é carregada
+const googleCarregado = () => !!(window.gapi && (ehNativo() || window.google?.accounts?.oauth2));
+const ESCOPOS_NATIVO = SCOPES.split(' ').filter(e => !e.includes('userinfo'));
+const VALIDADE_NATIVA = 1800; // o aparelho não diz quanto falta para a chave vencer: renovamos a cada meia hora
+
+// Faz o papel da janela do Google do navegador, com a mesma interface (requestAccessToken)
+const clienteNativo = (aoResponder: (r: any) => void, aoFalhar: () => void) => ({
+    requestAccessToken: () => {
+        const automatico = renovando;
+        import('./googleNativo')
+            .then(m => m.entrarGoogleNativo(CLIENT_ID, ESCOPOS_NATIVO, automatico))
+            .then(token => (token ? aoResponder({ access_token: token, expires_in: VALIDADE_NATIVA }) : aoFalhar()))
+            .catch((erro) => {
+                console.error('Login do Google no aparelho:', erro);
+                aoFalhar();
+                if (!automatico) alert('Não foi possível entrar com o Google. Tente de novo.');
+            });
+    },
+});
 
 const inicializar = async () => {
     if (!googleCarregado()) {
-        await Promise.all(GOOGLE_SCRIPTS.map(carregarScript));
+        await Promise.all(GOOGLE_SCRIPTS.slice(0, ehNativo() ? 1 : 2).map(carregarScript));
     }
     if (!googleCarregado()) throw new Error('Bibliotecas do Google indisponíveis');
 
@@ -106,18 +125,14 @@ const inicializar = async () => {
         window.gapi.load('client', { callback: resolve, onerror: () => reject(new Error('Falha ao carregar o cliente do Google')) });
     });
 
-    await window.gapi.client.init({
+    // No app das lojas as chamadas vão só com a chave da pessoa: a chave de API do site é
+    // restrita ao endereço do site e seria recusada ali.
+    await window.gapi.client.init(ehNativo() ? { discoveryDocs: DISCOVERY_DOCS } : {
         apiKey: getCheckedApiKey(),
         discoveryDocs: DISCOVERY_DOCS,
     });
 
-    tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID,
-        scope: SCOPES,
-        // Não herda permissões concedidas em versões antigas do app (ex: o escopo
-        // "calendar" completo, que é sensível e dispara o aviso de app não verificado).
-        include_granted_scopes: false,
-        callback: (response: any) => {
+    const aoResponder = (response: any) => {
             const automatico = renovando;
             renovando = false;
             if (response.access_token) {
@@ -134,14 +149,22 @@ const inicializar = async () => {
                     alert('Não foi possível entrar com o Google. Tente de novo.');
                 }
             }
-        },
-        // Janela fechada ou bloqueada: só volta ao estado "desconectado"
-        error_callback: () => {
-            if (renovando) esquecerSessaoGoogle();
-            renovando = false;
-            authCallback?.(null);
-            entregarToken(null);
-        },
+    };
+    // Janela fechada ou bloqueada: só volta ao estado "desconectado"
+    const aoFalhar = () => {
+        if (renovando) esquecerSessaoGoogle();
+        renovando = false;
+        authCallback?.(null);
+        entregarToken(null);
+    };
+    tokenClient = ehNativo() ? clienteNativo(aoResponder, aoFalhar) : window.google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        // Não herda permissões concedidas em versões antigas do app (ex: o escopo
+        // "calendar" completo, que é sensível e dispara o aviso de app não verificado).
+        include_granted_scopes: false,
+        callback: aoResponder,
+        error_callback: aoFalhar,
     });
 
     // Já estava conectado neste aparelho: retoma sem pedir nada, ou renova no primeiro toque
@@ -215,6 +238,13 @@ export const signIn = async (): Promise<boolean> => {
 // é a pessoa (nome, e-mail, foto), sem acesso ao Drive nem à Agenda.
 // Devolve null se a pessoa fechou a janela ou o Google não respondeu.
 export const pedirTokenIdentidade = async (dicaEmail?: string): Promise<string | null> => {
+    if (ehNativo()) {
+        try {
+            return await (await import('./googleNativo')).entrarGoogleNativo(CLIENT_ID, [], false);
+        } catch {
+            return null;
+        }
+    }
     if (!window.google?.accounts?.oauth2) {
         try {
             await carregarScript('https://accounts.google.com/gsi/client');
@@ -237,8 +267,9 @@ export const pedirTokenIdentidade = async (dicaEmail?: string): Promise<string |
 
 export const signOut = () => {
     const token = window.gapi?.client?.getToken?.() ?? null;
+    if (ehNativo()) void import('./googleNativo').then(m => m.sairGoogleNativo(CLIENT_ID));
     if (token !== null) {
-        window.google.accounts.oauth2.revoke(token.access_token, () => {
+        window.google?.accounts?.oauth2?.revoke(token.access_token, () => {
             console.log("✅ Token revoked");
         });
         window.gapi.client.setToken(null);

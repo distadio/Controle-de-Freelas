@@ -14,6 +14,9 @@ const CF_VERSAO = 1;
 
 // Mesmo "client id" do login do Google usado pelo app (é público por natureza).
 const CF_CLIENT_ID = '542665329030-t7djtrtqqctm9soleiqg6nbiipvng7sr.apps.googleusercontent.com';
+// O app das lojas (Android/iPhone) entra com outro "client id" do MESMO projeto do Google: todos
+// começam pelo número do projeto, e só o dono do projeto consegue criar um.
+const CF_CLIENT_IDS = '/^542665329030-[a-z0-9]{1,64}\\.apps\\.googleusercontent\\.com$/';
 
 // Administradores: impressão digital (SHA-256) do e-mail em minúsculas. O e-mail não fica no código.
 const CF_ADMINS = [
@@ -709,7 +712,7 @@ function cf_google_identidade(string $accessToken): ?array
         return null;
     }
     $info = cf_http_json('https://oauth2.googleapis.com/tokeninfo?access_token=' . rawurlencode($accessToken));
-    if ($info === null || ($info['aud'] ?? '') !== CF_CLIENT_ID) {
+    if ($info === null || !preg_match(CF_CLIENT_IDS, (string) ($info['aud'] ?? ''))) {
         return null;
     }
     if ((int) ($info['expires_in'] ?? 0) <= 0) {
