@@ -342,6 +342,33 @@ try {
     r = await chamar(`interessados?id=${postBia}`, { token: bia.token });
     confere('anunciante vê o LinkedIn de quem se interessou', r.interessados.find(i => i.nome === 'Ana Souza')?.linkedin === 'https://www.linkedin.com/in/ana-souza', JSON.stringify(r.interessados));
 
+    // ---- registro profissional (DRT/SRTE) no perfil e vaga que exige
+    r = await chamar('perfil', { token: ana.token, corpo: { perfil: { ...perfilAna, linkedin: 'linkedin.com/in/ana-souza', drt: ' 12.345/sp <b>', drt_uf: 'SP', drt_categoria: 'tecnico' } } });
+    confere('DRT guardado limpo', r.ok && r.perfil.drt === '12.345/SPB' && r.perfil.drt_uf === 'SP' && r.perfil.drt_categoria === 'tecnico', JSON.stringify(r.perfil));
+    r = await chamar('perfil', { token: ana.token, corpo: { perfil: { ...r.perfil, drt: '12345', drt_uf: 'XX', drt_categoria: 'inventada' } } });
+    confere('UF e categoria inválidas ficam vazias', r.ok && r.perfil.drt === '12345' && r.perfil.drt_uf === '' && r.perfil.drt_categoria === '', JSON.stringify(r.perfil));
+    await chamar('perfil', { token: ana.token, corpo: { perfil: { ...r.perfil, drt_uf: 'SP', drt_categoria: 'tecnico' } } });
+    {
+        const m = await chamar('membros?drt=1', { token: bia.token });
+        confere('busca da Rede só com DRT', m.membros.length >= 1 && m.membros.every(x => !!x.drt) && m.membros.find(x => x.nome === 'Ana Souza')?.drt?.numero === '12345', JSON.stringify(m.membros));
+        confere('cartão da Rede traz o DRT', (await chamar('membros', { token: bia.token })).membros.find(x => x.nome === 'Ana Souza')?.drt?.uf === 'SP');
+    }
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ tipo: 'vaga', titulo: 'Técnico de PA com DRT', exige_drt: true }) } });
+    const postDrt = r.id;
+    await chamar('admin/moderar', { token: admin.token, corpo: { id: postDrt, acao: 'aprovar' } });
+    confere('vaga que exige DRT aparece marcada', (await chamar('posts')).posts.find(p => p.id === postDrt)?.exige_drt === true);
+    r = await chamar('posts/criar', { token: bia.token, corpo: { post: postDe({ titulo: 'Curso sem DRT', exige_drt: true }) } });
+    await chamar('admin/moderar', { token: admin.token, corpo: { id: r.id, acao: 'aprovar' } });
+    confere('curso não exige DRT', (await chamar('posts')).posts.find(p => p.id === r.id)?.exige_drt === false);
+    await chamar('posts/remover', { token: bia.token, corpo: { id: r.id } });
+    r = await chamar('interesse', { token: caio.token, corpo: { post_id: postDrt, mensagem: 'Quero' } });
+    confere('sem DRT não se candidata à vaga que exige', r.status === 400 && r.erro === 'sem_drt', JSON.stringify(r));
+    r = await chamar('interesse', { token: ana.token, corpo: { post_id: postDrt, mensagem: 'Tenho DRT' } });
+    confere('com DRT se candidata', r.ok, JSON.stringify(r));
+    r = await chamar(`interessados?id=${postDrt}`, { token: bia.token });
+    confere('anunciante vê o DRT de quem se interessou', r.interessados.find(i => i.nome === 'Ana Souza')?.drt?.numero === '12345', JSON.stringify(r.interessados));
+    await chamar('posts/remover', { token: bia.token, corpo: { id: postDrt } }); // as contagens do resumo, mais abaixo, não contam estes
+
     // ---- comentários nos posts
     confere('comentários abertos para leitura', (await chamar(`comentarios?id=${postBia}`)).comentarios?.length === 0);
     confere('comentar exige conta', (await chamar('comentario', { corpo: { post_id: postBia, texto: 'Oi' } })).status === 401);

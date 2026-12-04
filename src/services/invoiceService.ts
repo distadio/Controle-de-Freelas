@@ -4,12 +4,27 @@ import { PixConfig, TIPOS_CHAVE_PIX, normalizarChavePix, gerarPixCopiaECola } fr
 import { Marca, MARCA_PADRAO, hexParaRgb, textoSobre, clarear, corDeTexto, fundoDoLogo } from './marcaService';
 import { brl } from './formatoService';
 import { recebidoDe, temParcial } from './recebimentoService';
+import { textoDrt } from './perfilService';
 
 export interface Prestador {
     nome: string;
     documento?: string; // CPF/CNPJ
     contato?: string;   // telefone / e-mail
+    // Registro profissional (DRT/SRTE): sai como responsável técnico. undefined = nunca preenchido
+    // aqui, e aí vale o do Meu perfil; '' = a pessoa tirou de propósito.
+    drt?: string;
+    drt_uf?: string;
 }
+
+// O prestador com o registro profissional do Meu perfil, quando os dados de cobrança não têm o dele
+export const prestadorComDrt = (p: Prestador, perfil?: { drt?: string; drt_uf?: string } | null): Prestador =>
+    p.drt === undefined && perfil?.drt ? { ...p, drt: perfil.drt, drt_uf: perfil.drt_uf || '' } : p;
+
+// "Responsável técnico · DRT/SRTE 12345/SP", ou '' sem registro
+export const linhaResponsavelTecnico = (p: Prestador): string => {
+    const t = textoDrt({ drt: p.drt, drt_uf: p.drt_uf });
+    return t ? `Responsável técnico · ${t}` : '';
+};
 
 // Dados do cliente para a cobrança (todos opcionais): saem no bloco "Contratante" do PDF
 export interface ClienteCobranca {
@@ -308,6 +323,8 @@ export const gerarInvoicePdf = async (d: InvoiceData): Promise<Blob> => {
     const yDe = coluna(M, 'PRESTADOR', pdfText(d.prestador.nome), [
         ...(pdfText(d.prestador.documento) ? [`CPF/CNPJ: ${pdfText(d.prestador.documento)}`] : []),
         ...(pdfText(d.prestador.contato) ? [pdfText(d.prestador.contato)] : []),
+        // Em duas linhas: na coluna estreita a frase inteira quebraria no meio do número
+        ...(linhaResponsavelTecnico(d.prestador) ? ['Responsável técnico', pdfText(textoDrt({ drt: d.prestador.drt, drt_uf: d.prestador.drt_uf }))] : []),
     ]);
     const yPara = coluna(xPara, 'CONTRATANTE', pdfText(d.contratante), [
         ...(pdfText(cliente?.documento) ? [`CNPJ/CPF: ${pdfText(cliente?.documento)}`] : []),

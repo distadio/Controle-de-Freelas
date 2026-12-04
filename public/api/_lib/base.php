@@ -193,6 +193,41 @@ function cf_migrar(PDO $db): void
     if ($versao < 7) {
         cf_migrar_v7($db); // pedidos de patrocínio da página Anuncie
     }
+    if ($versao < 8) {
+        cf_migrar_v8($db); // registro profissional (DRT/SRTE) no perfil e vagas que exigem
+    }
+}
+
+// Versão 8: o registro profissional (DRT, hoje SRTE) de artistas, técnicos em espetáculos de diversões e
+// radialistas no perfil, e a vaga que exige o registro.
+function cf_migrar_v8(PDO $db): void
+{
+    $db->beginTransaction();
+    $db->exec('ALTER TABLE perfis ADD COLUMN drt TEXT NOT NULL DEFAULT \'\'');
+    $db->exec('ALTER TABLE perfis ADD COLUMN drt_uf TEXT NOT NULL DEFAULT \'\'');
+    $db->exec('ALTER TABLE perfis ADD COLUMN drt_categoria TEXT NOT NULL DEFAULT \'\'');
+    $db->exec('ALTER TABLE posts ADD COLUMN exige_drt INTEGER NOT NULL DEFAULT 0');
+    $db->exec('PRAGMA user_version = 8');
+    $db->commit();
+}
+
+// Número do registro profissional: só letras, números, ponto, barra e hífen ('' = vazio)
+function cf_drt($v): string
+{
+    $v = strtoupper(preg_replace('/[^A-Za-z0-9.\/-]/', '', (string) $v));
+    return substr($v, 0, 20);
+}
+
+const CF_DRT_CATEGORIAS = ['artista', 'tecnico', 'radialista'];
+
+// O registro para mostrar: ['numero' => '12345', 'uf' => 'SP', 'categoria' => 'tecnico'] ou null
+function cf_drt_saida(array $linha): ?array
+{
+    $n = $linha['drt'] ?? '';
+    if ($n === '') {
+        return null;
+    }
+    return ['numero' => $n, 'uf' => $linha['drt_uf'] ?? '', 'categoria' => $linha['drt_categoria'] ?? ''];
 }
 
 // Versão 3: posts podem ser editados (guarda quando) e contam aberturas (só o total).
@@ -718,6 +753,9 @@ function cf_perfil_saida(?array $linha): ?array
         'whatsapp' => $linha['whatsapp'],
         'linkedin' => $linha['linkedin'] ?? '',
         'instagram' => $linha['instagram'] ?? '',
+        'drt' => $linha['drt'] ?? '',
+        'drt_uf' => $linha['drt_uf'] ?? '',
+        'drt_categoria' => $linha['drt_categoria'] ?? '',
         'mostrar_email' => (bool) $linha['mostrar_email'],
         'visivel' => (bool) $linha['visivel'],
         'updated_at' => gmdate('Y-m-d\TH:i:s\Z', (int) $linha['atualizado_em']),
@@ -765,6 +803,7 @@ function cf_post_saida(array $p, bool $dono = false): array
         'origem' => 'servidor',
         'preenchida' => !empty($p['preenchida']),
         'vaga' => !empty($p['vaga_id']),
+        'exige_drt' => !empty($p['exige_drt']),
     ];
     if ($dono) {
         $saida['status'] = $p['status'];

@@ -41,7 +41,7 @@ const Selo: React.FC<{ n: number }> = ({ n }) => (n > 0
     ? <span data-dica="Quantidade de novidades esperando por você aqui." className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{n > 9 ? '9+' : n}</span>
     : null);
 
-type Filtro = 'todos' | 'salvos' | TipoPost;
+type Filtro = 'todos' | 'salvos' | 'drt' | TipoPost;
 
 const chip = (ativo: boolean) =>
     `flex-shrink-0 px-3 py-1.5 rounded-full border-2 text-xs font-semibold transition-colors ${ativo ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
@@ -77,7 +77,8 @@ const MuralModal: React.FC<MuralModalProps> = ({
     );
 
     const visiveis = posts.filter(p =>
-        filtro === 'todos' ? true : filtro === 'salvos' ? salvos.includes(p.id) : p.tipo === filtro);
+        filtro === 'todos' ? true : filtro === 'salvos' ? salvos.includes(p.id) : filtro === 'drt' ? !!p.exige_drt : p.tipo === filtro);
+    const comDrt = posts.filter(p => p.exige_drt).length;
 
     const alternarSalvo = (id: string) =>
         setSalvos(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
@@ -141,6 +142,9 @@ const MuralModal: React.FC<MuralModalProps> = ({
                             {TIPOS_POST[t].icone} {TIPOS_POST[t].rotulo}s
                         </button>
                     ))}
+                    {comDrt > 0 && (
+                        <button type="button" onClick={() => setFiltro('drt')} data-dica="Mostra só as vagas e freelas que exigem registro profissional (DRT/SRTE)." className={chip(filtro === 'drt')}>🪪 Exigem DRT ({comDrt})</button>
+                    )}
                     <button type="button" onClick={() => setFiltro('salvos')} data-dica="Mostra só os posts que você guardou para ver depois." className={chip(filtro === 'salvos')}>🔖 Salvos ({salvos.filter(id => posts.some(p => p.id === id)).length})</button>
                 </div>
 
@@ -176,6 +180,7 @@ const MuralModal: React.FC<MuralModalProps> = ({
                                 interessado={interesses.includes(p.id) || mural.meusInteresses.includes(p.id)}
                                 usuarioId={conta.usuario?.id || null}
                                 onEntrar={onEntrar}
+                                onAbrirPerfil={onAbrirPerfil}
                                 onMeusPosts={onMeusPosts}
                                 onOcultarAutor={() => {
                                     if (!p.autor.id) return;
@@ -222,9 +227,10 @@ const CartaoPost: React.FC<{
     showToast: (message: string, type?: 'success' | 'error') => void;
     usuarioId: number | null; // conta conectada (null = visitante)
     onEntrar: () => void;
+    onAbrirPerfil: () => void;
     onMeusPosts: () => void;
     onOcultarAutor: () => void;
-}> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast, usuarioId, onEntrar, onMeusPosts, onOcultarAutor }) => {
+}> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast, usuarioId, onEntrar, onAbrirPerfil, onMeusPosts, onOcultarAutor }) => {
     const [aberto, setAberto] = useState(false);
     const [verComentarios, setVerComentarios] = useState(false);
     const [totalComentarios, setTotalComentarios] = useState(post.comentarios || 0);
@@ -251,6 +257,11 @@ const CartaoPost: React.FC<{
         if (!canal && !usuarioId) {
             showToast('Entre na sua conta para avisar o anunciante.', 'error');
             onEntrar();
+            return;
+        }
+        if (post.exige_drt && !perfil?.drt) {
+            showToast('Esta vaga exige registro profissional (DRT/SRTE). Cadastre o seu número em Meu perfil.', 'error');
+            onAbrirPerfil();
             return;
         }
         setMensagem(mensagemInteresse(post, perfil));
@@ -320,6 +331,7 @@ const CartaoPost: React.FC<{
                 <div className="flex items-center gap-2 flex-wrap">
                     <span data-dica={`Tipo do post: ${tipo.rotulo.toLowerCase()}.`} className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${tipo.selo}`}>{tipo.icone} {tipo.rotulo}</span>
                     {post.patrocinado && <span data-dica="Post de um patrocinador do app, destacado no Mural." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Patrocinado</span>}
+                    {post.exige_drt && <span data-dica="Só quem tem registro profissional (DRT/SRTE) de artista, técnico em espetáculos ou radialista pode se candidatar." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">🪪 Exige DRT</span>}
                     {post.preenchida && <span data-dica="Quem publicou já encontrou alguém para esta vaga. Não dá mais para se candidatar." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-800 text-white">✓ Vaga preenchida</span>}
                     {post.exemplo && <span data-dica="Post de exemplo para mostrar como o Mural funciona. Não é uma oportunidade real." className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">Exemplo</span>}
                     <span data-dica={post.autor.verificado ? 'Quem publicou. O ✓ indica que o administrador confirmou este parceiro.' : 'Quem publicou este post.'} className="text-[11px] text-gray-500 truncate">

@@ -11,8 +11,9 @@ import { periodoFreelaTexto, addDays } from '../../services/bloqueioService';
 import { PixConfig } from '../../services/pixService';
 import {
     Prestador, InvoiceData, InvoiceOps, ClienteCobranca, clienteLimpo, detalheDoItem, gerarInvoicePdf, mensagemDeEnvio,
-    nomeArquivoInvoice, prazoInvoice, proximoNumero, totalInvoice,
+    nomeArquivoInvoice, prazoInvoice, proximoNumero, totalInvoice, prestadorComDrt, linhaResponsavelTecnico,
 } from '../../services/invoiceService';
+import type { Perfil } from '../../services/perfilService';
 import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, textoSobre } from '../../services/marcaService';
 import { brl } from '../../services/formatoService';
 import { hojeLocal } from '../../services/statusService';
@@ -59,7 +60,10 @@ const PRAZOS: { dias: number; texto: string }[] = [
 
 const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, contratanteInicial, periodoInicial, invoiceOps }) => {
     // Dados que valem para todas as invoices: editados em "Meus dados de cobrança"
-    const [prestador] = useLocalStorage<Prestador>(CHAVE_PRESTADOR, PRESTADOR_VAZIO);
+    const [prestadorSalvo] = useLocalStorage<Prestador>(CHAVE_PRESTADOR, PRESTADOR_VAZIO);
+    // O registro profissional (DRT/SRTE) vem do Meu perfil quando não foi preenchido nos dados de cobrança
+    const [perfilLocal] = useLocalStorage<Perfil | null>('controle_freelas_perfil', null);
+    const prestador = useMemo(() => prestadorComDrt(prestadorSalvo, perfilLocal), [prestadorSalvo, perfilLocal]);
     const [pixPadrao, setPixPadrao] = useLocalStorage<PixConfig | null>(CHAVE_PIX_PADRAO, null);
     const [marca] = useLocalStorage<Marca>(CHAVE_MARCA, MARCA_PADRAO);
     const [sequencia, setSequencia] = useLocalStorage<{ ano: number; n: number }>('controle_freelas_invoice_seq', { ano: 0, n: 0 });
@@ -559,6 +563,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                             <p className="font-bold text-xs truncate" style={{ color: '#1f2937' }}>{prestador.nome}</p>
                             {prestador.documento && <p className="truncate">CPF/CNPJ: {prestador.documento}</p>}
                             {prestador.contato && <p className="truncate">{prestador.contato}</p>}
+                            {linhaResponsavelTecnico(prestador) && <p className="truncate" data-dica="Seu registro profissional (DRT/SRTE), que sai como responsável técnico no PDF.">{linhaResponsavelTecnico(prestador)}</p>}
                         </div>
                         <div className="min-w-0">
                             <p style={rotuloPapel}>CONTRATANTE</p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Freela } from '../../types';
-import { AREAS, CONTEUDOS, ehFuncaoNova, funcoesNovas, normalizarFuncao, normalizarPerfil, perfilVazio, sugerirAreas, areaPorId } from '../perfilService';
+import { AREAS, CONTEUDOS, limparDrt, textoDrt, ehFuncaoNova, funcoesNovas, normalizarFuncao, normalizarPerfil, perfilVazio, sugerirAreas, areaPorId } from '../perfilService';
 
 const freela = (categoria: string, i: number): Freela => ({
     id: `f${i}`, descricao: 'x', valor: 1, data_evento: '2026-01-01', tipo_servico: 'show', categoria,
@@ -52,5 +52,21 @@ describe('áreas de atuação', () => {
 
     it('o perfil novo recebe todos os tipos de conteúdo', () => {
         expect(perfilVazio().conteudos).toEqual(CONTEUDOS.map(c => c.id));
+    });
+});
+
+describe('registro profissional (DRT/SRTE)', () => {
+    it('limpa o número e monta o texto com o estado', () => {
+        expect(limparDrt(' 12.345 / sp ')).toBe('12.345/SP');
+        expect(textoDrt({ drt: '12345', drt_uf: 'SP' })).toBe('DRT/SRTE 12345/SP');
+        expect(textoDrt({ numero: '12345/SP', uf: 'SP' })).toBe('DRT/SRTE 12345/SP');
+        expect(textoDrt({ drt: '' })).toBe('');
+    });
+
+    it('sem número, o estado e a categoria saem', () => {
+        const p = normalizarPerfil({ ...perfilVazio(), areas: ['audio'], drt: '  ', drt_uf: 'SP', drt_categoria: 'tecnico' });
+        expect([p.drt, p.drt_uf, p.drt_categoria]).toEqual(['', '', '']);
+        const q = normalizarPerfil({ ...perfilVazio(), areas: ['audio'], drt: '9876', drt_uf: 'XX', drt_categoria: 'radialista' });
+        expect([q.drt, q.drt_uf, q.drt_categoria]).toEqual(['9876', '', 'radialista']);
     });
 });

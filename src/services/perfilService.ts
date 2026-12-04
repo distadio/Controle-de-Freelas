@@ -15,6 +15,12 @@ export interface Perfil {
     conteudos: string[]; // ids de CONTEUDOS
     updated_at: string;
     uf?: string; // sigla do estado; usada no filtro "minha região" e na busca da rede
+    // Registro profissional (o DRT, hoje emitido pela SRTE) de artistas, técnicos em espetáculos de
+    // diversões e radialistas. Fica no aparelho (sai na fatura como responsável técnico) e, com conta,
+    // aparece no perfil, na Rede e para quem anuncia vaga que exige o registro.
+    drt?: string;
+    drt_uf?: string; // estado da SRTE que emitiu
+    drt_categoria?: CategoriaDrt | '';
     // Só valem para quem entrou na conta (ficam no servidor):
     sobre?: string; // apresentação curta, mostrada na Rede de contatos
     whatsapp?: string; // só aparece para os contatos aceitos
@@ -23,6 +29,31 @@ export interface Perfil {
     mostrar_email?: boolean; // idem
     visivel?: boolean; // aparecer na busca da Rede de contatos
 }
+
+export type CategoriaDrt = 'tecnico' | 'artista' | 'radialista';
+
+// As três profissões com registro obrigatório (Lei 6.533/78 e Lei 6.615/78)
+export const CATEGORIAS_DRT: { id: CategoriaDrt; label: string }[] = [
+    { id: 'tecnico', label: 'Técnico em espetáculos' },
+    { id: 'artista', label: 'Artista' },
+    { id: 'radialista', label: 'Radialista' },
+];
+
+export const MAX_DRT = 20;
+
+// Como o servidor guarda: letras, números, ponto, barra e hífen, em maiúsculas
+export const limparDrt = (v?: string | null): string =>
+    (v || '').replace(/[^A-Za-z0-9./-]/g, '').toUpperCase().slice(0, MAX_DRT);
+
+// O registro para mostrar: "DRT/SRTE 12345/SP". Vazio quando não tem número.
+export const textoDrt = (r?: { numero?: string; drt?: string; uf?: string; drt_uf?: string } | null): string => {
+    const numero = limparDrt(r?.numero ?? r?.drt);
+    if (!numero) return '';
+    const uf = r?.uf ?? r?.drt_uf ?? '';
+    return `DRT/SRTE ${numero}${uf && !numero.endsWith(`/${uf}`) ? `/${uf}` : ''}`;
+};
+
+export const rotuloCategoriaDrt = (id?: string | null): string => CATEGORIAS_DRT.find(c => c.id === id)?.label || '';
 
 export const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
     'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
@@ -145,5 +176,16 @@ export const normalizarPerfil = (p: Perfil): Perfil => {
         instagram: (p.instagram || '').trim().slice(0, 150),
         mostrar_email: !!p.mostrar_email,
         visivel: !!p.visivel,
+        ...normalizarDrt(p),
+    };
+};
+
+// Sem número, o estado e a categoria do registro também saem
+export const normalizarDrt = (p: Pick<Perfil, 'drt' | 'drt_uf' | 'drt_categoria'>): Pick<Perfil, 'drt' | 'drt_uf' | 'drt_categoria'> => {
+    const drt = limparDrt(p.drt);
+    return {
+        drt,
+        drt_uf: drt && p.drt_uf && UFS.includes(p.drt_uf) ? p.drt_uf : '',
+        drt_categoria: drt && CATEGORIAS_DRT.some(c => c.id === p.drt_categoria) ? p.drt_categoria : '',
     };
 };

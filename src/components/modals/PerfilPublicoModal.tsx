@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import BaseModal from './BaseModal';
 import LinksDoPerfil from '../LinksDoPerfil';
+import SeloDrt from '../SeloDrt';
 import { areaPorId, lugarDe } from '../../services/perfilService';
 import { PerfilPublico, TipoOcorrencia, TIPOS_OCORRENCIA, buscarPerfilPublico, estrelas, mensagemDoErro, quandoFoi } from '../../services/contaService';
 
@@ -60,6 +61,7 @@ const PerfilPublicoModal: React.FC<PerfilPublicoModalProps> = ({ usuarioId, onCl
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     {parceiro ? (m.tipos.includes('freela') ? 'Freela e parceiro' : 'Parceiro') : 'Freela'}{lugarDe(m) ? ` • 📍 ${lugarDe(m)}` : ''} • no app desde {dados.desde}
                                 </p>
+                                {m.drt && <p className="mt-1.5"><SeloDrt drt={m.drt} completo /></p>}
                                 <div className="mt-3 pt-3 border-t border-gray-100 flex divide-x divide-gray-100">
                                     <Numero valor={m.reputacao ? `★ ${m.reputacao.media.toFixed(1).replace('.', ',')}` : '—'} rotulo={m.reputacao ? `${m.reputacao.n} avaliaç${m.reputacao.n > 1 ? 'ões' : 'ão'}` : 'sem avaliações'} dica="Média das notas recebidas em trabalhos combinados pelo app." />
                                     {freela && <Numero valor={String(dados.trabalhos_como_freela)} rotulo="trabalhos feitos pelo app" dica="Trabalhos aceitos pelo app que já aconteceram." />}

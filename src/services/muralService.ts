@@ -1,4 +1,4 @@
-import { AREAS, Perfil, areaPorId } from './perfilService';
+import { AREAS, Perfil, areaPorId, textoDrt } from './perfilService';
 import { whatsappNumero } from './subService';
 import { postsDoServidor } from './contaService';
 import type { Compromisso } from '../types';
@@ -35,6 +35,7 @@ export interface PostMural {
     expira_em?: string | null; // YYYY-MM-DD; depois disso some do mural
     editado_em?: string | null; // YYYY-MM-DD da última edição (posts do servidor)
     preenchida?: boolean; // vaga já preenchida: segue no Mural, sem aceitar novos interessados
+    exige_drt?: boolean; // vaga ou freela que pede registro profissional (DRT/SRTE)
     vaga?: boolean; // post gerado pela escala de um evento (pedido estruturado)
     comentarios?: number; // quantos comentários o post tem (posts do servidor)
     origem?: 'servidor'; // publicado por um parceiro pelo app (os do arquivo não têm este campo)
@@ -188,6 +189,7 @@ export const mensagemInteresse = (p: PostMural, perfil: Perfil | null): string =
         const quem = [perfil.nome && `Meu nome é ${perfil.nome}`, oQueFaco && `atuo como ${oQueFaco}`, perfil.cidade && `em ${perfil.cidade}`]
             .filter(Boolean).join(', ');
         if (quem) partes.push(`${quem.charAt(0).toUpperCase()}${quem.slice(1)}.`);
+        if (textoDrt(perfil)) partes.push(`Tenho registro profissional: ${textoDrt(perfil)}.`);
     }
     return partes.join(' ');
 };

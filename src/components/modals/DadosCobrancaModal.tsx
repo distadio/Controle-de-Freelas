@@ -3,7 +3,8 @@ import BaseModal from './BaseModal';
 import MarcaEditor from '../MarcaEditor';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { PixConfig, TIPOS_CHAVE_PIX, validarChavePix } from '../../services/pixService';
-import { Prestador } from '../../services/invoiceService';
+import { Prestador, prestadorComDrt } from '../../services/invoiceService';
+import { Perfil, UFS, MAX_DRT, limparDrt, textoDrt } from '../../services/perfilService';
 import { Marca, MARCA_PADRAO } from '../../services/marcaService';
 
 // O que se preenche uma vez e vale para todas as invoices: quem emite, a chave PIX e a aparência.
@@ -73,14 +74,15 @@ const DadosCobrancaModal: React.FC<DadosCobrancaModalProps> = ({ isOpen, onClose
     // Logo e cor valem na hora (a prévia já mostra o resultado)
     const [marca, setMarca] = useLocalStorage<Marca>(CHAVE_MARCA, MARCA_PADRAO);
 
-    const [prestador, setPrestador] = useState<Prestador>(prestadorSalvo);
+    const [perfilLocal] = useLocalStorage<Perfil | null>('controle_freelas_perfil', null);
+    const [prestador, setPrestador] = useState<Prestador>(() => prestadorComDrt(prestadorSalvo, perfilLocal));
     const [usarPix, setUsarPix] = useState(!!pixPadrao);
     const [pix, setPix] = useState<PixConfig>(pixPadrao || pixVazio(prestadorSalvo.nome));
     const [erro, setErro] = useState<string | null>(null);
 
     useEffect(() => {
         if (!isOpen) return;
-        setPrestador(prestadorSalvo);
+        setPrestador(prestadorComDrt(prestadorSalvo, perfilLocal));
         setUsarPix(!!pixPadrao);
         setPix(pixPadrao || pixVazio(prestadorSalvo.nome));
         setErro(null);
@@ -97,6 +99,8 @@ const DadosCobrancaModal: React.FC<DadosCobrancaModalProps> = ({ isOpen, onClose
             nome: prestador.nome.trim(),
             documento: (prestador.documento || '').trim(),
             contato: (prestador.contato || '').trim(),
+            drt: limparDrt(prestador.drt),
+            drt_uf: limparDrt(prestador.drt) && prestador.drt_uf && UFS.includes(prestador.drt_uf) ? prestador.drt_uf : '',
         });
         setPixPadrao(usarPix ? { ...pix, chave: pix.chave.trim(), nome: pix.nome.trim() || prestador.nome.trim(), cidade: pix.cidade.trim() } : null);
         onClose();
@@ -129,6 +133,22 @@ const DadosCobrancaModal: React.FC<DadosCobrancaModalProps> = ({ isOpen, onClose
                             <input id="dcContato" value={prestador.contato || ''} onChange={(e) => setPrestador({ ...prestador, contato: e.target.value })} className={inputClass} placeholder="Telefone ou e-mail" />
                         </div>
                     </div>
+                    <div className="grid grid-cols-[1fr_6rem] gap-3">
+                        <div data-dica="Seu registro profissional de artista, técnico em espetáculos de diversões ou radialista (SRTE, antiga DRT). Sai no PDF como responsável técnico. Vem do Meu perfil.">
+                            <label htmlFor="dcDrt" className={labelClass}>Registro profissional (DRT / SRTE)</label>
+                            <input id="dcDrt" value={prestador.drt || ''} onChange={(e) => setPrestador({ ...prestador, drt: e.target.value })} maxLength={MAX_DRT} autoCapitalize="characters" className={inputClass} placeholder="Opcional" />
+                        </div>
+                        <div data-dica="Estado da SRTE que emitiu o registro.">
+                            <label htmlFor="dcDrtUf" className={labelClass}>Estado</label>
+                            <select id="dcDrtUf" value={prestador.drt_uf || ''} onChange={(e) => setPrestador({ ...prestador, drt_uf: e.target.value })} className={inputClass}>
+                                <option value="">--</option>
+                                {UFS.map(uf => <option key={uf} value={uf}>{uf}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                    {textoDrt({ drt: prestador.drt, drt_uf: prestador.drt_uf }) && (
+                        <p className="text-xs text-gray-600" data-dica="Como o registro sai no bloco Prestador do PDF.">No PDF: <strong>Responsável técnico · {textoDrt({ drt: prestador.drt, drt_uf: prestador.drt_uf })}</strong></p>
+                    )}
                 </section>
 
                 {/* Como recebe */}

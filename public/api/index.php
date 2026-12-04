@@ -265,19 +265,23 @@ function rota_perfil(): void
     if ($instagram === null) {
         cf_erro(400, 'instagram', 'O Instagram não parece válido. Escreva o seu @ ou cole o endereço do perfil.');
     }
+    $drt = cf_drt($p['drt'] ?? '');
+    $drtUf = $drt !== '' && in_array($p['drt_uf'] ?? '', CF_UFS, true) ? $p['drt_uf'] : '';
+    $drtCategoria = $drt !== '' && in_array($p['drt_categoria'] ?? '', CF_DRT_CATEGORIAS, true) ? $p['drt_categoria'] : '';
     $mostrarEmail = !empty($p['mostrar_email']) ? 1 : 0;
     // Só aparece na busca quem tem nome e ao menos uma área
     $visivel = (!empty($p['visivel']) && $nome !== '' && $areas) ? 1 : 0;
 
-    cf_db()->prepare('INSERT INTO perfis (usuario_id, tipos, nome, cidade, uf, areas, funcoes, conteudos, sobre, whatsapp, mostrar_email, visivel, atualizado_em, linkedin, instagram)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    cf_db()->prepare('INSERT INTO perfis (usuario_id, tipos, nome, cidade, uf, areas, funcoes, conteudos, sobre, whatsapp, mostrar_email, visivel, atualizado_em, linkedin, instagram, drt, drt_uf, drt_categoria)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (usuario_id) DO UPDATE SET tipos = excluded.tipos, nome = excluded.nome, cidade = excluded.cidade,
             uf = excluded.uf, areas = excluded.areas, funcoes = excluded.funcoes, conteudos = excluded.conteudos,
             sobre = excluded.sobre, whatsapp = excluded.whatsapp, mostrar_email = excluded.mostrar_email,
             visivel = excluded.visivel, atualizado_em = excluded.atualizado_em,
-            linkedin = excluded.linkedin, instagram = excluded.instagram')
+            linkedin = excluded.linkedin, instagram = excluded.instagram,
+            drt = excluded.drt, drt_uf = excluded.drt_uf, drt_categoria = excluded.drt_categoria')
         ->execute([$u['id'], json_encode($tipos), $nome, $cidade, $uf, json_encode($areas),
-            json_encode((object) $funcoes, JSON_UNESCAPED_UNICODE), json_encode($conteudos), $sobre, $whatsapp, $mostrarEmail, $visivel, time(), $linkedin, $instagram]);
+            json_encode((object) $funcoes, JSON_UNESCAPED_UNICODE), json_encode($conteudos), $sobre, $whatsapp, $mostrarEmail, $visivel, time(), $linkedin, $instagram, $drt, $drtUf, $drtCategoria]);
     if ($nome !== '') {
         cf_db()->prepare('UPDATE usuarios SET nome = ? WHERE id = ?')->execute([$nome, $u['id']]);
     }
@@ -416,6 +420,8 @@ function cf_post_campos(array $p, array $u, ?array $perfil, bool $confiavel): ar
         'valor' => cf_linha($p['valor'] ?? '', 40) ?: null, 'link' => $link,
         'link_rotulo' => $link ? (cf_linha($p['link_rotulo'] ?? '', 40) ?: null) : null, 'instagram' => $instagram,
         'contato_whatsapp' => $whats ?: null, 'contato_email' => $email ?: null, 'expira_em' => $expira,
+        // Só vaga e freela pedem o registro profissional (DRT/SRTE)
+        'exige_drt' => in_array($tipo, ['vaga', 'freela'], true) && !empty($p['exige_drt']) ? 1 : 0,
     ];
 }
 
@@ -448,13 +454,13 @@ function rota_post_criar(): void
     $id = 's' . bin2hex(random_bytes(8));
     $status = $confiavel ? 'aprovado' : 'pendente';
     $db->prepare('INSERT INTO posts (id, usuario_id, tipo, titulo, texto, autor_nome, areas, regiao, data, data_fim, hora, local, valor,
-            link, link_rotulo, instagram, contato_whatsapp, contato_email, status, criado_em, publicado_em, expira_em, moderado_em)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            link, link_rotulo, instagram, contato_whatsapp, contato_email, status, criado_em, publicado_em, expira_em, moderado_em, exige_drt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([
             $id, $u['id'], $c['tipo'], $c['titulo'], $c['texto'], $c['autor_nome'], $c['areas'],
             $c['regiao'], $c['data'], $c['data_fim'], $c['hora'], $c['local'], $c['valor'],
             $c['link'], $c['link_rotulo'], $c['instagram'],
-            $c['contato_whatsapp'], $c['contato_email'], $status, time(), $confiavel ? $hoje : null, $c['expira_em'], $confiavel ? time() : null,
+            $c['contato_whatsapp'], $c['contato_email'], $status, time(), $confiavel ? $hoje : null, $c['expira_em'], $confiavel ? time() : null, $c['exige_drt'],
         ]);
     cf_ok(['id' => $id, 'status' => $status]);
 }
@@ -512,12 +518,12 @@ function rota_post_editar(): void
     $publicado = $confiavel ? ($post['publicado_em'] ?: $hoje) : null;
     $db->prepare('UPDATE posts SET tipo = ?, titulo = ?, texto = ?, autor_nome = ?, areas = ?, regiao = ?, data = ?, data_fim = ?,
             hora = ?, local = ?, valor = ?, link = ?, link_rotulo = ?, instagram = ?, contato_whatsapp = ?, contato_email = ?,
-            status = ?, motivo = NULL, publicado_em = ?, expira_em = ?, moderado_em = ?, editado_em = ? WHERE id = ?')
+            status = ?, motivo = NULL, publicado_em = ?, expira_em = ?, moderado_em = ?, editado_em = ?, exige_drt = ? WHERE id = ?')
         ->execute([
             $c['tipo'], $c['titulo'], $c['texto'], $c['autor_nome'], $c['areas'], $c['regiao'], $c['data'], $c['data_fim'],
             $c['hora'], $c['local'], $c['valor'], $c['link'], $c['link_rotulo'], $c['instagram'],
             $c['contato_whatsapp'], $c['contato_email'], $status, $publicado, $c['expira_em'],
-            $confiavel ? time() : null, time(), $post['id'],
+            $confiavel ? time() : null, time(), $c['exige_drt'], $post['id'],
         ]);
     // Denúncias antigas eram sobre o texto anterior: a revisão começa de novo
     $db->prepare('UPDATE denuncias SET resolvida = 1 WHERE post_id = ?')->execute([$post['id']]);
@@ -584,7 +590,7 @@ function rota_interessados(): void
     if ((int) $post['usuario_id'] !== $u['id'] && !$u['admin']) {
         cf_erro(403, 'nao_e_seu', 'Esse post não é seu.');
     }
-    $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, u.email AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf, pf.linkedin AS p_linkedin, pf.instagram AS p_instagram
+    $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, u.email AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf, pf.linkedin AS p_linkedin, pf.instagram AS p_instagram, pf.drt AS drt, pf.drt_uf AS drt_uf, pf.drt_categoria AS drt_categoria
         FROM interesses i JOIN usuarios u ON u.id = i.usuario_id LEFT JOIN perfis pf ON pf.usuario_id = u.id
         WHERE i.post_id = ? AND u.papel != \'bloqueado\' ORDER BY i.criado_em DESC LIMIT 500');
     $q->execute([$post['id']]);
@@ -600,6 +606,7 @@ function rota_interessados(): void
             // Links públicos do perfil de quem se interessou, para o anunciante conhecer o trabalho da pessoa
             'linkedin' => ($i['p_linkedin'] ?? '') ?: null,
             'instagram' => ($i['p_instagram'] ?? '') ?: null,
+            'drt' => cf_drt_saida($i),
             'valor_proposto' => ($i['valor_proposto'] ?? '') ?: null,
             'quando' => (int) $i['criado_em'],
         ];
@@ -621,6 +628,12 @@ function rota_interesse(): void
     }
     if (!empty($post['preenchida'])) {
         cf_erro(400, 'preenchida', 'Esta vaga já foi preenchida.');
+    }
+    if (!empty($post['exige_drt'])) {
+        $meu = cf_perfil_de($u['id']);
+        if (!$meu || ($meu['drt'] ?? '') === '') {
+            cf_erro(400, 'sem_drt', 'Esta vaga exige registro profissional (DRT/SRTE). Cadastre o seu número em Meu perfil e tente de novo.');
+        }
     }
     cf_limite('interesse:' . $u['id'], 60, 3600);
     cf_db()->prepare('INSERT INTO interesses (post_id, usuario_id, mensagem, whatsapp, com_email, criado_em, valor_proposto) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -677,6 +690,7 @@ function cf_cartao(array $linha): array
         'reputacao' => cf_reputacao((int) $linha['usuario_id']),
         'linkedin' => ($linha['linkedin'] ?? '') ?: null,
         'instagram' => ($linha['instagram'] ?? '') ?: null,
+        'drt' => cf_drt_saida($linha),
     ];
 }
 
@@ -689,6 +703,7 @@ function rota_membros(): void
     $area = in_array($_GET['area'] ?? '', CF_AREAS, true) ? $_GET['area'] : '';
     $tipo = in_array($_GET['tipo'] ?? '', ['freela', 'parceiro'], true) ? $_GET['tipo'] : '';
     $uf = in_array($_GET['uf'] ?? '', CF_UFS, true) ? $_GET['uf'] : '';
+    $soDrt = !empty($_GET['drt']);
 
     $relacoes = [];
     $q = $db->prepare('SELECT * FROM contatos WHERE de_id = ? OR para_id = ?');
@@ -711,6 +726,9 @@ function rota_membros(): void
         $sql .= ' AND pf.uf = ?';
         $args[] = $uf;
     }
+    if ($soDrt) {
+        $sql .= ' AND pf.drt != \'\'';
+    }
     $sql .= ' ORDER BY pf.atualizado_em DESC LIMIT 2000';
     $q = $db->prepare($sql);
     $q->execute($args);
@@ -727,7 +745,7 @@ function rota_membros(): void
         }
         if ($busca !== '') {
             $funcoes = cf_json($linha['funcoes'], []);
-            $palheiro = cf_chave($linha['nome'] . ' ' . $linha['cidade'] . ' ' . implode(' ', array_merge([], ...array_values(array_filter($funcoes, 'is_array')))));
+            $palheiro = cf_chave($linha['nome'] . ' ' . $linha['cidade'] . ' ' . (($linha['drt'] ?? '') !== '' ? 'drt srte ' : '') . implode(' ', array_merge([], ...array_values(array_filter($funcoes, 'is_array')))));
             $achou = true;
             foreach (explode(' ', $busca) as $termo) {
                 if ($termo !== '' && mb_strpos($palheiro, $termo) === false) {
@@ -779,6 +797,7 @@ function rota_contatos(): void
             'reputacao' => cf_reputacao($outroId),
             'linkedin' => ($c['linkedin'] ?? '') ?: null,
             'instagram' => ($c['instagram'] ?? '') ?: null,
+            'drt' => cf_drt_saida($c),
         ];
         $item = ['contato_id' => (int) $c['contato_id'], 'membro' => $cartao, 'mensagem' => $c['mensagem'], 'quando' => (int) $c['criado_em']];
         if ($c['c_status'] === 'aceito') {

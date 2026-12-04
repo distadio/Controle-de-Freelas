@@ -6,7 +6,7 @@ import { useConta } from '../../contexts/ContaContext';
 import { nameKey } from '../../services/textService';
 import { whatsappNumero } from '../../services/subService';
 import {
-    Perfil, TipoPerfil, AREAS, CONTEUDOS, MAX_FUNCAO, MAX_SOBRE, UFS,
+    Perfil, TipoPerfil, AREAS, CONTEUDOS, MAX_FUNCAO, MAX_SOBRE, UFS, CATEGORIAS_DRT, CategoriaDrt, MAX_DRT, textoDrt,
     perfilVazio, sugerirAreas, normalizarFuncao, ehFuncaoNova, normalizarPerfil,
 } from '../../services/perfilService';
 
@@ -228,6 +228,40 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                         </div>
                     );
                 })}
+
+                <div data-dica="Número de registro profissional de artista, técnico em espetáculos de diversões ou radialista. Algumas vagas exigem." className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
+                    <div>
+                        <span className="block text-sm font-bold text-gray-900">🪪 Registro profissional (DRT / SRTE) <span className="text-gray-400 font-normal">(opcional)</span></span>
+                        <p className="text-xs text-gray-600 mt-0.5">Para artistas, técnicos em espetáculos de diversões e radialistas. Sai na sua fatura como responsável técnico e, com conta, no seu perfil. Algumas vagas só aceitam quem tem o registro.</p>
+                    </div>
+                    <div className="grid grid-cols-[1fr_6rem] gap-3">
+                        <div data-dica="O número do seu registro, como está na carteira ou no certificado da SRTE (antiga DRT).">
+                            <label htmlFor="perfilDrt" className={labelClass}>Número</label>
+                            <input id="perfilDrt" value={p.drt || ''} onChange={(e) => alterar({ drt: e.target.value })} maxLength={MAX_DRT} autoCapitalize="characters" className={inputClass} placeholder="Ex: 12345" />
+                        </div>
+                        <div data-dica="Estado da Superintendência Regional do Trabalho (SRTE) que emitiu o registro.">
+                            <label htmlFor="perfilDrtUf" className={labelClass}>Estado</label>
+                            <select id="perfilDrtUf" value={p.drt_uf || ''} onChange={(e) => alterar({ drt_uf: e.target.value })} className={inputClass}>
+                                <option value="">--</option>
+                                {UFS.map(uf => <option key={uf} value={uf}>{uf}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                    <div data-dica="Em qual categoria o seu registro foi feito.">
+                        <span className={labelClass}>Categoria</span>
+                        <div className="flex flex-wrap gap-2">
+                            {CATEGORIAS_DRT.map(c => {
+                                const ativo = p.drt_categoria === c.id;
+                                return (
+                                    <button key={c.id} type="button" onClick={() => alterar({ drt_categoria: ativo ? '' : c.id as CategoriaDrt })} aria-pressed={ativo} data-dica={ativo ? `Tira a categoria ${c.label}.` : `Marca que o seu registro é de ${c.label}.`} className={chip(ativo)}>
+                                        {c.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    {textoDrt(p) && <p data-dica="Como o registro vai aparecer no seu perfil e na fatura." className="text-xs text-gray-600">Vai aparecer assim: <strong>{textoDrt(p)}</strong></p>}
+                </div>
 
                 <div data-dica="Escolha os tipos de post que você quer ver no Mural.">
                     <span className={labelClass}>O que você quer receber no Mural?</span>

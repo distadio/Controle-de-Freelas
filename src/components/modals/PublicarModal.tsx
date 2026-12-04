@@ -66,6 +66,7 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
     const [email, setEmail] = useState(ed?.contato?.email || '');
     const [link, setLink] = useState(ed?.link || '');
     const [instagram, setInstagram] = useState(ed?.instagram || '');
+    const [exigeDrt, setExigeDrt] = useState(!!ed?.exige_drt);
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
 
@@ -116,6 +117,7 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
             link_rotulo: ed?.link_rotulo || undefined,
             instagram: comHttps(instagram),
             contato: { whatsapp: whatsapp.trim(), email: email.trim() },
+            exige_drt: pedeDrt && exigeDrt,
         };
         setEnviando(true);
         try {
@@ -129,6 +131,7 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
     };
 
     const temData = tipo !== 'novidade' && tipo !== 'comunicado';
+    const pedeDrt = tipo === 'vaga' || tipo === 'freela';
 
     return (
         <BaseModal isOpen={isOpen} onClose={onClose} title={ed ? 'Editar post' : 'Publicar no Mural'} titleIcon="✍️" headerGradient="from-purple-600 to-indigo-600" applyPhoneAspectRatio={false}>
@@ -153,6 +156,16 @@ const PublicarModal: React.FC<PublicarModalProps> = ({ isOpen, onClose, perfil, 
                         ))}
                     </div>
                 </div>
+
+                {pedeDrt && (
+                    <label data-dica="Marcado, só quem cadastrou o registro profissional (DRT/SRTE) no perfil consegue registrar interesse. O post ganha o selo Exige DRT no Mural." className="flex items-start gap-3 cursor-pointer bg-emerald-50 border-2 border-emerald-200 rounded-lg p-3">
+                        <input type="checkbox" checked={exigeDrt} onChange={(e) => setExigeDrt(e.target.checked)} className="mt-1 h-5 w-5 rounded text-emerald-600 focus:ring-emerald-500" />
+                        <span>
+                            <span className="block text-sm font-semibold text-gray-900">🪪 Exige registro profissional (DRT / SRTE)</span>
+                            <span className="block text-xs text-gray-600">Para funções de artista, técnico em espetáculos de diversões ou radialista. Só quem tem o registro no perfil consegue se candidatar.</span>
+                        </span>
+                    </label>
+                )}
 
                 <div data-dica="Frase curta que aparece em destaque no post. Mínimo de 4 letras.">
                     <label htmlFor="pubTitulo" className={labelClass}>Título *</label>

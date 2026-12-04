@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Freela } from '../../types';
 import {
     InvoiceData, clienteLimpo, detalheDoItem, horarioDoItem, mensagemDeEnvio, periodoCurto, prazoInvoice, proximoNumero,
+    prestadorComDrt, linhaResponsavelTecnico,
 } from '../invoiceService';
 import { posicaoDaDica } from '../../components/Dicas';
 
@@ -65,6 +66,20 @@ describe('dados do contratante e mensagem de envio', () => {
         const m = mensagemDeEnvio(dados({ itens: [freela()] }));
         expect(m.startsWith('Olá, Produtora Aurora! Segue a invoice nº 2026-0007, referente a 1 serviço em 02/11/2026.')).toBe(true);
         expect(m).not.toContain('PIX');
+    });
+});
+
+describe('responsável técnico na invoice', () => {
+    it('usa o DRT do perfil quando os dados de cobrança não têm o dele', () => {
+        const p = prestadorComDrt({ nome: 'Carlos' }, { drt: '12345', drt_uf: 'SP' });
+        expect(linhaResponsavelTecnico(p)).toBe('Responsável técnico · DRT/SRTE 12345/SP');
+    });
+    it('respeita o DRT apagado de propósito nos dados de cobrança', () => {
+        const p = prestadorComDrt({ nome: 'Carlos', drt: '' }, { drt: '12345', drt_uf: 'SP' });
+        expect(linhaResponsavelTecnico(p)).toBe('');
+    });
+    it('sem registro, nenhuma linha', () => {
+        expect(linhaResponsavelTecnico({ nome: 'Carlos' })).toBe('');
     });
 });
 

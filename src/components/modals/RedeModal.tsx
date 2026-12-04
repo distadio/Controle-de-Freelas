@@ -5,6 +5,7 @@ import { useConta } from '../../contexts/ContaContext';
 import { Perfil, AREAS, UFS, areaPorId, lugarDe } from '../../services/perfilService';
 import { whatsappNumero } from '../../services/subService';
 import LinksDoPerfil from '../LinksDoPerfil';
+import SeloDrt from '../SeloDrt';
 import {
     Membro, Contatos, ItemContato, buscarMembros, buscarContatos, pedirContato, responderContato, removerContato, mensagemDoErro,
 } from '../../services/contaService';
@@ -43,6 +44,7 @@ const CartaoMembro: React.FC<{ m: Membro; children?: React.ReactNode; onVerPerfi
                         {m.tipos.includes('parceiro') ? (m.tipos.includes('freela') ? 'Freela e parceiro' : 'Parceiro') : 'Freela'}
                         {lugarDe(m) ? ` • ${lugarDe(m)}` : ''}
                     </p>
+                    {m.drt && <p className="mt-0.5"><SeloDrt drt={m.drt} /></p>}
                     {m.reputacao && <p data-dica="Média das notas que esta pessoa recebeu em trabalhos combinados pelo app, e quantas avaliações foram." className="text-xs font-semibold text-amber-600">★ {m.reputacao.media.toFixed(1).replace('.', ',')} <span className="font-normal text-gray-500">({m.reputacao.n} avaliaç{m.reputacao.n > 1 ? 'ões' : 'ão'})</span></p>}
                     {funcoes.length > 0 && <p data-dica="Funções que esta pessoa diz exercer no setor." className="text-xs text-gray-800 mt-0.5">{funcoes.join(' · ')}</p>}
                     <p data-dica="Áreas de trabalho em que esta pessoa atua." className="text-[11px] text-gray-500 mt-0.5">{areas.join('  ')}</p>
@@ -63,6 +65,7 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
     const [area, setArea] = useState('');
     const [tipo, setTipo] = useState('');
     const [uf, setUf] = useState('');
+    const [soDrt, setSoDrt] = useState(false);
     const [membros, setMembros] = useState<Membro[] | null>(null);
     const [total, setTotal] = useState(0);
     const [contatos, setContatos] = useState<Contatos | null>(null);
@@ -76,14 +79,14 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
         const meu = ++pedido.current;
         setErro(null);
         try {
-            const r = await buscarMembros({ q: q.trim(), area, tipo, uf });
+            const r = await buscarMembros({ q: q.trim(), area, tipo, uf, drt: soDrt ? '1' : '' });
             if (meu !== pedido.current) return; // chegou uma busca mais nova
             setMembros(r.membros);
             setTotal(r.total);
         } catch (e) {
             if (meu === pedido.current) setErro(mensagemDoErro(e, 'Não foi possível buscar.'));
         }
-    }, [q, area, tipo, uf]);
+    }, [q, area, tipo, uf, soDrt]);
 
     const carregarContatos = useCallback(async () => {
         try {
@@ -207,6 +210,10 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                         {UFS.map(u => <option key={u} value={u}>{u}</option>)}
                                     </select>
                                 </div>
+                                <label data-dica="Mostra só quem cadastrou o registro profissional (DRT/SRTE) no perfil. Útil para vagas que exigem o registro." className="flex items-center gap-2 cursor-pointer text-sm text-gray-800">
+                                    <input type="checkbox" checked={soDrt} onChange={(e) => setSoDrt(e.target.checked)} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
+                                    🪪 Só quem tem DRT / SRTE
+                                </label>
 
                                 {membros === null && !erro && <p className="text-sm text-gray-500 text-center py-6">Buscando...</p>}
                                 {membros !== null && membros.length === 0 && (

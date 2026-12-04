@@ -5,6 +5,8 @@ import { useConta } from '../../contexts/ContaContext';
 import { TIPOS_POST, quandoPost, areasDoPost } from '../../services/muralService';
 import { whatsappNumero } from '../../services/subService';
 import LinksDoPerfil from '../LinksDoPerfil';
+import SeloDrt from '../SeloDrt';
+import { textoDrt } from '../../services/perfilService';
 import {
     PostDoDono, Interessado, meusPosts, removerPost, interessadosDoPost, interessadosCsv, quandoFoi, mensagemDoErro,
     escalarPessoa, marcarPostPreenchido,
@@ -125,7 +127,7 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
     const copiarLista = async () => {
         if (!interessados || !aberto) return;
         const texto = [`Interessados em "${aberto.titulo}" (${interessados.length})`, '',
-            ...interessados.map(i => [i.nome, i.cidade, i.whatsapp, i.email, i.linkedin, i.instagram].filter(Boolean).join(' • ') + (i.mensagem ? `\n${i.mensagem}` : '')),
+            ...interessados.map(i => [i.nome, i.cidade, textoDrt(i.drt), i.whatsapp, i.email, i.linkedin, i.instagram].filter(Boolean).join(' • ') + (i.mensagem ? `\n${i.mensagem}` : '')),
         ].join('\n');
         try {
             await navigator.clipboard.writeText(texto);
@@ -175,6 +177,7 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
                                                 <p className="text-[11px] text-gray-500 flex-shrink-0">{quandoFoi(i.quando)}</p>
                                             </div>
                                             {i.cidade && <p className="text-xs text-gray-600">📍 {i.cidade}</p>}
+                                            {i.drt && <p><SeloDrt drt={i.drt} completo /></p>}
                                             {i.valor_proposto && <p data-dica="Quanto esta pessoa pede para fazer o trabalho." className="text-sm font-bold text-emerald-700">💰 Pede {i.valor_proposto}</p>}
                                             {i.mensagem && <p className="text-sm text-gray-700 whitespace-pre-line">{i.mensagem}</p>}
                                             <div className="grid grid-cols-2 gap-2">

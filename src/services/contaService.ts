@@ -1,4 +1,5 @@
 import type { Perfil } from './perfilService';
+import { textoDrt } from './perfilService';
 import type { PostMural } from './muralService';
 import { urlDoSite } from './nativoService';
 
@@ -55,8 +56,12 @@ export interface Interessado {
     valor_proposto?: string | null; // quanto a pessoa pede pela vaga (opcional)
     linkedin?: string | null; // perfil profissional de quem se interessou
     instagram?: string | null;
+    drt?: RegistroDrt | null; // registro profissional de quem se interessou
     quando: number; // segundos
 }
+
+// Registro profissional (DRT/SRTE) como o servidor manda
+export interface RegistroDrt { numero: string; uf: string; categoria: string }
 
 export interface Membro {
     id: number;
@@ -71,6 +76,7 @@ export interface Membro {
     verificado: boolean;
     linkedin?: string | null;
     instagram?: string | null;
+    drt?: RegistroDrt | null;
     reputacao?: Reputacao | null; // média das avaliações recebidas em trabalhos pelo app
     relacao?: 'nenhum' | 'pedido_enviado' | 'pedido_recebido' | 'contato';
 }
@@ -167,6 +173,7 @@ export interface NovoPost {
     link_rotulo?: string;
     instagram?: string;
     contato?: { whatsapp?: string; email?: string };
+    exige_drt?: boolean; // vaga ou freela que pede registro profissional
 }
 
 export interface ResumoAdmin {
@@ -440,7 +447,7 @@ export const custosCsv = (evento: EventoContratante, escala: Vaga[], nomeArea: (
 
 // ---- rede de contatos
 
-export const buscarMembros = (filtros: { q?: string; area?: string; tipo?: string; uf?: string }) =>
+export const buscarMembros = (filtros: { q?: string; area?: string; tipo?: string; uf?: string; drt?: string }) =>
     api<{ membros: Membro[]; total: number }>('membros', { consulta: filtros });
 export const buscarContatos = () => api<Contatos>('contatos');
 export const pedirContato = (para: number, mensagem: string) => api<{ status: 'pendente' | 'aceito' }>('contato/pedir', { corpo: { para, mensagem } });
@@ -508,6 +515,6 @@ const celula = (v: string) => `"${v.replace(/"/g, '""').replace(/^([=+\-@])/, "'
 
 // Lista de interessados em CSV (abre no Excel e no Planilhas)
 export const interessadosCsv = (lista: Interessado[]): string =>
-    ['Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;Mensagem;Quando',
-        ...lista.map(i => [i.nome, i.cidade, i.whatsapp || '', i.email || '', i.linkedin || '', i.instagram || '', i.mensagem.replace(/\s+/g, ' '), quandoFoi(i.quando)].map(celula).join(';')),
+    ['Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;DRT/SRTE;Mensagem;Quando',
+        ...lista.map(i => [i.nome, i.cidade, i.whatsapp || '', i.email || '', i.linkedin || '', i.instagram || '', textoDrt(i.drt).replace('DRT/SRTE ', ''), i.mensagem.replace(/\s+/g, ' '), quandoFoi(i.quando)].map(celula).join(';')),
     ].join('\r\n');

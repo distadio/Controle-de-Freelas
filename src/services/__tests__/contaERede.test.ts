@@ -75,14 +75,14 @@ describe('perfil com os dados da conta', () => {
 
 describe('lista de interessados', () => {
     const lista: Interessado[] = [
-        { usuario_id: 1, nome: 'Ana "PA" Souza', cidade: 'São Paulo, SP', mensagem: 'Olá!\nTenho interesse; posso sábado.', whatsapp: '11988887777', email: null, quando: 0 },
+        { usuario_id: 1, nome: 'Ana "PA" Souza', cidade: 'São Paulo, SP', mensagem: 'Olá!\nTenho interesse; posso sábado.', whatsapp: '11988887777', email: null, drt: { numero: '12345', uf: 'SP', categoria: 'tecnico' }, quando: 0 },
         { usuario_id: 2, nome: '=cmd()', cidade: '', mensagem: '', whatsapp: null, email: 'b@c.com', quando: 0 },
     ];
     it('gera planilha com cabeçalho, uma linha por pessoa e aspas tratadas', () => {
         const linhas = interessadosCsv(lista).split('\r\n');
         expect(linhas).toHaveLength(3);
-        expect(linhas[0]).toBe('Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;Mensagem;Quando');
-        expect(linhas[1]).toContain('"Ana ""PA"" Souza";"São Paulo, SP";"11988887777";"";"";"";"Olá! Tenho interesse; posso sábado."');
+        expect(linhas[0]).toBe('Nome;Cidade;WhatsApp;E-mail;LinkedIn;Instagram;DRT/SRTE;Mensagem;Quando');
+        expect(linhas[1]).toContain('"Ana ""PA"" Souza";"São Paulo, SP";"11988887777";"";"";"";"12345/SP";"Olá! Tenho interesse; posso sábado."');
     });
     it('não deixa um nome virar fórmula na planilha', () => {
         expect(interessadosCsv(lista).split('\r\n')[2].startsWith('"\'=cmd()"')).toBe(true);
