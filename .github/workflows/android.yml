@@ -1,0 +1,47 @@
+name: Gerar app Android (Play Store)
+
+# Roda só quando pedido: aba Actions › "Gerar app Android (Play Store)" › Run workflow.
+# Precisa dos segredos do repositório (Settings › Secrets and variables › Actions):
+#   ANDROID_KEYSTORE_BASE64  conteúdo do arquivo .jks em base64
+#   ANDROID_KEYSTORE_SENHA   senha do arquivo
+#   ANDROID_KEYSTORE_APELIDO apelido da chave (alias)
+on:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:nativo
+
+      - name: Chave de assinatura
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/loja.jks
+
+      - name: Pacote da loja (.aab) e APK de teste
+        working-directory: android
+        env:
+          CF_KEYSTORE_ARQUIVO: loja.jks
+          CF_KEYSTORE_SENHA: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+          CF_KEYSTORE_APELIDO: ${{ secrets.ANDROID_KEYSTORE_APELIDO }}
+        run: ./gradlew bundleRelease assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: controle-e-freela-android
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
