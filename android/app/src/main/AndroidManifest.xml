@@ -7,10 +7,14 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:resizeableActivity="true"
         android:theme="@style/AppTheme">
 
+        <!-- Samsung DeX: passar do celular para o monitor (e voltar) não fecha o app -->
+        <meta-data android:name="com.samsung.android.keepalive.density" android:value="true" />
+
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
@@ -21,6 +25,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Tamanho inicial da janela no DeX e em tablets -->
+            <layout
+                android:defaultWidth="1200dp"
+                android:defaultHeight="800dp"
+                android:gravity="center"
+                android:minWidth="360dp"
+                android:minHeight="560dp" />
 
         </activity>
 
@@ -38,4 +50,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Funciona também só com mouse e teclado (DeX, Chromebook) -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 </manifest>

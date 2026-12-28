@@ -4,8 +4,10 @@ O app das lojas é o mesmo app do site, empacotado com o Capacitor. O projeto An
 pasta `android/`.
 
 **Situação (dezembro de 2026):** o projeto compila e gera o pacote assinado da Play Store
-(`.aab`, versão 1.0.0, Android 16 / API 36 como alvo, mínimo Android 6). **Ainda não foi testado
-num aparelho de verdade**: o primeiro teste é instalar pelo teste interno do Play Console.
+(`.aab`, versão 1.0.0, Android 16 / API 36 como alvo, mínimo Android 6). Em 28/12/2026 as telas do menu
+foram percorridas num emulador Android 15, no tamanho do Galaxy S25 Ultra e nos do Samsung DeX, e a
+versão de teste foi instalada num S25 Ultra (Android 16). **Faltam o DeX num monitor de verdade** e o
+login do Google (passo 3).
 
 ## O que muda no app instalado
 
@@ -14,7 +16,12 @@ num aparelho de verdade**: o primeiro teste é instalar pelo teste interno do Pl
 | Lembretes só ao abrir o app | Lembretes agendados no aparelho: tocam com o app fechado (véspera do freela às 18h; às 9h o dia do freela, do vencimento, da entrega e do DAS) |
 | "Baixar" salva o arquivo | PDF, backup e textos saem pelo compartilhar do celular |
 | Login do Google numa janela do navegador | Login com a conta Google do próprio aparelho, renovado sozinho |
+| "Ver PDF" abre outra aba | O PDF abre no leitor do celular |
+| No computador, o app fica num quadro do tamanho de um celular | No Samsung DeX e em tablets o app ocupa a janela: calendário à esquerda, freelas do mês à direita (a partir de 900 px de largura) |
 | Tudo vem do site | O app fica no aparelho; Mural, patrocinadores, servidor das contas e páginas de termos continuam vindo de `pulodogatoead.com.br/app/` |
+
+O mesmo pacote serve para o celular, o tablet e o Samsung DeX: não há versão separada na loja. O layout largo
+usa as variantes `amplo:` e `dex:` do `tailwind.config.js`, que só valem no app instalado.
 
 ## Android: passo a passo da publicação
 
@@ -72,7 +79,7 @@ A cada envio à loja, aumente `versionCode` (número inteiro) e `versionName` em
   o `.aab` fica nos artefatos da execução. Precisa dos segredos `ANDROID_KEYSTORE_BASE64`
   (o `.jks` em base64), `ANDROID_KEYSTORE_SENHA` e `ANDROID_KEYSTORE_APELIDO` em
   Settings › Secrets and variables › Actions.
-- **No computador** (com o [Android Studio](https://developer.android.com/studio) ou só o SDK):
+- **No computador** (com o [Android Studio](https://developer.android.com/studio), ou o SDK e o Java 21):
   ```bash
   npm install
   npm run build:nativo                  # monta o app e copia para android/

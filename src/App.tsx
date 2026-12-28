@@ -1266,8 +1266,8 @@ const App: React.FC = () => {
     );
 
     return (
-        <div className="font-sans p-0 sm:p-4 h-screen w-screen flex items-center justify-center">
-            <div id="app" className="max-w-md mx-auto bg-white relative rounded-none sm:rounded-2xl shadow-2xl sm:border-2 sm:border-[#ffbf05]/40 overflow-hidden h-full w-full sm:h-auto sm:aspect-[9/16] sm:max-h-[95vh] flex flex-col pt-[env(safe-area-inset-top)]">
+        <div className="font-sans p-0 sm:p-4 amplo:p-0 h-screen w-screen flex items-center justify-center">
+            <div id="app" className="max-w-md mx-auto bg-white relative rounded-none sm:rounded-2xl shadow-2xl sm:border-2 sm:border-[#ffbf05]/40 overflow-hidden h-full w-full sm:h-auto sm:aspect-[9/16] sm:max-h-[95vh] amplo:max-w-none amplo:h-full amplo:max-h-none amplo:aspect-auto amplo:rounded-none amplo:border-0 flex flex-col pt-[env(safe-area-inset-top)]">
                 <Header
                     currentDate={currentDate}
                     onPrevMonth={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))}
@@ -1283,9 +1283,9 @@ const App: React.FC = () => {
                     onLoginClick={signIn}
                     onLogoutClick={signOut}
                 />
-                <main className="flex-1 overflow-y-auto pb-24" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+                <main className="flex-1 overflow-y-auto pb-24 dex:grid dex:grid-cols-[minmax(0,40rem)_minmax(0,40rem)] dex:justify-center dex:content-start dex:items-start dex:gap-x-6" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
                     {showTodayBanner && (
-                        <div className="mx-4 mt-3 text-white rounded-xl shadow-lg p-3 flex items-start gap-3 border border-[#ffbf05]/70" style={{ background: 'linear-gradient(135deg, #171204 0%, #0d0d0d 100%)' }}>
+                        <div className="mx-4 mt-3 dex:col-span-2 text-white rounded-xl shadow-lg p-3 flex items-start gap-3 border border-[#ffbf05]/70" style={{ background: 'linear-gradient(135deg, #171204 0%, #0d0d0d 100%)' }}>
                             <span className="text-2xl">📣</span>
                             <div className="flex-1 min-w-0 text-sm">
                                 {todayInfo.todayFreelas.length > 0 && (
@@ -1312,7 +1312,7 @@ const App: React.FC = () => {
                         </div>
                     )}
                     {showEntregasAlerta && (
-                        <div className={`mx-4 mt-3 text-white rounded-xl shadow-lg p-3 bg-gradient-to-r ${entregasAlerta.some(f => prazoEntrega(f).urgencia === 'atrasada') ? 'from-red-500 to-rose-600' : 'from-orange-500 to-amber-500'}`}>
+                        <div className={`mx-4 mt-3 dex:col-span-2 text-white rounded-xl shadow-lg p-3 bg-gradient-to-r ${entregasAlerta.some(f => prazoEntrega(f).urgencia === 'atrasada') ? 'from-red-500 to-rose-600' : 'from-orange-500 to-amber-500'}`}>
                             <div className="flex items-center justify-between mb-1">
                                 <p data-dica="Trabalhos com entrega próxima ou atrasada, para você não perder o prazo." className="text-sm font-bold">📦 Prazos de entrega</p>
                                 <button
@@ -1343,7 +1343,7 @@ const App: React.FC = () => {
                             {entregasAlerta.length > 4 && <p className="text-xs opacity-90 mt-1">+{entregasAlerta.length - 4} outras entregas</p>}
                         </div>
                     )}
-                    <div className="p-4 bg-white">
+                    <div className="p-4 bg-white amplo:w-full amplo:max-w-2xl amplo:mx-auto dex:sticky dex:top-0">
                         <Calendar
                             currentDate={currentDate}
                             freelas={freelas}
@@ -1363,7 +1363,7 @@ const App: React.FC = () => {
                             }}
                         />
                     </div>
-                    <div className="px-4 mt-4">
+                    <div className="px-4 mt-4 amplo:w-full amplo:max-w-2xl amplo:mx-auto dex:mt-2">
                         <FreelaList 
                             currentDate={currentDate}
                             freelas={freelas}

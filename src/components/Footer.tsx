@@ -85,7 +85,7 @@ const Footer: React.FC<FooterProps> = ({ currentDate, freelas, limiteAnual, onOp
     // Barra de resumo do mês: o que entrou e o que falta, e o quanto do limite do MEI já foi usado
     return (
         <footer
-            className="text-white px-4 pt-2.5 sm:rounded-b-2xl border-t-2 border-[#ffbf05] shadow-lg shrink-0"
+            className="text-white px-4 dex:px-[max(1rem,calc((100%-81rem)/2))] pt-2.5 sm:rounded-b-2xl amplo:rounded-none border-t-2 border-[#ffbf05] shadow-lg shrink-0"
             style={{ background: 'linear-gradient(180deg, #171204 0%, #050505 100%)', paddingBottom: 'max(0.6rem, env(safe-area-inset-bottom))' }}
         >
             <div className="flex items-end justify-between gap-3">
