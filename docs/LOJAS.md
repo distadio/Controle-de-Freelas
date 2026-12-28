@@ -3,11 +3,11 @@
 O app das lojas é o mesmo app do site, empacotado com o Capacitor. O projeto Android fica na
 pasta `android/`.
 
-**Situação (dezembro de 2026):** o projeto compila e gera o pacote assinado da Play Store
-(`.aab`, versão 1.0.0, Android 16 / API 36 como alvo, mínimo Android 6). Em 28/12/2026 as telas do menu
-foram percorridas num emulador Android 15, no tamanho do Galaxy S25 Ultra e nos do Samsung DeX, e a
-versão de teste foi instalada num S25 Ultra (Android 16). **Faltam o DeX num monitor de verdade** e o
-login do Google (passo 3).
+**Situação (28/12/2026):** a versão 1.0.0 está no **teste interno** da Play Store (Android 16 / API 36 como
+alvo, mínimo Android 7, exigido pela Proteção Automática do Google Play). As telas do menu foram percorridas
+num emulador Android 15, no tamanho do Galaxy S25 Ultra e nos do Samsung DeX, e a versão de teste foi
+instalada num S25 Ultra (Android 16). **Faltam:** o login do Google no aparelho, o DeX num monitor de
+verdade, a ficha da loja e o teste fechado.
 
 ## O que muda no app instalado
 
@@ -55,9 +55,12 @@ Para compilar, a chave pode estar:
 O app já tem o login nativo; falta só o Google reconhecer o app. Isso é feito por **impressão
 digital da assinatura**, no mesmo projeto do Google Cloud do site (o do ID `542665329030-...`):
 
-1. Play Console › Configuração › **Assinatura do app**: copie a **SHA-1 do certificado da chave de assinatura do app**.
+1. Play Console › Protegido com o Google Play › **Assinatura de apps** › "Copiar todas as impressões digitais
+   do certificado" › **SHA-1**. São três: a chave atual, a anterior e a pós-quântica; o Google usa uma ou outra
+   conforme a versão do Android.
 2. Google Cloud Console › APIs e serviços › Credenciais › Criar credenciais › **ID do cliente OAuth › Android**:
-   pacote `br.com.pulodogatoead.controlefreelas` e a SHA-1 copiada.
+   pacote `br.com.pulodogatoead.controlefreelas` e a SHA-1. Crie **um ID para cada SHA-1** (feito em 28/12/2026:
+   "Controle & Freela (Play Store)", "(Play Store 2)" e "(Play Store 3)").
 3. (Opcional, para instalar o APK direto no celular, sem a loja) crie outro ID do tipo Android com a
    SHA-1 da chave de upload.
 
@@ -114,6 +117,13 @@ npx cap open ios
 
 O ícone e a tela de lançamento do iPhone ainda precisam ser gerados no Xcode a partir de
 `public/icons/icon-512.png`. O login do Google também precisa de um ID do cliente do tipo iOS (o plugin de login nativo já está no projeto).
+
+## Avisos do Play Console que enganam
+
+- **"Este nome de pacote já está em uso" para qualquer nome:** aparece enquanto a conta de desenvolvedor tem
+  verificações pendentes (aparelho Android e telefone). Concluídas, o mesmo nome fica disponível.
+- **"A Proteção Automática requer uma versão mínima do SDK de 24":** o mínimo do app já é esse
+  (`minSdkVersion` em `android/variables.gradle`); não baixe.
 
 ## Pagamento dentro do app (fase 5)
 
