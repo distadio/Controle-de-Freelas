@@ -1,0 +1,20 @@
+# Configuração do Netlify (projeto "freelascalc").
+#
+# O projeto publica a raiz do repositório como está, sem build. Este arquivo
+# só acrescenta regras de rota: o comando de build e a pasta publicada
+# continuam os definidos no painel do Netlify.
+
+# O material de divulgação (marketing/) fica no repositório, mas não é servido
+# pelo site: qualquer endereço dentro da pasta responde 404, mesmo que o
+# arquivo exista (force = true).
+[[redirects]]
+  from = "/marketing/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/marketing"
+  to = "/404.html"
+  status = 404
+  force = true
