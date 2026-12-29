@@ -26,3 +26,7 @@ dist-ssr
 
 # Banco de teste do servidor das contas (desenvolvimento)
 .dados-dev
+
+# Pacote do enxoval de lançamento: cópia de marketing/lancamento,
+# acima do limite de 100 MB por arquivo do GitHub
+marketing/*.zip
