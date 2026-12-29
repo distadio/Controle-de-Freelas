@@ -67,7 +67,9 @@ As capturas usam dados de exemplo. Vale trocar por capturas do seu aparelho quan
 
 ## Classificação de conteúdo (questionário)
 
-Categoria "Utilitário, produtividade, comunicação ou outro". Sem violência, sexo, drogas, jogos de azar ou linguagem imprópria. Marque **sim** para "os usuários podem interagir ou trocar conteúdo" (o Mural tem posts, comentários e avaliações, com denúncia e moderação).
+Categoria "Todos os Outros Tipos de Aplicações" (o objetivo principal é controlar freelas, não ser rede social). Sem violência, sexo, drogas, jogos de azar ou linguagem imprópria. Marque **sim** para "os usuários podem interagir ou trocar conteúdo" (o Mural tem posts, comentários e avaliações). A partir da versão 1.0.2 o app tem denúncia de posts, comentários e pessoas, bloqueio entre usuários (perfil, post e comentário) e moderação pela administração.
+
+O termo da IARC, que o dono da conta aceita na primeira etapa, proíbe programas automáticos no questionário: quem clica é a pessoa.
 
 ## Público-alvo
 
@@ -98,11 +100,17 @@ Conferido com o que o servidor guarda de verdade (`public/api`). Quem declara é
 | Outras informações financeiras | Valor combinado nos trabalhos, cachês e orçamento dos eventos, valor pedido numa vaga | Opcional |
 | Outras mensagens no app | Mensagem do interesse, do convite e da cobrança | Opcional |
 | Fotos | Foto da conta Google | Só para quem cria conta |
-| Outros conteúdos gerados pelo usuário | Posts, comentários, avaliações, eventos e ocorrências | Opcional |
+| Contatos | Conexões da Rede, nome e contato de pessoas anotadas na equipe dos eventos, e quem a pessoa bloqueou | Opcional |
+| Interações no app | Total de aberturas de posts e de exibições e toques nos patrocinadores | Obrigatório (finalidade: análise e publicidade) |
+| Outros conteúdos gerados pelo usuário | Posts, comentários, avaliações, eventos, ocorrências e denúncias | Opcional |
 
-Em todos: coletado **sim**, compartilhado **não**, finalidade funcionalidade do app (nome, e-mail e ID também gerenciamento da conta). O que aparece para outra pessoa do app é enviado por ação do próprio usuário.
+Em todos: coletado **sim**, compartilhado **não**, finalidade funcionalidade do app (menos as interações, acima; nome, e-mail e ID também gerenciamento da conta). O que aparece para outra pessoa do app é enviado por ação do próprio usuário.
 
 Não vão para o servidor: agenda, cachês, faturas e caixa pessoais (ficam no aparelho e, se a pessoa quiser, no Google Drive dela), contatos do aparelho e identificadores de publicidade. As contagens de abertura de posts e de patrocinadores guardam só totais, sem dizer quem abriu.
+
+A cópia no Google Drive e os compromissos na Google Agenda não entram na declaração: é a própria pessoa que manda para a conta dela, por escolha.
+
+Compartilhado **não** depende de nenhum dado ir para outro site: desde a versão 1.0.2 as iniciais de quem não tem foto são desenhadas no próprio app.
 
 ## Recursos financeiros
 

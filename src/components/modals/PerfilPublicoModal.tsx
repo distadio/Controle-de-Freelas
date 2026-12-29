@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import BaseModal from './BaseModal';
 import LinksDoPerfil from '../LinksDoPerfil';
 import SeloDrt from '../SeloDrt';
+import { PainelBloquear, PainelDenunciarPessoa } from '../PainelPessoa';
 import { areaPorId, lugarDe } from '../../services/perfilService';
-import { PerfilPublico, TipoOcorrencia, TIPOS_OCORRENCIA, buscarPerfilPublico, estrelas, mensagemDoErro, quandoFoi } from '../../services/contaService';
+import { ErroApi, PerfilPublico, TipoOcorrencia, TIPOS_OCORRENCIA, buscarPerfilPublico, desbloquearPessoa, estrelas, mensagemDoErro, quandoFoi } from '../../services/contaService';
 
 interface PerfilPublicoModalProps {
     usuarioId: number;
     onClose: () => void;
     onEditar?: () => void; // quando é o meu próprio perfil
     onConvidar?: (membro: { id: number; nome: string }) => void;
+    showToast: (message: string, type?: 'success' | 'error', duration?: number) => void;
 }
 
 const Numero: React.FC<{ valor: string; rotulo: string; dica: string }> = ({ valor, rotulo, dica }) => (
@@ -20,19 +22,39 @@ const Numero: React.FC<{ valor: string; rotulo: string; dica: string }> = ({ val
 );
 
 // Página de perfil de uma pessoa da Rede: o que ela faz, o que já fez pelo app e o que dizem dela.
-const PerfilPublicoModal: React.FC<PerfilPublicoModalProps> = ({ usuarioId, onClose, onEditar, onConvidar }) => {
+const PerfilPublicoModal: React.FC<PerfilPublicoModalProps> = ({ usuarioId, onClose, onEditar, onConvidar, showToast }) => {
     const [dados, setDados] = useState<PerfilPublico | null>(null);
     const [erro, setErro] = useState<string | null>(null);
+    const [bloqueada, setBloqueada] = useState(false); // eu bloqueei esta pessoa
+    const [painel, setPainel] = useState<'bloquear' | 'denunciar' | null>(null);
 
-    useEffect(() => {
+    const carregar = useCallback(() => {
         let vivo = true;
         setDados(null);
         setErro(null);
+        setBloqueada(false);
+        setPainel(null);
         buscarPerfilPublico(usuarioId)
             .then(d => { if (vivo) setDados(d); })
-            .catch(e => { if (vivo) setErro(mensagemDoErro(e, 'Não foi possível abrir este perfil.')); });
+            .catch(e => {
+                if (!vivo) return;
+                if (e instanceof ErroApi && e.codigo === 'voce_bloqueou') setBloqueada(true);
+                else setErro(mensagemDoErro(e, 'Não foi possível abrir este perfil.'));
+            });
         return () => { vivo = false; };
     }, [usuarioId]);
+
+    useEffect(() => carregar(), [carregar]);
+
+    const desbloquear = async () => {
+        try {
+            await desbloquearPessoa(usuarioId);
+            showToast('Pessoa desbloqueada.');
+            carregar();
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
+    };
 
     const m = dados?.perfil;
     const parceiro = !!m?.tipos.includes('parceiro');
@@ -42,8 +64,16 @@ const PerfilPublicoModal: React.FC<PerfilPublicoModalProps> = ({ usuarioId, onCl
     return (
         <BaseModal isOpen={true} onClose={onClose} title="Perfil" titleIcon="👤" maxWidth="sm:max-w-2xl" applyPhoneAspectRatio={false}>
             <div className="bg-gray-50 min-h-full">
-                {erro && <p className="m-4 bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm" role="alert">🚫 {erro}</p>}
-                {!dados && !erro && <p className="text-sm text-gray-500 text-center py-10">Carregando...</p>}
+                {erro && <div className="p-4"><p className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm" role="alert">🚫 {erro}</p></div>}
+                {bloqueada && (
+                    <div className="p-4"><div className="bg-white rounded-xl shadow-sm p-6 text-center space-y-2">
+                        <p className="text-4xl">🚫</p>
+                        <p className="text-sm font-bold text-gray-900">Você bloqueou esta pessoa</p>
+                        <p className="text-xs text-gray-600">Vocês não se veem no Mural nem na Rede. Desbloqueie para abrir o perfil de novo.</p>
+                        <button type="button" onClick={desbloquear} data-dica="Desfaz o bloqueio. Vocês voltam a se ver no app e o contato, se havia, volta também." className="bg-gray-100 hover:bg-gray-200 text-gray-800 text-sm font-semibold px-4 py-2 rounded-lg">Desbloquear</button>
+                    </div></div>
+                )}
+                {!dados && !erro && !bloqueada && <p className="text-sm text-gray-500 text-center py-10">Carregando...</p>}
                 {dados && m && (
                     <>
                         {/* Capa da marca e foto, como um cartão de visita */}
@@ -141,6 +171,17 @@ const PerfilPublicoModal: React.FC<PerfilPublicoModalProps> = ({ usuarioId, onCl
                                     </ul>
                                 )}
                             </section>
+
+                            {!dados.eu && (painel === 'bloquear' ? (
+                                <PainelBloquear pessoa={{ id: m.id, nome: m.nome }} onFechar={() => setPainel(null)} onBloqueou={onClose} showToast={showToast} />
+                            ) : painel === 'denunciar' ? (
+                                <PainelDenunciarPessoa pessoa={{ id: m.id, nome: m.nome }} onFechar={() => setPainel(null)} onBloqueou={onClose} showToast={showToast} />
+                            ) : (
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button type="button" onClick={() => setPainel('bloquear')} data-dica="Abre a confirmação para bloquear: vocês deixam de se ver no app. A pessoa não é avisada." className="bg-white border border-red-200 text-red-700 py-2.5 rounded-lg text-sm font-semibold">🚫 Bloquear</button>
+                                    <button type="button" onClick={() => setPainel('denunciar')} data-dica="Avisa a administração do app de que esta pessoa fez algo errado." className="bg-white border border-red-200 text-red-700 py-2.5 rounded-lg text-sm font-semibold">🚩 Denunciar</button>
+                                </div>
+                            ))}
                         </div>
                     </>
                 )}

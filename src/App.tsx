@@ -41,6 +41,7 @@ import { carregarMural, lerMuralDoAparelho, postsDoMural, contarNovos, acompanha
 import type { Perfil } from './services/perfilService';
 import type { PostDoDono } from './services/contaService';
 import { useConta } from './contexts/ContaContext';
+import { EVENTO_BLOQUEIO_MUDOU } from './services/contaService';
 import { salvarPerfilNoServidor, avisarPostsVistos, ErroApi } from './services/contaService';
 import PublicarModal from './components/modals/PublicarModal';
 import MeusPostsModal from './components/modals/MeusPostsModal';
@@ -247,6 +248,14 @@ const App: React.FC = () => {
     // Entrou ou saiu da conta: o mural muda (posts em que já registrei interesse)
     const contaId = conta.usuario?.id ?? null;
     useEffect(() => { recarregarMural(); }, [contaId, recarregarMural]);
+
+    // Bloqueou ou desbloqueou alguém: o Mural e os avisos do sino mudam
+    const atualizarConta = conta.atualizar;
+    useEffect(() => {
+        const aoMudar = () => { recarregarMural(); atualizarConta(); };
+        window.addEventListener(EVENTO_BLOQUEIO_MUDOU, aoMudar);
+        return () => window.removeEventListener(EVENTO_BLOQUEIO_MUDOU, aoMudar);
+    }, [recarregarMural, atualizarConta]);
 
     // Perfil no aparelho x perfil na conta: vale o mais recente dos dois.
     // Sem perfil no servidor, sobe o do aparelho; sem perfil no aparelho, usa o do servidor.
@@ -1216,6 +1225,7 @@ const App: React.FC = () => {
                 onAceito={handleTrabalhoAceito}
                 onRecebido={handleTrabalhoRecebido}
                 onAbrirRede={() => { setConvidarContato(null); setBuscaNaRede(''); abrirTelaConta('rede', false); }}
+                onVerPerfil={setPerfilPublicoId}
                 onMudou={conta.atualizar}
                 showToast={showToast}
             />
@@ -1253,6 +1263,7 @@ const App: React.FC = () => {
                 onClose={() => setPerfilPublicoId(null)}
                 onEditar={() => { setPerfilPublicoId(null); setPerfilVeioDoMural(false); setActiveModal('perfil'); }}
                 onConvidar={(membro) => { setPerfilPublicoId(null); setConvidarContato(membro); setTrabalhosVeioDosEventos(false); setActiveModal('trabalhos'); }}
+                showToast={showToast}
             />
         )}
 

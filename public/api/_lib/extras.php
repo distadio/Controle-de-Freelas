@@ -130,14 +130,15 @@ function cf_reputacao(int $usuarioId): ?array
 function rota_comentarios(): void
 {
     $post = cf_post_do_pedido(['id' => $_GET['id'] ?? '']);
-    if ($post['status'] !== 'aprovado') {
+    $u = cf_usuario(false);
+    if ($post['status'] !== 'aprovado' || cf_post_escondido($post, $u)) {
         cf_erro(404, 'post', 'Post não encontrado.');
     }
-    $u = cf_usuario(false);
     $q = cf_db()->prepare('SELECT c.id, c.texto, c.criado_em, c.usuario_id, us.papel,
             COALESCE(NULLIF(pf.nome, \'\'), us.nome) AS nome
         FROM comentarios c JOIN usuarios us ON us.id = c.usuario_id LEFT JOIN perfis pf ON pf.usuario_id = us.id
-        WHERE c.post_id = ? AND c.oculto = 0 AND us.papel != \'bloqueado\' ORDER BY c.criado_em ASC LIMIT 200');
+        WHERE c.post_id = ? AND c.oculto = 0 AND us.papel != \'bloqueado\'' . ($u ? cf_sem_bloqueio('c.usuario_id', $u['id']) : '') . '
+        ORDER BY c.criado_em ASC LIMIT 200');
     $q->execute([$post['id']]);
     $lista = [];
     foreach ($q->fetchAll() as $c) {
@@ -150,6 +151,8 @@ function rota_comentarios(): void
             'autor_do_post' => (int) $c['usuario_id'] === (int) $post['usuario_id'],
             'verificado' => in_array($c['papel'], ['admin', 'verificado'], true),
             'meu' => (bool) $meu,
+            // Só para quem tem conta: abre o perfil, bloqueia ou denuncia quem escreveu
+            'autor_id' => $u ? (int) $c['usuario_id'] : null,
             // Quem escreveu, o dono do post e a administração podem apagar
             'pode_apagar' => (bool) ($u && ($meu || (int) $post['usuario_id'] === $u['id'] || $u['admin'])),
         ];
@@ -162,7 +165,7 @@ function rota_comentario(): void
     $u = cf_usuario();
     $corpo = cf_corpo();
     $post = cf_post_do_pedido($corpo);
-    if ($post['status'] !== 'aprovado') {
+    if ($post['status'] !== 'aprovado' || cf_post_escondido($post, $u)) {
         cf_erro(404, 'post', 'Post não encontrado.');
     }
     $texto = cf_txt($corpo['texto'] ?? '', 500);
@@ -479,12 +482,12 @@ function rota_job_avaliar(): void
 // Avaliações recebidas por um membro (nota, comentário e de que trabalho), para a ficha dele na Rede
 function rota_avaliacoes(): void
 {
-    cf_usuario();
+    $u = cf_usuario();
     $id = (int) ($_GET['id'] ?? 0);
     $q = cf_db()->prepare('SELECT a.nota, a.comentario, a.criado_em, j.de_id, a.de_id AS quem_id,
             COALESCE(NULLIF(pf.nome, \'\'), us.nome) AS quem
         FROM avaliacoes a JOIN jobs j ON j.id = a.job_id JOIN usuarios us ON us.id = a.de_id LEFT JOIN perfis pf ON pf.usuario_id = us.id
-        WHERE a.para_id = ? AND us.papel != \'bloqueado\' ORDER BY a.criado_em DESC LIMIT 50');
+        WHERE a.para_id = ? AND us.papel != \'bloqueado\'' . cf_sem_bloqueio('a.de_id', $u['id']) . ' ORDER BY a.criado_em DESC LIMIT 50');
     $q->execute([$id]);
     $lista = [];
     foreach ($q->fetchAll() as $a) {

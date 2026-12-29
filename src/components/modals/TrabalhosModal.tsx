@@ -10,7 +10,7 @@ import { addDays, formatDateBR } from '../../services/bloqueioService';
 import { PixConfig, gerarPixCopiaECola, normalizarChavePix } from '../../services/pixService';
 import { CHAVE_PIX_PADRAO } from './DadosCobrancaModal';
 import {
-    Trabalho, NovoTrabalho, STATUS_TRABALHO, estrelas, mensagemDoErro,
+    Trabalho, NovoTrabalho, STATUS_TRABALHO, EVENTO_BLOQUEIO_MUDOU, estrelas, mensagemDoErro,
     buscarTrabalhos, convidarParaTrabalho, responderConvite, cancelarTrabalho, cobrarTrabalho, informarPagamento, confirmarRecebimento, avaliarTrabalho,
 } from '../../services/contaService';
 
@@ -22,6 +22,7 @@ interface TrabalhosModalProps {
     onAceito: (t: Trabalho) => void; // o trabalho entra na agenda do freela
     onRecebido: (t: Trabalho) => void; // o freela ligado ao trabalho fica pago
     onAbrirRede: () => void;
+    onVerPerfil?: (usuarioId: number) => void; // página de perfil da outra pessoa (de lá dá para bloquear ou denunciar)
     onMudou: () => void; // os avisos do sino mudaram
     showToast: (message: string, type?: 'success' | 'error', duracao?: number) => void;
 }
@@ -40,7 +41,7 @@ const quandoDe = (t: Trabalho): string => {
 const pedeAcao = (t: Trabalho): boolean =>
     (t.papel === 'freela' && (t.status === 'convite' || t.status === 'pago_informado')) || (t.papel === 'contratante' && t.status === 'cobrado');
 
-const TrabalhosModal: React.FC<TrabalhosModalProps> = ({ isOpen, onClose, convidar, freelas, onAceito, onRecebido, onAbrirRede, onMudou, showToast }) => {
+const TrabalhosModal: React.FC<TrabalhosModalProps> = ({ isOpen, onClose, convidar, freelas, onAceito, onRecebido, onAbrirRede, onVerPerfil, onMudou, showToast }) => {
     const { usuario } = useConta();
     const hoje = hojeLocal();
     const [lista, setLista] = useState<Trabalho[] | null>(null);
@@ -72,6 +73,12 @@ const TrabalhosModal: React.FC<TrabalhosModalProps> = ({ isOpen, onClose, convid
 
     useEffect(() => { if (isOpen && usuario) carregar(); }, [isOpen, usuario, carregar]);
     useEffect(() => { if (convidar) setAba('enviados'); }, [convidar]);
+    // Bloquear alguém encerra os convites sem resposta entre os dois
+    useEffect(() => {
+        if (!isOpen || !usuario) return;
+        window.addEventListener(EVENTO_BLOQUEIO_MUDOU, carregar);
+        return () => window.removeEventListener(EVENTO_BLOQUEIO_MUDOU, carregar);
+    }, [isOpen, usuario, carregar]);
 
     const recebidos = useMemo(() => (lista || []).filter(t => t.papel === 'freela'), [lista]);
     const enviados = useMemo(() => (lista || []).filter(t => t.papel === 'contratante'), [lista]);
@@ -160,6 +167,7 @@ const TrabalhosModal: React.FC<TrabalhosModalProps> = ({ isOpen, onClose, convid
                 </button>
                 {expandido && (
                     <div className="px-3 pb-3 pt-3 border-t border-gray-100 space-y-3">
+                        {onVerPerfil && <button type="button" onClick={() => onVerPerfil(t.outro.id)} data-dica="Abre o perfil da outra pessoa: o que faz, avaliações, e os botões para bloquear ou denunciar." className="text-xs font-semibold text-indigo-700 underline">👤 Ver perfil de {t.outro.nome}</button>}
                         {t.local && <p className="text-sm text-gray-700">📍 {t.local}</p>}
                         {t.descricao && <p className="text-sm text-gray-700 whitespace-pre-line">{t.descricao}</p>}
                         {t.vencimento && <p className="text-xs text-gray-500">Pagamento combinado para {formatDateBR(t.vencimento)}</p>}

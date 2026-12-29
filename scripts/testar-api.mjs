@@ -2,7 +2,7 @@
 // Uso: npm run test:api   (precisa do PHP instalado; não roda na publicação)
 //
 // Sobe o servidor embutido do PHP com um banco vazio numa pasta temporária, liga o
-// login de teste e percorre: contas, perfil, posts, moderação, interesses, denúncias e rede.
+// login de teste e percorre: contas, perfil, posts, moderação, interesses, denúncias, rede e bloqueio.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
@@ -576,6 +576,153 @@ try {
     confere('login junto com o backup não cria conta nova', r.status === 404 && r.erro === 'sem_conta', JSON.stringify(r));
     confere('login junto com o backup entra em conta que já existe', (await chamar('entrar', { corpo: { dev_email: 'ana@dev.local', so_existente: true } })).ok === true);
     confere('bloqueado não entra de novo', (await chamar('entrar', { corpo: { dev_email: 'bia@dev.local' } })).status === 403);
+
+    // ---- bloquear e denunciar pessoas (contas próprias, apagadas no fim deste trecho)
+    {
+        const lia = await entrar('lia@dev.local', 'Lia');
+        const rui = await entrar('rui@dev.local', 'Rui');
+        const eva = await entrar('eva@dev.local', 'Eva');
+        const trab = (extra = {}) => ({ titulo: 'Montagem de palco', data: amanha, valor: 400, ...extra });
+        const perfilP = (nome) => ({ perfil: perfilDe({ tipos: ['freela', 'parceiro'], nome, visivel: true, whatsapp: '11911112222' }) });
+        await chamar('perfil', { token: lia.token, corpo: perfilP('Lia Palco') });
+        await chamar('perfil', { token: rui.token, corpo: perfilP('Rui Rigging') });
+        await chamar('perfil', { token: eva.token, corpo: perfilP('Eva Eventos') });
+        const conectar = async (a, b) => {
+            await chamar('contato/pedir', { token: a.token, corpo: { para: b.usuario.id } });
+            const p = (await chamar('contatos', { token: b.token })).recebidos.find(x => x.membro.id === a.usuario.id);
+            await chamar('contato/responder', { token: b.token, corpo: { id: p.contato_id, aceitar: true } });
+        };
+        await conectar(rui, lia);
+        const publicar = async (quem, titulo) => {
+            const id = (await chamar('posts/criar', { token: quem.token, corpo: { post: postDe({ titulo }) } })).id;
+            await chamar('admin/moderar', { token: admin.token, corpo: { id, acao: 'aprovar' } });
+            return id;
+        };
+        const postRui = await publicar(rui, 'Curso do Rui');
+        const postLia = await publicar(lia, 'Curso da Lia');
+        const postEva = await publicar(eva, 'Curso da Eva');
+        await chamar('interesse', { token: rui.token, corpo: { post_id: postLia, mensagem: 'Quero ir', whatsapp: '11911112222' } });
+        await chamar('comentario', { token: rui.token, corpo: { post_id: postEva, texto: 'Comentário do Rui' } });
+        await chamar('comentario', { token: lia.token, corpo: { post_id: postEva, texto: 'Comentário da Lia' } });
+        const conviteDoRui = (await chamar('job/convidar', { token: rui.token, corpo: { para: lia.usuario.id, job: trab() } })).id;
+        const conviteDaLia = (await chamar('job/convidar', { token: lia.token, corpo: { para: rui.usuario.id, job: trab() } })).id;
+        const jobAceito = (await chamar('job/convidar', { token: rui.token, corpo: { para: lia.usuario.id, job: trab({ titulo: 'Trabalho já combinado' }) } })).id;
+        await chamar('job/responder', { token: lia.token, corpo: { id: jobAceito, aceitar: true } });
+        const evento = (await chamar('evento/salvar', { token: rui.token, corpo: { evento: { nome: 'Show do Rui', data: amanha } } })).id;
+        await chamar('escala/salvar', { token: rui.token, corpo: { evento_id: evento, vaga: { area: 'audio', funcao: 'PA', cache: 300, membro_id: lia.usuario.id } } });
+        const vagaDoEvento = async () => (await chamar(`evento?id=${evento}`, { token: rui.token })).escala[0];
+        confere('antes do bloqueio: a vaga espera a resposta', (await vagaDoEvento()).status === 'convidado');
+        const comentariosAntes = (await chamar(`comentarios?id=${postEva}`, { token: lia.token })).comentarios;
+        confere('comentário leva o autor para quem tem conta', comentariosAntes.find(c => c.texto === 'Comentário do Rui')?.autor_id === rui.usuario.id);
+        confere('comentário não leva o autor para visitante', (await chamar(`comentarios?id=${postEva}`)).comentarios.every(c => c.autor_id === null));
+        confere('antes do bloqueio: Lia vê 1 interessado', (await chamar('eu', { token: lia.token })).avisos.interessados === 1);
+
+        // bloquear
+        confere('visitante não bloqueia', (await chamar('pessoa/bloquear', { corpo: { id: rui.usuario.id } })).status === 401);
+        confere('não bloqueia a si mesmo', (await chamar('pessoa/bloquear', { token: lia.token, corpo: { id: lia.usuario.id } })).status === 400);
+        confere('não bloqueia quem não existe', (await chamar('pessoa/bloquear', { token: lia.token, corpo: { id: 999999 } })).status === 404);
+        r = await chamar('pessoa/bloquear', { token: lia.token, corpo: { id: rui.usuario.id } });
+        confere('bloquear avisa do trabalho em aberto', r.ok && r.trabalhos_abertos === 1, JSON.stringify(r));
+        confere('bloquear de novo não dá erro', (await chamar('pessoa/bloquear', { token: lia.token, corpo: { id: rui.usuario.id } })).ok);
+        r = await chamar('bloqueados', { token: lia.token });
+        confere('lista de bloqueados', r.ok && r.bloqueados.length === 1 && r.bloqueados[0].nome === 'Rui Rigging' && r.bloqueados[0].id === rui.usuario.id, JSON.stringify(r));
+        confere('quem foi bloqueado não fica sabendo', (await chamar('bloqueados', { token: rui.token })).bloqueados.length === 0);
+
+        // nos dois sentidos: um deixa de ver o outro
+        for (const [eu, outro, postOutro, nome] of [[lia, rui, postRui, 'quem bloqueou'], [rui, lia, postLia, 'quem foi bloqueado']]) {
+            const posts = (await chamar('posts', { token: eu.token })).posts;
+            confere(`${nome}: o post do outro some do Mural`, !posts.some(p => p.id === postOutro) && posts.some(p => p.id === postEva));
+            confere(`${nome}: a conta de comentários desconta o outro`, posts.find(p => p.id === postEva).comentarios === 1);
+            const cs = (await chamar(`comentarios?id=${postEva}`, { token: eu.token })).comentarios;
+            confere(`${nome}: o comentário do outro some`, cs.length === 1 && cs[0].meu === true, JSON.stringify(cs));
+            confere(`${nome}: comentários do post do outro fechados`, (await chamar(`comentarios?id=${postOutro}`, { token: eu.token })).status === 404);
+            confere(`${nome}: não comenta no post do outro`, (await chamar('comentario', { token: eu.token, corpo: { post_id: postOutro, texto: 'Oi, tudo bem?' } })).status === 404);
+            confere(`${nome}: não manda interesse ao outro`, (await chamar('interesse', { token: eu.token, corpo: { post_id: postOutro, mensagem: 'oi' } })).status === 404);
+            confere(`${nome}: o outro some da busca da Rede`, !(await chamar('membros', { token: eu.token })).membros.some(m => m.id === outro.usuario.id));
+            r = await chamar('contatos', { token: eu.token });
+            confere(`${nome}: o outro some dos contatos`, r.aceitos.length === 0 && r.recebidos.length === 0 && r.enviados.length === 0, JSON.stringify(r));
+            confere(`${nome}: não convida o outro`, (await chamar('job/convidar', { token: eu.token, corpo: { para: outro.usuario.id, job: trab() } })).status === 403);
+        }
+        r = await chamar(`perfil-publico?id=${rui.usuario.id}`, { token: lia.token });
+        confere('perfil de quem bloqueei: diz que bloqueei', r.status === 403 && r.erro === 'voce_bloqueou', JSON.stringify(r));
+        confere('depois disso a sessão continua valendo', (await chamar('eu', { token: lia.token })).ok);
+        r = await chamar(`perfil-publico?id=${lia.usuario.id}`, { token: rui.token });
+        confere('perfil de quem me bloqueou: como se não existisse', r.status === 404 && r.mensagem === 'Perfil não encontrado.', JSON.stringify(r));
+        confere('pedir contato a quem bloqueei', (await chamar('contato/pedir', { token: lia.token, corpo: { para: rui.usuario.id } })).erro === 'voce_bloqueou');
+        r = await chamar('contato/pedir', { token: rui.token, corpo: { para: lia.usuario.id } });
+        confere('pedir contato a quem me bloqueou: sem pista', r.status === 404 && r.mensagem === 'Essa pessoa não está mais na rede.', JSON.stringify(r));
+        confere('o interesse do bloqueado some da lista', (await chamar(`interessados?id=${postLia}`, { token: lia.token })).interessados.length === 0);
+        confere('e da contagem dos meus posts', (await chamar('meus-posts', { token: lia.token })).posts.find(p => p.id === postLia).interessados === 0);
+        confere('e do sino', (await chamar('eu', { token: lia.token })).avisos.interessados === 0);
+        confere('visitante continua vendo os dois posts', (await chamar('posts')).posts.filter(p => p.id === postRui || p.id === postLia).length === 2);
+
+        // trabalhos: convite em aberto termina; o combinado continua até o pagamento
+        const jobsLia = (await chamar('jobs', { token: lia.token })).jobs;
+        const jobsRui = (await chamar('jobs', { token: rui.token })).jobs;
+        confere('convite recebido fica recusado, sem motivo', jobsRui.find(j => j.id === conviteDoRui).status === 'recusado' && jobsRui.find(j => j.id === conviteDoRui).motivo === null);
+        confere('convite enviado fica cancelado', jobsLia.find(j => j.id === conviteDaLia).status === 'cancelado');
+        confere('convite encerrado não aceita resposta', (await chamar('job/responder', { token: rui.token, corpo: { id: conviteDaLia, aceitar: true } })).status === 400);
+        confere('a vaga do evento mostra a recusa', (await vagaDoEvento()).status === 'recusado');
+        confere('trabalho combinado continua para os dois', jobsLia.find(j => j.id === jobAceito).status === 'aceito' && jobsRui.find(j => j.id === jobAceito).status === 'aceito');
+        confere('dá para cobrar o trabalho combinado', (await chamar('job/cobrar', { token: lia.token, corpo: { id: jobAceito, mensagem: 'Segue' } })).ok);
+        confere('e pagar', (await chamar('job/pagar', { token: rui.token, corpo: { id: jobAceito } })).ok);
+        confere('e confirmar', (await chamar('job/receber', { token: lia.token, corpo: { id: jobAceito, recebeu: true } })).ok);
+
+        // comunicado da administração aparece mesmo para quem bloqueou a conta dela
+        const comunicado = (await chamar('posts/criar', { token: admin.token, corpo: { post: postDe({ tipo: 'comunicado', titulo: 'Aviso do app', areas: 'todas' }) } })).id;
+        await chamar('pessoa/bloquear', { token: eva.token, corpo: { id: admin.usuario.id } });
+        confere('comunicado aparece mesmo com bloqueio', (await chamar('posts', { token: eva.token })).posts.some(p => p.id === comunicado));
+        confere('e os comentários dele abrem', (await chamar(`comentarios?id=${comunicado}`, { token: eva.token })).ok);
+        await chamar('posts/remover', { token: admin.token, corpo: { id: comunicado } });
+
+        // desbloquear devolve tudo
+        confere('quem foi bloqueado não desfaz o bloqueio', (await chamar('pessoa/desbloquear', { token: rui.token, corpo: { id: lia.usuario.id } })).ok
+            && (await chamar('bloqueados', { token: lia.token })).bloqueados.length === 1);
+        await chamar('pessoa/desbloquear', { token: lia.token, corpo: { id: rui.usuario.id } });
+        confere('desbloquear esvazia a lista', (await chamar('bloqueados', { token: lia.token })).bloqueados.length === 0);
+        confere('desbloquear devolve o post', (await chamar('posts', { token: lia.token })).posts.some(p => p.id === postRui));
+        confere('desbloquear devolve o contato', (await chamar('contatos', { token: lia.token })).aceitos.length === 1);
+        confere('desbloquear devolve o interessado', (await chamar(`interessados?id=${postLia}`, { token: lia.token })).interessados.length === 1);
+        confere('desbloquear abre o perfil', (await chamar(`perfil-publico?id=${rui.usuario.id}`, { token: lia.token })).ok);
+
+        // denunciar a pessoa
+        const avisosAntes = (await chamar('eu', { token: admin.token })).avisos.denuncias;
+        const resumoAntes = (await chamar('admin/resumo', { token: admin.token })).denuncias;
+        const denunciar = (quem, motivo = 'Mensagens ofensivas') => chamar('pessoa/denunciar', { token: quem.token, corpo: { id: rui.usuario.id, motivo } });
+        confere('denúncia sem motivo recusada', (await denunciar(lia, ' ')).status === 400);
+        confere('não denuncia a si mesmo', (await denunciar(rui)).status === 400);
+        confere('denúncia aceita', (await denunciar(lia)).ok);
+        confere('denunciar de novo não duplica', (await denunciar(lia, 'Cobrou por fora')).ok);
+        confere('só a administração vê', (await chamar('admin/pessoas-denunciadas', { token: lia.token })).status === 403);
+        r = await chamar('admin/pessoas-denunciadas', { token: admin.token });
+        confere('administração vê quem e por quê', r.ok && r.pessoas.length === 1 && r.pessoas[0].nome === 'Rui Rigging' && r.pessoas[0].denuncias.length === 1
+            && r.pessoas[0].denuncias[0].motivo === 'Cobrou por fora' && r.pessoas[0].denuncias[0].quem === 'Lia Palco' && r.pessoas[0].fora_da_busca === false, JSON.stringify(r));
+        confere('entra no sino da administração', (await chamar('eu', { token: admin.token })).avisos.denuncias === avisosAntes + 1);
+        confere('e nos números', (await chamar('admin/resumo', { token: admin.token })).denuncias === resumoAntes + 1);
+        const naBusca = async () => (await chamar('membros', { token: ana.token })).membros.some(m => m.id === rui.usuario.id);
+        await denunciar(eva);
+        confere('com duas denúncias continua na busca', await naBusca());
+        await denunciar(caio);
+        confere('com três denúncias sai da busca', !(await naBusca()));
+        confere('a administração sabe que saiu', (await chamar('admin/pessoas-denunciadas', { token: admin.token })).pessoas[0].fora_da_busca === true);
+        confere('usuário comum não arquiva', (await chamar('admin/pessoa-resolver', { token: lia.token, corpo: { id: rui.usuario.id } })).status === 403);
+        await chamar('admin/pessoa-resolver', { token: admin.token, corpo: { id: rui.usuario.id } });
+        confere('arquivar devolve à busca', await naBusca() && (await chamar('admin/pessoas-denunciadas', { token: admin.token })).pessoas.length === 0);
+        await denunciar(lia);
+        confere('nova denúncia reabre', (await chamar('admin/pessoas-denunciadas', { token: admin.token })).pessoas.length === 1);
+        await chamar('admin/usuario', { token: admin.token, corpo: { id: rui.usuario.id, papel: 'bloqueado' } });
+        confere('bloquear a conta fecha as denúncias', (await chamar('admin/pessoas-denunciadas', { token: admin.token })).pessoas.length === 0
+            && (await chamar('eu', { token: admin.token })).avisos.denuncias === avisosAntes);
+        await chamar('admin/usuario', { token: admin.token, corpo: { id: rui.usuario.id, papel: 'usuario' } });
+
+        // excluir a conta leva bloqueios e denúncias junto
+        const rui2 = await entrar('rui@dev.local', 'Rui');
+        await chamar('pessoa/bloquear', { token: lia.token, corpo: { id: rui2.usuario.id } });
+        await chamar('conta/excluir', { token: rui2.token, corpo: {} });
+        confere('conta excluída sai da lista de bloqueados', (await chamar('bloqueados', { token: lia.token })).bloqueados.length === 0);
+        await chamar('conta/excluir', { token: lia.token, corpo: {} });
+        await chamar('conta/excluir', { token: eva.token, corpo: {} });
+    }
 
     // ---- remover post, sair e excluir conta
     r = await chamar('posts/remover', { token: ana.token, corpo: { id: postAdmin } });

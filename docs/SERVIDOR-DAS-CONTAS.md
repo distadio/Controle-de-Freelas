@@ -41,7 +41,7 @@ no aparelho e no Google Drive da própria pessoa.
 
 | Papel | Como vira | O que pode |
 |---|---|---|
-| Usuário | Entrando com o Google | Registrar interesse, denunciar, usar a Rede |
+| Usuário | Entrando com o Google | Registrar interesse, denunciar e bloquear, usar a Rede |
 | Parceiro | Marcando "Parceiro" no perfil | Publicar (o post entra em revisão) |
 | Parceiro verificado ✓ | Você marca em Admin › Contas | Publicar direto, inclusive para todas as áreas |
 | Admin | A conta do dono do app (reconhecida pelo e-mail) | Aprovar, recusar, apagar posts, ver denúncias, verificar e bloquear contas |
@@ -67,6 +67,13 @@ printf '%s' 'email@exemplo.com' | shasum -a 256
 - **Aberturas.** Cada post conta quantas vezes foi aberto no Mural (só o total; não guarda quem
   abriu, e o próprio autor não conta). O número aparece em Meus posts.
 - **Denúncia.** Três denúncias de pessoas diferentes tiram o post do ar até você olhar.
+- **Bloqueio entre pessoas.** No perfil, no post ou no comentário, qualquer conta bloqueia outra.
+  Vale nos dois sentidos: um deixa de ver o outro no Mural, nos comentários, na Rede e no perfil, e
+  não trocam pedidos, interesses nem convites. Ninguém é avisado. Convites sem resposta são
+  encerrados; trabalhos já aceitos continuam (há cobrança em aberto). Nada é apagado: desbloquear,
+  em Rede › Bloqueados, devolve o contato. Comunicados da administração aparecem mesmo assim.
+- **Denúncia de pessoa.** Vai para Admin › Denúncias. Com três denúncias abertas de pessoas
+  diferentes, ela sai da busca da Rede até você decidir: arquivar ou bloquear a conta.
 - **Contato protegido.** Na Rede, WhatsApp e e-mail só aparecem depois que o pedido é aceito.
   Quem pede não fica sabendo de uma recusa.
 - **Limites.** 6 posts e 12 edições por dia por parceiro, 12 posts no ar por parceiro, 20 pedidos de

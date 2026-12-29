@@ -45,3 +45,11 @@ export const mascararValor = (digitado: string, anterior = ''): string => {
     const comMilhar = (inteiro || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return temVirgula ? `${comMilhar},${centavos}` : comMilhar;
 };
+
+// Iniciais de um nome, para o lugar da foto: "Ana Maria Souza" -> "AS", "ana@exemplo.com" -> "A".
+export const iniciais = (nome: string): string => {
+    const palavras = nome.split('@')[0].split(/\s+/).map(p => p.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean);
+    if (palavras.length === 0) return '?';
+    const primeira = (p: string) => [...p][0].toLocaleUpperCase('pt-BR');
+    return palavras.length === 1 ? primeira(palavras[0]) : primeira(palavras[0]) + primeira(palavras[palavras.length - 1]);
+};

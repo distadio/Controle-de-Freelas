@@ -66,7 +66,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 28 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 29 de dezembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -104,7 +104,8 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 <li><strong>O que você publica:</strong> os posts que você enviar ao Mural (texto, datas, local e os contatos que você colocar no post), que passam por moderação e ficam visíveis aos usuários das áreas escolhidas</li>
                                 <li><strong>Interesses:</strong> ao tocar em "Tenho interesse" em um post publicado pelo aplicativo, o anunciante recebe seu nome, sua cidade, a mensagem que você escreveu e os contatos que você escolher incluir</li>
                                 <li><strong>Rede de contatos:</strong> se você escolher aparecer na rede, outros usuários com conta veem seu nome, cidade, áreas, funções e apresentação. Seu WhatsApp e seu e-mail só aparecem para quem você aceitar como contato. O LinkedIn e o Instagram que você informar são públicos dentro do aplicativo: aparecem no seu cartão da Rede e para o anunciante quando você toca em "Tenho interesse"</li>
-                                <li><strong>Denúncias:</strong> o motivo que você escrever ao denunciar um post, visível apenas para a administração</li>
+                                <li><strong>Denúncias:</strong> o motivo que você escrever ao denunciar um post ou uma pessoa, visível apenas para a administração</li>
+                                <li><strong>Bloqueios:</strong> quem você bloqueou, para vocês deixarem de se ver no aplicativo. A pessoa bloqueada não é avisada, e você pode desfazer quando quiser em Rede de contatos › Bloqueados</li>
             <li><strong>Comentários:</strong> o que você escrever nos comentários de um post fica visível, com o seu nome, para todos que veem aquele post. Você pode apagar os seus; o autor do post e a administração também podem apagá-los</li>
             <li><strong>Trabalhos combinados pelo aplicativo:</strong> quando um contato convida você (ou você convida um contato) para um trabalho, guardamos o que foi combinado (título, detalhes, data, horário, local, valor e prazo de pagamento), a situação (aceito, recusado, cancelado, cobrado, pago), a mensagem de cobrança e o código PIX copia e cola que o freela enviar. Esses dados são vistos apenas pelas duas pessoas do trabalho</li>
             <li><strong>Avaliações:</strong> a nota de 1 a 5 e o comentário que você der a quem trabalhou com você aparecem, com o seu nome, no perfil dessa pessoa na Rede de contatos. A média das notas recebidas aparece no cartão de cada perfil</li>
@@ -233,7 +234,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     ) : (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Termos de Uso</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 3 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 29 de dezembro de 2026</p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">1. Aceitação dos Termos</h2>
                             <p className="text-sm text-gray-700 mb-4">
@@ -283,13 +284,14 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 Você é o único responsável pelas informações e conteúdos que cadastrar no Aplicativo, incluindo dados de clientes, serviços, valores, arquivos e anotações. Ao utilizar o Aplicativo, você declara possuir todos os direitos necessários sobre tais informações e garante que não violam direitos de terceiros ou a legislação vigente.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
-                                O mesmo vale para o que você publicar no <strong>Mural do Freela</strong> e para o seu perfil na <strong>Rede de Contatos</strong>, que ficam visíveis a outros usuários. Posts devem ter relação com o setor de eventos e ser verdadeiros. A administração do Aplicativo pode revisar posts antes de irem ao ar, recusar ou remover posts e bloquear contas que descumpram estes Termos. O Aplicativo apenas aproxima as partes: combinações, contratações e pagamentos entre usuários são de responsabilidade de quem os faz.
+                                O mesmo vale para o que você publicar no <strong>Mural do Freela</strong> e para o seu perfil na <strong>Rede de Contatos</strong>, que ficam visíveis a outros usuários. Posts devem ter relação com o setor de eventos e ser verdadeiros. A administração do Aplicativo pode revisar posts antes de irem ao ar, recusar ou remover posts e comentários e bloquear contas que descumpram estes Termos. Qualquer usuário pode denunciar posts, comentários e pessoas, e bloquear outra pessoa para deixar de vê-la. O Aplicativo apenas aproxima as partes: combinações, contratações e pagamentos entre usuários são de responsabilidade de quem os faz.
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">7. Uso Permitido e Proibições</h2>
                             <p className="text-sm text-gray-700 mb-2">É expressamente proibido utilizar o Aplicativo para:</p>
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
                                 <li>Prática de qualquer ato ilícito, fraudulento ou que viole direitos de terceiros</li>
+                                <li>Publicar ou enviar a outros usuários conteúdo ofensivo, discriminatório, sexual, violento ou enganoso, ou que assedie, ameace ou exponha outras pessoas</li>
                                 <li>Distribuição de spam, códigos maliciosos ou qualquer conteúdo prejudicial</li>
                                 <li>Tentar contornar, burlar ou comprometer a segurança do Aplicativo ou de seus usuários</li>
                                 <li>Engenharia reversa, descompilação ou tentativa de obtenção do código-fonte, salvo permissão legal expressa</li>

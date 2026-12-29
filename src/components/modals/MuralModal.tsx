@@ -7,6 +7,7 @@ import { hojeLocal } from '../../services/statusService';
 import { useConta } from '../../contexts/ContaContext';
 import { registrarInteresse, denunciarPost, mensagemDoErro } from '../../services/contaService';
 import ComentariosDoPost from '../ComentariosDoPost';
+import { PainelBloquear } from '../PainelPessoa';
 import {
     PostMural, TipoPost, TIPOS_POST, MuralCarregado,
     postsDoMural, quandoPost, areasDoPost, mensagemInteresse, canalInteresse, instagramEmbed,
@@ -25,7 +26,7 @@ interface MuralModalProps {
     onAdicionarAgenda: (post: PostMural) => void;
     onRemoverAgenda: (post: PostMural) => void;
     onVisto: (ids: string[]) => void;
-    showToast: (message: string, type?: 'success' | 'error') => void;
+    showToast: (message: string, type?: 'success' | 'error', duration?: number) => void;
     // Conta: publicar, meus posts, rede e administração (só aparecem com o servidor no ar)
     onPublicar: () => void;
     onMeusPosts: () => void;
@@ -224,7 +225,7 @@ const CartaoPost: React.FC<{
     onSalvar: () => void;
     onInteresse: () => void;
     onAgenda: () => void;
-    showToast: (message: string, type?: 'success' | 'error') => void;
+    showToast: (message: string, type?: 'success' | 'error', duration?: number) => void;
     usuarioId: number | null; // conta conectada (null = visitante)
     onEntrar: () => void;
     onAbrirPerfil: () => void;
@@ -241,6 +242,7 @@ const CartaoPost: React.FC<{
     const [valorPedido, setValorPedido] = useState('');
     const [verInstagram, setVerInstagram] = useState(false);
     const [denunciando, setDenunciando] = useState(false);
+    const [bloqueando, setBloqueando] = useState(false);
     const [motivo, setMotivo] = useState('');
 
     const tipo = TIPOS_POST[post.tipo];
@@ -482,7 +484,9 @@ const CartaoPost: React.FC<{
                     </>
                 )}
 
-                {noServidor && !meuPost && (denunciando ? (
+                {noServidor && !meuPost && (bloqueando && post.autor.id ? (
+                    <PainelBloquear pessoa={{ id: post.autor.id, nome: post.autor.nome }} onFechar={() => setBloqueando(false)} showToast={showToast} />
+                ) : denunciando ? (
                     <div className="bg-red-50 border-2 border-red-200 rounded-lg p-3 space-y-2">
                         <p className="text-xs font-semibold text-red-900">O que há de errado com este post?</p>
                         <div className="flex flex-wrap gap-1.5">
@@ -501,6 +505,12 @@ const CartaoPost: React.FC<{
                         <button type="button" onClick={abrirDenuncia} data-dica="Avisa o administrador de que este post tem algum problema." className="underline">Denunciar</button>
                         {' • '}
                         <button type="button" onClick={onOcultarAutor} data-dica="Esconde de você todos os posts de quem publicou este." className="underline">Não ver mais este autor</button>
+                        {usuarioId && post.autor.id && post.tipo !== 'comunicado' && (
+                            <>
+                                {' • '}
+                                <button type="button" onClick={() => setBloqueando(true)} data-dica="Abre a confirmação para bloquear quem publicou: vocês deixam de se ver no Mural, nos comentários e na Rede." className="underline">Bloquear</button>
+                            </>
+                        )}
                     </p>
                 ))}
             </div>

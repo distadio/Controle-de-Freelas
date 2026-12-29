@@ -33,7 +33,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 setUser({
                     email: profile.email || '',
                     name: profile.name || profile.email || 'Usuário',
-                    picture: profile.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name || profile.email)}&background=6366f1&color=fff`
+                    picture: profile.picture || '' // sem foto, as telas mostram as iniciais (FotoDaConta)
                 });
                 setIsLoggedIn(true);
                 lembrarEmailGoogle(profile.email || '');

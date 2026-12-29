@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Comentario, apagarComentario, comentar, comentariosDoPost, denunciarComentario, mensagemDoErro, quandoFoi } from '../services/contaService';
+import { Comentario, EVENTO_BLOQUEIO_MUDOU, apagarComentario, comentar, comentariosDoPost, denunciarComentario, mensagemDoErro, quandoFoi } from '../services/contaService';
+import { PainelBloquear } from './PainelPessoa';
 
 interface ComentariosDoPostProps {
     postId: string;
     usuarioId: number | null; // conta conectada (null = visitante: lê, mas não comenta)
     onEntrar: () => void;
     onMudouTotal: (n: number) => void;
-    showToast: (message: string, type?: 'success' | 'error') => void;
+    showToast: (message: string, type?: 'success' | 'error', duration?: number) => void;
 }
 
 // Comentários de um post do Mural. Qualquer pessoa lê; comentar pede a conta.
@@ -17,6 +18,7 @@ const ComentariosDoPost: React.FC<ComentariosDoPostProps> = ({ postId, usuarioId
     const [texto, setTexto] = useState('');
     const [enviando, setEnviando] = useState(false);
     const [denunciados, setDenunciados] = useState<number[]>([]);
+    const [bloqueando, setBloqueando] = useState<number | null>(null); // comentário com a confirmação de bloqueio aberta
 
     const carregar = useCallback(async () => {
         setErro(null);
@@ -31,6 +33,10 @@ const ComentariosDoPost: React.FC<ComentariosDoPostProps> = ({ postId, usuarioId
     }, [postId]);
 
     useEffect(() => { carregar(); }, [carregar]);
+    useEffect(() => {
+        window.addEventListener(EVENTO_BLOQUEIO_MUDOU, carregar);
+        return () => window.removeEventListener(EVENTO_BLOQUEIO_MUDOU, carregar);
+    }, [carregar]);
 
     const enviar = async () => {
         const t = texto.trim();
@@ -84,7 +90,13 @@ const ComentariosDoPost: React.FC<ComentariosDoPostProps> = ({ postId, usuarioId
                         {usuarioId && !c.meu && (denunciados.includes(c.id)
                             ? <span>denunciado</span>
                             : <button type="button" onClick={() => denunciar(c)} data-dica="Avisa a administração de que este comentário tem algum problema." className="underline">Denunciar</button>)}
+                        {usuarioId && !c.meu && !!c.autor_id && bloqueando !== c.id && (
+                            <button type="button" onClick={() => setBloqueando(c.id)} data-dica="Abre a confirmação para bloquear quem escreveu: vocês deixam de se ver no app." className="underline">Bloquear</button>
+                        )}
                     </p>
+                    {bloqueando === c.id && !!c.autor_id && (
+                        <div className="mt-2"><PainelBloquear pessoa={{ id: c.autor_id, nome: c.nome }} onFechar={() => setBloqueando(null)} showToast={showToast} /></div>
+                    )}
                 </div>
             ))}
             {usuarioId ? (

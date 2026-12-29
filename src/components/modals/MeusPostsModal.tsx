@@ -9,7 +9,7 @@ import SeloDrt from '../SeloDrt';
 import { textoDrt } from '../../services/perfilService';
 import {
     PostDoDono, Interessado, meusPosts, removerPost, interessadosDoPost, interessadosCsv, quandoFoi, mensagemDoErro,
-    escalarPessoa, marcarPostPreenchido,
+    escalarPessoa, marcarPostPreenchido, EVENTO_BLOQUEIO_MUDOU,
 } from '../../services/contaService';
 
 interface MeusPostsModalProps {
@@ -59,6 +59,17 @@ const MeusPostsModal: React.FC<MeusPostsModalProps> = ({ isOpen, onClose, onPubl
     }, []);
 
     useEffect(() => { if (isOpen && usuario) carregar(); }, [isOpen, usuario, carregar]);
+
+    // Bloqueou alguém pela página de perfil: a pessoa sai da lista de interessados e da contagem
+    useEffect(() => {
+        if (!isOpen || !usuario) return;
+        const recarregar = () => {
+            carregar();
+            if (aberto) interessadosDoPost(aberto.id).then(r => setInteressados(r.interessados)).catch(() => { /* fica a lista de antes */ });
+        };
+        window.addEventListener(EVENTO_BLOQUEIO_MUDOU, recarregar);
+        return () => window.removeEventListener(EVENTO_BLOQUEIO_MUDOU, recarregar);
+    }, [isOpen, usuario, carregar, aberto]);
 
     const abrirInteressados = async (post: PostDoDono) => {
         setAberto(post);

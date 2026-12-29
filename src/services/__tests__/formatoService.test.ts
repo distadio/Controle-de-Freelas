@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mascararValor, textoDoValor, valorDoTexto } from '../formatoService';
+import { mascararValor, textoDoValor, valorDoTexto, iniciais } from '../formatoService';
 
 // Simula a digitação tecla a tecla, como no campo
 const digitar = (teclas: string): string => teclas.split('').reduce((campo, t) => mascararValor(campo + t, campo), '');
@@ -40,5 +40,18 @@ describe('máscara de valor', () => {
         expect(textoDoValor(1500.5)).toBe('1.500,50');
         expect(textoDoValor(0)).toBe('');
         expect(textoDoValor(undefined)).toBe('');
+    });
+});
+
+describe('iniciais no lugar da foto', () => {
+    it('primeira letra do primeiro e do último nome', () => {
+        expect(iniciais('Ana Maria Souza')).toBe('AS');
+        expect(iniciais('  érica   de lima ')).toBe('ÉL');
+    });
+    it('um nome só, e-mail e vazio', () => {
+        expect(iniciais('Zeca')).toBe('Z');
+        expect(iniciais('ana.souza@exemplo.com')).toBe('A');
+        expect(iniciais('')).toBe('?');
+        expect(iniciais('(Som) & Luz')).toBe('SL');
     });
 });

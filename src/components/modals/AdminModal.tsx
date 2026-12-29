@@ -5,7 +5,7 @@ import { areaPorId, ehFuncaoNova } from '../../services/perfilService';
 import { REGIOES_PATROCINIO } from '../../services/patrocinioService';
 import { TIPOS_POST, TipoPost, quandoPost, areasDoPost } from '../../services/muralService';
 import {
-    PostPendente, DenunciaAdmin, ContaAdmin, ResumoAdmin,
+    PostPendente, DenunciaAdmin, PessoaDenunciada, ContaAdmin, ResumoAdmin, adminPessoasDenunciadas, adminResolverPessoa,
     adminResumo, adminPatrocinio, relatorioDePatrocinio, PatrocinioAdmin, adminPendentes, adminModerar, adminDenuncias, adminResolverDenuncia, adminFuncoes, adminContas, adminMudarPapel,
     removerPost, quandoFoi, mensagemDoErro, ComentarioDenunciado, adminComentarios, adminComentario,
     PedidoPatrocinio, StatusPedido, adminPedidos, adminPedidoStatus, adminPedidoApagar, adminPedidoImagem, LOTES_PEDIDO, PERIODOS_PEDIDO,
@@ -126,6 +126,8 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
     const [aba, setAba] = useState<Aba>('pendentes');
     const [pendentes, setPendentes] = useState<PostPendente[] | null>(null);
     const [denuncias, setDenuncias] = useState<DenunciaAdmin[] | null>(null);
+    const [pessoas, setPessoas] = useState<PessoaDenunciada[] | null>(null);
+    const [bloqueando, setBloqueando] = useState<number | null>(null); // conta esperando o 2º toque para bloquear
     const [comentarios, setComentarios] = useState<ComentarioDenunciado[] | null>(null);
     const [funcoes, setFuncoes] = useState<{ area: string; nome: string; n: number }[] | null>(null);
     const [contas, setContas] = useState<ContaAdmin[] | null>(null);
@@ -143,7 +145,11 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
         setErro(null);
         try {
             if (qual === 'pendentes') setPendentes(await adminPendentes());
-            if (qual === 'denuncias') setDenuncias(await adminDenuncias());
+            if (qual === 'denuncias') {
+                const [posts, gente] = await Promise.all([adminDenuncias(), adminPessoasDenunciadas()]);
+                setDenuncias(posts);
+                setPessoas(gente);
+            }
             if (qual === 'comentarios') setComentarios(await adminComentarios());
             if (qual === 'funcoes') setFuncoes(await adminFuncoes());
             if (qual === 'contas') setContas(await adminContas(q));
@@ -208,6 +214,31 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
         }
     };
 
+    const manterPessoa = async (p: PessoaDenunciada) => {
+        try {
+            await adminResolverPessoa(p.id);
+            setPessoas(prev => (prev || []).filter(x => x.id !== p.id));
+            feito(`Denúncias arquivadas. ${p.nome || 'A pessoa'} continua no app.`);
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
+    };
+
+    const bloquearConta = async (p: PessoaDenunciada) => {
+        if (bloqueando !== p.id) {
+            setBloqueando(p.id);
+            return;
+        }
+        setBloqueando(null);
+        try {
+            await adminMudarPapel(p.id, 'bloqueado');
+            setPessoas(prev => (prev || []).filter(x => x.id !== p.id));
+            feito(`A conta de ${p.nome || 'esta pessoa'} foi bloqueada. Para desfazer, use a aba Contas.`);
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
+    };
+
     const apagar = async (postId: string) => {
         try {
             await removerPost(postId);
@@ -247,7 +278,7 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
             <div className="p-4 space-y-3 bg-gray-50 min-h-full">
                 <div className="flex gap-2 overflow-x-auto pb-1">
                     <button type="button" onClick={() => setAba('pendentes')} data-dica="Posts novos esperando você aprovar ou recusar." className={chip(aba === 'pendentes')}>Em revisão{pendentes ? ` (${pendentes.length})` : ''}</button>
-                    <button type="button" onClick={() => setAba('denuncias')} data-dica="Posts que os usuários denunciaram e precisam da sua decisão." className={chip(aba === 'denuncias')}>Denúncias{denuncias ? ` (${denuncias.length})` : ''}</button>
+                    <button type="button" onClick={() => setAba('denuncias')} data-dica="Posts e pessoas que os usuários denunciaram e precisam da sua decisão." className={chip(aba === 'denuncias')}>Denúncias{denuncias ? ` (${denuncias.length + (pessoas?.length || 0)})` : ''}</button>
                     <button type="button" onClick={() => setAba('comentarios')} data-dica="Comentários que os usuários denunciaram. Com três denúncias o comentário some até você decidir." className={chip(aba === 'comentarios')}>Comentários{comentarios ? ` (${comentarios.length})` : ''}</button>
                     <button type="button" onClick={() => setAba('contas')} data-dica="Busca contas para verificar um parceiro ou bloquear alguém." className={chip(aba === 'contas')}>Contas</button>
                     <button type="button" onClick={() => setAba('funcoes')} data-dica="Funções que as pessoas escreveram no perfil e que ainda não estão na lista do app." className={chip(aba === 'funcoes')}>Funções novas</button>
@@ -309,7 +340,24 @@ const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onMudou, showT
                         })
                 )}
 
-                {aba === 'denuncias' && (
+                {aba === 'denuncias' && (pessoas || []).map(p => (
+                    <article key={p.id} className="bg-white rounded-xl shadow-sm p-3 space-y-2">
+                        <p data-dica="Denúncia de uma pessoa, não de um post. Com três denúncias ela sai da busca da Rede até você decidir." className="text-[11px] text-gray-500">👤 Pessoa • {p.fora_da_busca ? 'fora da busca da Rede' : 'visível na Rede'}</p>
+                        <h3 className="text-sm font-bold text-gray-900 break-words">{p.nome || 'Sem nome'}</h3>
+                        <p className="text-xs text-gray-600 break-all">{p.email}</p>
+                        <ul data-dica="Quem denunciou esta pessoa, quando e o motivo que escreveu." className="bg-red-50 rounded-lg p-2 space-y-1">
+                            {p.denuncias.map((x, i) => (
+                                <li key={i} className="text-xs text-red-900 break-words">🚩 <strong>{x.quem}</strong> ({quandoFoi(x.quando)}): {x.motivo}</li>
+                            ))}
+                        </ul>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button type="button" onClick={() => manterPessoa(p)} data-dica="Arquiva as denúncias. A pessoa continua no app e volta à busca da Rede." className={`bg-gray-100 text-gray-800 py-2 rounded-lg text-sm font-semibold ${p.admin ? 'col-span-2' : ''}`}>Arquivar</button>
+                            {!p.admin && <button type="button" onClick={() => bloquearConta(p)} onBlur={() => setBloqueando(null)} data-dica={bloqueando === p.id ? 'Confirma e bloqueia a conta: a pessoa sai do app e não consegue mais entrar.' : 'Bloqueia a conta desta pessoa no app inteiro. Pede mais um toque para confirmar.'} className="bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold">{bloqueando === p.id ? 'Toque de novo' : 'Bloquear conta'}</button>}
+                        </div>
+                    </article>
+                ))}
+
+                {aba === 'denuncias' && !(denuncias?.length === 0 && (pessoas?.length || 0) > 0) && (
                     denuncias === null ? <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>
                         : denuncias.length === 0 ? (
                             <div className="bg-white rounded-xl shadow-sm p-6 text-center">

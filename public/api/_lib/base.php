@@ -199,6 +199,9 @@ function cf_migrar(PDO $db): void
     if ($versao < 8) {
         cf_migrar_v8($db); // registro profissional (DRT/SRTE) no perfil e vagas que exigem
     }
+    if ($versao < 9) {
+        cf_migrar_v9($db); // bloquear e denunciar pessoas (pessoas.php)
+    }
 }
 
 // Versão 8: o registro profissional (DRT, hoje SRTE) de artistas, técnicos em espetáculos de diversões e

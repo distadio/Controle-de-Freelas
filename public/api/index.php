@@ -9,6 +9,7 @@ date_default_timezone_set('America/Sao_Paulo');
 require __DIR__ . '/_lib/base.php';
 require __DIR__ . '/_lib/extras.php';
 require __DIR__ . '/_lib/eventos.php';
+require __DIR__ . '/_lib/pessoas.php';
 
 cf_cors();
 
@@ -61,6 +62,12 @@ $rotas = [
     'perfil-publico' => ['GET', 'rota_perfil_publico'],
     'admin/comentarios' => ['GET', 'rota_admin_comentarios'],
     'admin/comentario' => ['POST', 'rota_admin_comentario'],
+    'pessoa/bloquear' => ['POST', 'rota_pessoa_bloquear'],
+    'pessoa/desbloquear' => ['POST', 'rota_pessoa_desbloquear'],
+    'pessoa/denunciar' => ['POST', 'rota_pessoa_denunciar'],
+    'bloqueados' => ['GET', 'rota_bloqueados'],
+    'admin/pessoas-denunciadas' => ['GET', 'rota_admin_pessoas_denunciadas'],
+    'admin/pessoa-resolver' => ['POST', 'rota_admin_pessoa_resolver'],
     'membros' => ['GET', 'rota_membros'],
     'contatos' => ['GET', 'rota_contatos'],
     'contato/pedir' => ['POST', 'rota_contato_pedir'],
@@ -192,10 +199,11 @@ function rota_sair(): void
 function cf_avisos(array $u): array
 {
     $db = cf_db();
-    $q = $db->prepare('SELECT COUNT(*) FROM contatos WHERE para_id = ? AND status = \'pendente\'');
+    $q = $db->prepare('SELECT COUNT(*) FROM contatos WHERE para_id = ? AND status = \'pendente\'' . cf_sem_bloqueio('contatos.de_id', $u['id']));
     $q->execute([$u['id']]);
     $pedidos = (int) $q->fetchColumn();
-    $q = $db->prepare('SELECT COUNT(*) FROM interesses i JOIN posts p ON p.id = i.post_id WHERE p.usuario_id = ? AND p.status = \'aprovado\'');
+    $q = $db->prepare('SELECT COUNT(*) FROM interesses i JOIN posts p ON p.id = i.post_id WHERE p.usuario_id = ? AND p.status = \'aprovado\''
+        . cf_sem_bloqueio('i.usuario_id', $u['id']));
     $q->execute([$u['id']]);
     $interessados = (int) $q->fetchColumn();
     $q = $db->prepare('SELECT COUNT(*) FROM posts WHERE usuario_id = ? AND status IN (\'pendente\', \'aprovado\', \'rejeitado\')');
@@ -205,7 +213,8 @@ function cf_avisos(array $u): array
     if ($u['admin']) {
         $avisos['pendentes'] = (int) $db->query('SELECT COUNT(*) FROM posts WHERE status = \'pendente\'')->fetchColumn();
         $avisos['denuncias'] = (int) $db->query('SELECT COUNT(DISTINCT post_id) FROM denuncias WHERE resolvida = 0')->fetchColumn()
-            + (int) $db->query('SELECT COUNT(*) FROM comentarios WHERE oculto = 1')->fetchColumn();
+            + (int) $db->query('SELECT COUNT(*) FROM comentarios WHERE oculto = 1')->fetchColumn()
+            + cf_pessoas_denunciadas();
         $avisos['pedidos_patrocinio'] = (int) $db->query('SELECT COUNT(*) FROM patro_pedidos WHERE status = \'novo\'')->fetchColumn();
     }
     return $avisos;
@@ -304,20 +313,23 @@ function rota_posts(): void
     cf_limite('posts:' . cf_visitante(), 3000, 3600);
     // Um dia de folga: quem decide o que já venceu é o aparelho, no fuso de quem usa
     $ontem = cf_mais_dias(cf_hoje(), -1);
+    $u = cf_usuario(false);
+    // Quem tem conta não vê posts nem comentários de quem bloqueou (ou de quem o bloqueou)
     $q = $db->prepare('SELECT p.*, u.papel AS autor_papel FROM posts p JOIN usuarios u ON u.id = p.usuario_id
         WHERE p.status = \'aprovado\' AND u.papel != \'bloqueado\' AND (p.expira_em IS NULL OR p.expira_em >= ?)
+        ' . ($u ? 'AND (p.tipo = \'comunicado\' OR (1 = 1' . cf_sem_bloqueio('p.usuario_id', $u['id']) . '))' : '') . '
         ORDER BY p.publicado_em DESC, p.criado_em DESC LIMIT 300');
     $q->execute([$ontem]);
     $posts = array_map('cf_post_saida', $q->fetchAll());
     // Quantos comentários cada post tem (para o botão do Mural)
-    $n = $db->query('SELECT post_id, COUNT(*) AS n FROM comentarios WHERE oculto = 0 GROUP BY post_id')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $n = $db->query('SELECT post_id, COUNT(*) AS n FROM comentarios WHERE oculto = 0'
+        . ($u ? cf_sem_bloqueio('comentarios.usuario_id', $u['id']) : '') . ' GROUP BY post_id')->fetchAll(PDO::FETCH_KEY_PAIR);
     foreach ($posts as &$p) {
         $p['comentarios'] = (int) ($n[$p['id']] ?? 0);
     }
     unset($p);
 
     $meus = [];
-    $u = cf_usuario(false);
     if ($u) {
         $q = $db->prepare('SELECT post_id FROM interesses WHERE usuario_id = ?');
         $q->execute([$u['id']]);
@@ -569,7 +581,7 @@ function rota_meus_posts(): void
 {
     $u = cf_usuario();
     $q = cf_db()->prepare('SELECT p.*, u.papel AS autor_papel,
-            (SELECT COUNT(*) FROM interesses i WHERE i.post_id = p.id) AS n_interessados
+            (SELECT COUNT(*) FROM interesses i WHERE i.post_id = p.id' . cf_sem_bloqueio('i.usuario_id', $u['id']) . ') AS n_interessados
         FROM posts p JOIN usuarios u ON u.id = p.usuario_id
         WHERE p.usuario_id = ? AND p.status != \'removido\' ORDER BY p.criado_em DESC LIMIT 100');
     $q->execute([$u['id']]);
@@ -592,7 +604,7 @@ function rota_interessados(): void
     }
     $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, u.email AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf, pf.linkedin AS p_linkedin, pf.instagram AS p_instagram, pf.drt AS drt, pf.drt_uf AS drt_uf, pf.drt_categoria AS drt_categoria
         FROM interesses i JOIN usuarios u ON u.id = i.usuario_id LEFT JOIN perfis pf ON pf.usuario_id = u.id
-        WHERE i.post_id = ? AND u.papel != \'bloqueado\' ORDER BY i.criado_em DESC LIMIT 500');
+        WHERE i.post_id = ? AND u.papel != \'bloqueado\'' . cf_sem_bloqueio('i.usuario_id', (int) $post['usuario_id']) . ' ORDER BY i.criado_em DESC LIMIT 500');
     $q->execute([$post['id']]);
     $lista = [];
     foreach ($q->fetchAll() as $i) {
@@ -620,7 +632,7 @@ function rota_interesse(): void
     $u = cf_usuario();
     $corpo = cf_corpo();
     $post = cf_post_do_pedido($corpo);
-    if ($post['status'] !== 'aprovado') {
+    if ($post['status'] !== 'aprovado' || cf_post_escondido($post, $u)) {
         cf_erro(404, 'post', 'Esse post não está mais no ar.');
     }
     if ((int) $post['usuario_id'] === $u['id']) {
@@ -720,7 +732,8 @@ function rota_membros(): void
     }
 
     $sql = 'SELECT pf.*, us.foto, us.papel FROM perfis pf JOIN usuarios us ON us.id = pf.usuario_id
-        WHERE pf.visivel = 1 AND us.papel != \'bloqueado\' AND pf.usuario_id != ?';
+        WHERE pf.visivel = 1 AND us.papel != \'bloqueado\' AND pf.usuario_id != ?' . cf_sem_bloqueio('pf.usuario_id', $u['id']) . '
+        AND (us.papel = \'admin\' OR (SELECT COUNT(*) FROM pessoa_denuncias d WHERE d.para_id = us.id AND d.resolvida = 0) < ' . CF_DENUNCIAS_PESSOA . ')';
     $args = [$u['id']];
     if ($uf !== '') {
         $sql .= ' AND pf.uf = ?';
@@ -775,7 +788,7 @@ function rota_contatos(): void
         FROM contatos c
         JOIN usuarios us ON us.id = CASE WHEN c.de_id = ? THEN c.para_id ELSE c.de_id END
         LEFT JOIN perfis pf ON pf.usuario_id = us.id
-        WHERE (c.de_id = ? OR c.para_id = ?) AND us.papel != \'bloqueado\' ORDER BY c.criado_em DESC LIMIT 500');
+        WHERE (c.de_id = ? OR c.para_id = ?) AND us.papel != \'bloqueado\'' . cf_sem_bloqueio('us.id', $u['id']) . ' ORDER BY c.criado_em DESC LIMIT 500');
     $q->execute([$u['id'], $u['id'], $u['id']]);
     $recebidos = [];
     $enviados = [];
@@ -828,8 +841,11 @@ function rota_contato_pedir(): void
     if ($para <= 0 || $para === $u['id']) {
         cf_erro(400, 'invalido', 'Pedido inválido.');
     }
+    if (cf_bloqueei($u['id'], $para)) {
+        cf_erro(400, 'voce_bloqueou', 'Você bloqueou esta pessoa. Desbloqueie para pedir o contato.');
+    }
     $alvo = cf_perfil_de($para);
-    if (!$alvo || !$alvo['visivel']) {
+    if (!$alvo || !$alvo['visivel'] || cf_bloqueei($para, $u['id'])) {
         cf_erro(404, 'membro', 'Essa pessoa não está mais na rede.');
     }
     $meu = cf_perfil_de($u['id']);
@@ -870,7 +886,7 @@ function rota_contato_responder(): void
 {
     $u = cf_usuario();
     $corpo = cf_corpo();
-    $q = cf_db()->prepare('UPDATE contatos SET status = ?, respondido_em = ? WHERE id = ? AND para_id = ? AND status = \'pendente\'');
+    $q = cf_db()->prepare('UPDATE contatos SET status = ?, respondido_em = ? WHERE id = ? AND para_id = ? AND status = \'pendente\'' . cf_sem_bloqueio('contatos.de_id', $u['id']));
     $q->execute([!empty($corpo['aceitar']) ? 'aceito' : 'recusado', time(), (int) ($corpo['id'] ?? 0), $u['id']]);
     if ($q->rowCount() === 0) {
         cf_erro(404, 'pedido', 'Pedido não encontrado.');
@@ -1107,7 +1123,7 @@ function rota_admin_resumo(): void
         'parceiros' => $um('SELECT COUNT(*) FROM perfis WHERE tipos LIKE \'%"parceiro"%\''),
         'posts_no_ar' => $um('SELECT COUNT(*) FROM posts WHERE status = \'aprovado\' AND (expira_em IS NULL OR expira_em >= \'' . cf_hoje() . '\')'),
         'pendentes' => $um('SELECT COUNT(*) FROM posts WHERE status = \'pendente\''),
-        'denuncias' => $um('SELECT COUNT(DISTINCT post_id) FROM denuncias WHERE resolvida = 0'),
+        'denuncias' => $um('SELECT COUNT(DISTINCT post_id) FROM denuncias WHERE resolvida = 0') + cf_pessoas_denunciadas(),
         'interesses' => $um('SELECT COUNT(*) FROM interesses'),
         'contatos' => $um('SELECT COUNT(*) FROM contatos WHERE status = \'aceito\''),
         'ativos_7d' => $um('SELECT COUNT(*) FROM usuarios WHERE visto_em > ' . (time() - 7 * 86400)),
@@ -1246,6 +1262,7 @@ function rota_admin_usuario(): void
     }
     if ($papel === 'bloqueado') {
         $db->prepare('DELETE FROM sessoes WHERE usuario_id = ?')->execute([$id]);
+        cf_resolver_denuncias_da_pessoa($id);
     }
     cf_ok();
 }
