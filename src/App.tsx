@@ -15,7 +15,7 @@ import { CHAVE_NOTAS_CONTRATANTES, NotasContratante } from './services/contratan
 import type { ClienteCobranca } from './services/invoiceService';
 import { brl } from './services/formatoService';
 import { ehNativo, agendarNoAparelho } from './services/nativoService';
-import { aReceberDe, aoReabrir, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
+import { aReceberDe, aoReabrir, aplicarBaixa, desfazerBaixa, quitarPorAntiguidade } from './services/recebimentoService';
 import { desfazerRecebimentos, moverFreelas } from './services/invoiceRecebimentoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
@@ -46,6 +46,7 @@ import PublicarModal from './components/modals/PublicarModal';
 import MeusPostsModal from './components/modals/MeusPostsModal';
 import RedeModal from './components/modals/RedeModal';
 import AdminModal from './components/modals/AdminModal';
+import { BaixaContratante, CHAVE_BAIXAS_CONTRATANTES } from './services/contratanteService';
 import ContratantesModal from './components/modals/ContratantesModal';
 import TrabalhosModal from './components/modals/TrabalhosModal';
 import BaseModal from './components/modals/BaseModal';
@@ -86,9 +87,11 @@ const App: React.FC = () => {
     const [metaCaixa, setMetaCaixa] = useLocalStorage<number>(CHAVE_META_CAIXA, 0);
     // Agenda do Google de cada conta: vai no backup para o outro aparelho usar a mesma, em vez de criar outra
     const [agendasGoogle, setAgendasGoogle] = useLocalStorage<Record<string, string>>('controle_freelas_agendas_google', {});
+    // Baixas dadas direto no contratante (sem invoice): ficam guardadas para poderem ser desfeitas
+    const [baixasContratantes, setBaixasContratantes] = useLocalStorage<BaixaContratante[]>(CHAVE_BAIXAS_CONTRATANTES, []);
     const extras = useMemo<ExtrasBackup>(
-        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca, custosFixos, gastosAvulsos, metaCaixa, agendasGoogle }),
-        [favoritos, notasContratantes, clientesCobranca, custosFixos, gastosAvulsos, metaCaixa, agendasGoogle],
+        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca, custosFixos, gastosAvulsos, metaCaixa, agendasGoogle, baixasContratantes }),
+        [favoritos, notasContratantes, clientesCobranca, custosFixos, gastosAvulsos, metaCaixa, agendasGoogle, baixasContratantes],
     );
     // Backup sem estes dados (versão antiga): fica o que já está no aparelho
     const aplicarExtras = useCallback((e?: ExtrasBackup) => {
@@ -100,7 +103,8 @@ const App: React.FC = () => {
         if (e.gastosAvulsos) setGastosAvulsos(e.gastosAvulsos);
         if (typeof e.metaCaixa === 'number') setMetaCaixa(e.metaCaixa);
         if (e.agendasGoogle) setAgendasGoogle(e.agendasGoogle);
-    }, [setFavoritos, setNotasContratantes, setClientesCobranca, setCustosFixos, setGastosAvulsos, setMetaCaixa, setAgendasGoogle]);
+        if (e.baixasContratantes) setBaixasContratantes(e.baixasContratantes);
+    }, [setFavoritos, setNotasContratantes, setClientesCobranca, setCustosFixos, setGastosAvulsos, setMetaCaixa, setAgendasGoogle, setBaixasContratantes]);
     // Favorito apagado (no formulário do freela) entra no registro de exclusões, para não voltar do Drive
     const favoritosAntes = useRef(favoritos);
     useEffect(() => {
@@ -112,6 +116,10 @@ const App: React.FC = () => {
     // O mesmo para custos e gastos apagados em Meu caixa
     const custosAntes = useRef(custosFixos);
     const gastosAntes = useRef(gastosAvulsos);
+    const baixasAntes = useRef(baixasContratantes);
+    useEffect(() => {
+        if (baixasAntes.current !== baixasContratantes) { registrarTroca(baixasAntes.current, baixasContratantes); baixasAntes.current = baixasContratantes; }
+    }, [baixasContratantes, registrarTroca]);
     useEffect(() => {
         if (custosAntes.current !== custosFixos) { registrarTroca(custosAntes.current, custosFixos); custosAntes.current = custosFixos; }
         if (gastosAntes.current !== gastosAvulsos) { registrarTroca(gastosAntes.current, gastosAvulsos); gastosAntes.current = gastosAvulsos; }
@@ -739,6 +747,27 @@ const App: React.FC = () => {
         const depois = desfazerRecebimentos(inv, freelas);
         if (depois !== freelas) setFreelas(depois.map(f => comStatusAtual(f)));
     };
+    // Baixa direto no contratante: o valor quita os freelas em aberto do mais antigo para o mais novo
+    const darBaixaContratante = (chave: string, nome: string, ids: string[], valor: number, data: string, mes: string | null) => {
+        const r = aplicarBaixa(freelas, ids, valor, data, new Date().toISOString(), quitarPorAntiguidade);
+        if (r.aplicado <= 0) {
+            showToast('Não há valor em aberto para dar baixa.', 'error');
+            return;
+        }
+        setFreelas(r.freelas);
+        const id = `bxc_${Date.now()}`;
+        setBaixasContratantes(l => [...l, { id, chave, nome, data, valor: r.aplicado, mes, por_freela: r.porFreela, quitados: r.quitados, updated_at: new Date().toISOString() }]);
+        const parciais = Object.keys(r.porFreela).length - r.quitados.length;
+        showToast(`Baixa de ${brl(r.aplicado)} em ${nome}: ${r.quitados.length} freela${r.quitados.length !== 1 ? 's' : ''} quitado${r.quitados.length !== 1 ? 's' : ''}${parciais > 0 ? ' e 1 com parte recebida' : ''}.`, 'success', 6000);
+    };
+    const desfazerBaixaContratante = (id: string) => {
+        const baixa = baixasContratantes.find(b => b.id === id);
+        if (!baixa) return;
+        setFreelas(desfazerBaixa(freelas, baixa.por_freela, baixa.quitados).map(f => comStatusAtual(f)));
+        setBaixasContratantes(l => l.filter(b => b.id !== id));
+        showToast(`Baixa de ${brl(baixa.valor)} desfeita.`);
+    };
+
     const invoiceOps: InvoiceOps = {
         lista: invoices,
         registrar: (inv, tirarDas = {}) => setInvoices(prev => {
@@ -1232,6 +1261,9 @@ const App: React.FC = () => {
                 isOpen={true}
                 onClose={() => setActiveModal(null)}
                 freelas={freelas}
+                baixas={baixasContratantes}
+                onDarBaixa={darBaixaContratante}
+                onDesfazerBaixa={desfazerBaixaContratante}
                 onAbrirFreela={(freela) => { setSelectedFreela(freela); setActiveModal('freelaDetails'); }}
                 onProcurarNaRede={conta.disponivel ? (nome) => { setBuscaNaRede(nome); conta.atualizar(); abrirTelaConta('rede', false); } : undefined}
                 showToast={showToast}

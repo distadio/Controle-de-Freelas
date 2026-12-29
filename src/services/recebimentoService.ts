@@ -32,6 +32,24 @@ export const ratear = (freelas: Freela[], valor: number): Record<string, number>
     return Object.fromEntries(partes.filter(x => x.parte > 0).map(x => [x.id, x.parte / 100]));
 };
 
+// Usa um valor recebido para quitar os freelas em aberto do mais antigo para o mais novo: o mais
+// antigo é quitado por inteiro antes de passar ao seguinte, e só o último pode ficar com uma parte.
+// É a baixa "por contratante": a pessoa informa quanto entrou e o app descobre o que isso pagou.
+export const quitarPorAntiguidade = (freelas: Freela[], valor: number): Record<string, number> => {
+    let resta = centavos(valor);
+    const partes: Record<string, number> = {};
+    [...freelas]
+        .sort((a, b) => a.data_evento.localeCompare(b.data_evento) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+        .forEach(f => {
+            const falta = centavos(aReceberDe(f));
+            if (resta <= 0 || falta <= 0) return;
+            const parte = Math.min(falta, resta);
+            partes[f.id] = parte / 100;
+            resta -= parte;
+        });
+    return partes;
+};
+
 // Freela que estava pago e volta a pendente: o "já recebido" do valor inteiro não pode sobrar,
 // senão ele fica pendente sem nada a receber.
 export const aoReabrir = (antes: Freela | undefined, depois: Freela): Freela =>
@@ -47,9 +65,9 @@ export interface BaixaAplicada {
 }
 
 // Aplica uma baixa parcial aos freelas indicados (os de uma invoice), na data informada
-export const aplicarBaixa = (todos: Freela[], ids: string[], valor: number, data: string, agora: string = new Date().toISOString()): BaixaAplicada => {
+export const aplicarBaixa = (todos: Freela[], ids: string[], valor: number, data: string, agora: string = new Date().toISOString(), dividir: (freelas: Freela[], valor: number) => Record<string, number> = ratear): BaixaAplicada => {
     const alvo = new Set(ids);
-    const porFreela = ratear(todos.filter(f => alvo.has(f.id)), valor);
+    const porFreela = dividir(todos.filter(f => alvo.has(f.id)), valor);
     const quitados: string[] = [];
     const freelas = todos.map(f => {
         const parte = porFreela[f.id];
