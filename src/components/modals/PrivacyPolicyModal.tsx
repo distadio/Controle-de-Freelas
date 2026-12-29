@@ -66,7 +66,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 3 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 28 de dezembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -84,11 +84,14 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.2 Informações Coletadas Automaticamente</h3>
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
-                                <li><strong>Dados de Uso:</strong> Informações sobre como você utiliza o aplicativo, incluindo páginas visitadas e funcionalidades utilizadas</li>
-                                <li><strong>Dados do Dispositivo:</strong> Tipo de dispositivo, sistema operacional, identificadores únicos e informações de rede</li>
-                                <li><strong>Dados de Localização:</strong> Informações de localização aproximada baseadas no endereço IP (se aplicável)</li>
+                                <li><strong>Totais de uso:</strong> Quantas vezes um post do Mural foi aberto e quantas vezes um patrocinador foi exibido ou tocado, sem registrar quem abriu, viu ou tocou</li>
+                                <li><strong>Datas da conta:</strong> Para quem cria conta, quando ela foi criada e quando foi usada pela última vez</li>
+                                <li><strong>Dados de conexão:</strong> Para limitar abusos, um identificador derivado do endereço IP, que muda a cada dia. O provedor de hospedagem pode manter registros técnicos de acesso, como endereço IP e horário</li>
                                 <li><strong>Dados de Integração:</strong> Informações técnicas de conexão com APIs do Google para sincronização de agendas e arquivos</li>
                             </ul>
+                            <p className="text-sm text-gray-700 mb-4">
+                                Não registramos as páginas que você visita no aplicativo, os identificadores do seu aparelho nem a sua localização. A cidade que aparece no perfil é a que você digita.
+                            </p>
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.3 Conta do Mural do Freela e Rede de Contatos (opcional)</h3>
                             <p className="text-sm text-gray-700 mb-2">
@@ -116,7 +119,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você. Para o autor de um post saber o alcance, contamos quantas vezes o post foi aberto no Mural, sem registrar quem abriu.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
-                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados, avaliações, eventos, escalas e ocorrências são apagados do servidor na hora.
+                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados, avaliações, eventos, escalas e ocorrências que você registrou são apagados do servidor na hora. Sem o aplicativo, faça o mesmo em pulodogatoead.com.br/app/excluir-conta.html. Se um contratante anotou uma ocorrência sobre um trabalho seu, o nome que ele anotou continua no registro particular dele.
                             </p>
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.4 Patrocinadores na tela de abertura</h3>
@@ -133,7 +136,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 <li>Sincronizar informações de freelas em tempo real com Google Drive e Google Agenda</li>
                                 <li>Enviar notificações sobre compromissos e atualizações do serviço</li>
                                 <li>Melhorar, personalizar e expandir nossos serviços de gestão de agenda</li>
-                                <li>Analisar o uso do aplicativo para fins estatísticos e otimização de integrações</li>
+                                <li>Contar totais de abertura de posts e de exibição de patrocinadores, sem identificar pessoas</li>
                                 <li>Detectar, prevenir e solucionar problemas técnicos nas sincronizações</li>
                                 <li>Cumprir obrigações legais e regulatórias</li>
                             </ul>
@@ -145,7 +148,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
                                 <li><strong>Com seu consentimento:</strong> Quando você autorizar explicitamente o compartilhamento</li>
                                 <li><strong>Integrações autorizadas:</strong> Compartilhamento técnico com APIs do Google (Drive e Agenda) para sincronização de dados, conforme suas credenciais de login</li>
-                                <li><strong>Prestadores de serviços:</strong> Com empresas que nos auxiliam na operação do aplicativo (hospedagem, análise de dados), sob acordos de confidencialidade</li>
+                                <li><strong>Prestadores de serviços:</strong> Com empresas que nos auxiliam na operação do aplicativo (hospedagem), sob acordos de confidencialidade</li>
                                 <li><strong>Exigências legais:</strong> Quando necessário para cumprir leis, regulamentos, processos legais ou solicitações governamentais</li>
                                 <li><strong>Proteção de direitos:</strong> Para proteger nossos direitos, propriedade ou segurança, bem como de nossos usuários</li>
                             </ul>
@@ -187,7 +190,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
 
                             <h2 className="text-lg font-bold mt-6 mb-3">7. Cookies e Tecnologias Similares</h2>
                             <p className="text-sm text-gray-700 mb-4">
-                                O aplicativo pode utilizar cookies e tecnologias similares para melhorar a experiência do usuário, manter sessões de login, analisar o uso do serviço e personalizar conteúdo. Você pode configurar seu navegador para recusar cookies, mas isso pode afetar algumas funcionalidades do aplicativo, incluindo sincronizações em tempo real.
+                                O aplicativo guarda no seu aparelho, no armazenamento do navegador, os seus dados, as suas preferências e o login. Não usamos cookies de publicidade nem de rastreamento; o Google pode usar os cookies dele quando você faz login. Você pode configurar seu navegador para recusar cookies, mas isso pode afetar algumas funcionalidades do aplicativo, incluindo sincronizações em tempo real.
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">8. Links para Sites de Terceiros</h2>

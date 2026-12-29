@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excluir minha conta - Controle &amp; Freela - Pulo do Gato EAD</title>
+    <meta name="description" content="Exclua a sua conta do Controle &amp; Freela e os dados que ficam no servidor, sem precisar do aplicativo.">
+    <style>
+        /* Página pedida pelo Google Play: excluir a conta pela internet, sem abrir o aplicativo.
+           Usa as mesmas rotas do app (entrar, sair, conta/excluir). */
+        :root { --ink: #1f2937; --muted: #4b5563; --line: #e5e7eb; --violet: #6d28d9; --red: #b91c1c; --green: #0f7a46; --amber: #e8920c; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif; line-height: 1.6; color: var(--ink); background: #f5f5f5; }
+        main { max-width: 720px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); }
+        .cartao { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-top: 16px; }
+        .selo { margin: 12px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+        h1 { margin: 4px 0 8px; font-size: clamp(26px, 6vw, 34px); line-height: 1.15; }
+        h2 { margin: 0 0 8px; font-size: 20px; }
+        p { margin: 0 0 12px; }
+        ul { margin: 0 0 12px; padding-left: 20px; }
+        li { margin-bottom: 6px; }
+        a { color: var(--violet); }
+        :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+        .botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+        button { font: inherit; font-weight: 700; min-height: 48px; padding: 10px 20px; border-radius: 12px; border: 2px solid transparent; cursor: pointer; }
+        button:disabled { opacity: .55; cursor: wait; }
+        .principal { background: var(--ink); color: #fff; }
+        .perigo { background: var(--red); color: #fff; }
+        .neutro { background: #fff; color: var(--ink); border-color: var(--line); }
+        .conta { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; overflow-wrap: anywhere; }
+        .conta b { display: block; }
+        .aviso { margin: 16px 0 0; padding: 12px 16px; border-radius: 12px; background: #fef2f2; color: var(--red); font-weight: 600; }
+        .feito { color: var(--green); }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="selo">Controle &amp; Freela · Pulo do Gato EAD</p>
+        <h1>Excluir minha conta</h1>
+        <p>Aqui você exclui a sua conta do Controle &amp; Freela e os dados dela no nosso servidor. Não é preciso ter o aplicativo instalado.</p>
+
+        <section class="cartao" aria-live="polite">
+            <div id="passo-entrar">
+                <h2>1. Confirme que a conta é sua</h2>
+                <p>Entre com a mesma conta do Google que você usa no aplicativo. Nada é apagado nesta etapa.</p>
+                <div class="botoes">
+                    <button type="button" id="entrar" class="principal" title="Abre a janela do Google para confirmar quem é você. Nada é apagado ainda." data-dica="Abre a janela do Google para confirmar quem é você. Nada é apagado ainda.">Entrar com Google</button>
+                </div>
+            </div>
+
+            <div id="passo-confirmar" hidden>
+                <h2 id="titulo-confirmar" tabindex="-1">2. Confirme a exclusão</h2>
+                <div class="conta"><b id="conta-nome"></b><span id="conta-email"></span></div>
+                <p style="margin-top: 12px">A exclusão é imediata e não pode ser desfeita.</p>
+                <div class="botoes">
+                    <button type="button" id="excluir" class="perigo" title="Apaga a conta e os dados dela no servidor agora. Não dá para desfazer." data-dica="Apaga a conta e os dados dela no servidor agora. Não dá para desfazer.">Excluir minha conta agora</button>
+                    <button type="button" id="desistir" class="neutro" title="Sai sem apagar nada." data-dica="Sai sem apagar nada.">Desistir</button>
+                </div>
+            </div>
+
+            <div id="passo-feito" hidden>
+                <h2 id="titulo-feito" class="feito" tabindex="-1">Conta excluída</h2>
+                <p>A conta e os dados dela foram apagados do nosso servidor.</p>
+            </div>
+
+            <p id="aviso" class="aviso" role="alert" hidden></p>
+            <noscript><p class="aviso">Esta página precisa do JavaScript ligado. Se preferir, peça a exclusão por e-mail, como explicado abaixo.</p></noscript>
+        </section>
+
+        <section class="cartao">
+            <h2>Não consegue entrar?</h2>
+            <p>Escreva para <a href="mailto:contato@pulodogatoead.com.br?subject=Excluir%20minha%20conta%20do%20Controle%20%26%20Freela&amp;body=Quero%20excluir%20a%20minha%20conta%20do%20Controle%20%26%20Freela%20e%20os%20dados%20dela.">contato@pulodogatoead.com.br</a> com o assunto "Excluir minha conta do Controle &amp; Freela". Envie do mesmo e-mail da conta, para sabermos que o pedido é seu.</p>
+        </section>
+
+        <section class="cartao">
+            <h2>O que é apagado</h2>
+            <ul>
+                <li>Nome, e-mail, foto e identificação da conta Google</li>
+                <li>Perfil: cidade, áreas, funções, apresentação, WhatsApp, LinkedIn e Instagram</li>
+                <li>Posts, comentários, interesses, denúncias e contatos</li>
+                <li>Trabalhos combinados pelo aplicativo, com valores e códigos Pix, e avaliações</li>
+                <li>Eventos, equipes e ocorrências que você registrou</li>
+            </ul>
+            <h2>O que não é apagado por aqui</h2>
+            <ul>
+                <li><strong>O que está no seu aparelho</strong> (agenda, cachês, faturas e caixa): nunca foi enviado ao nosso servidor. Para apagar, limpe os dados do aplicativo ou desinstale.</li>
+                <li><strong>O que está na sua conta Google</strong> (cópia de segurança no Google Drive e eventos na Google Agenda): é seu. Para apagar, use o próprio Drive e a própria Agenda.</li>
+                <li><strong>Anotações de quem contratou você</strong>: se um contratante registrou uma ocorrência sobre um trabalho, o nome que ele anotou continua no registro particular dele.</li>
+            </ul>
+            <p>Pelo aplicativo, o caminho é <strong>Meu perfil › Excluir minha conta</strong>. Veja também a <a href="politica-privacidade.html">Política de Privacidade</a>.</p>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            // O mesmo identificador público do login do aplicativo (src/services/googleService.ts)
+            var CLIENT_ID = '542665329030-t7djtrtqqctm9soleiqg6nbiipvng7sr.apps.googleusercontent.com';
+            var ESCOPOS = 'https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+            var SEM_GOOGLE = 'Não foi possível abrir o login do Google. Confira a internet e tente de novo, ou peça por e-mail.';
+            var el = function (id) { return document.getElementById(id); };
+            var sessao = null;
+
+            var avisar = function (texto) { el('aviso').textContent = texto || ''; el('aviso').hidden = !texto; };
+            var mostrar = function (passo) {
+                ['entrar', 'confirmar', 'feito'].forEach(function (p) { el('passo-' + p).hidden = p !== passo; });
+                if (el('titulo-' + passo)) el('titulo-' + passo).focus();
+            };
+            var ocupado = function (sim) { ['entrar', 'excluir', 'desistir'].forEach(function (b) { el(b).disabled = sim; }); };
+
+            var chamar = function (rota, corpo) {
+                var cabecalhos = { 'Content-Type': 'application/json' };
+                if (sessao) cabecalhos['X-CF-Sessao'] = sessao;
+                return fetch('api/index.php?r=' + encodeURIComponent(rota), { method: 'POST', headers: cabecalhos, body: JSON.stringify(corpo || {}), cache: 'no-store' })
+                    .catch(function () { throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'); })
+                    .then(function (r) { return r.json().catch(function () { return null; }); })
+                    .then(function (d) {
+                        if (d && d.ok === true) return d;
+                        if (d && d.erro === 'sem_conta') throw new Error('Não existe conta do Controle & Freela com esse login do Google. Se você usa outra conta, entre com ela.');
+                        if (d && d.erro === 'bloqueado') throw new Error('Esta conta foi bloqueada pela moderação. Peça a exclusão por e-mail, como explicado abaixo.');
+                        throw new Error((d && d.mensagem) || 'O servidor não respondeu como esperado. Tente de novo mais tarde.');
+                    });
+            };
+
+            // Mostra de qual conta se trata; sem o e-mail, a página segue só com o nome
+            var emailDoGoogle = function (token) {
+                return fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: { Authorization: 'Bearer ' + token } })
+                    .then(function (r) { return r.ok ? r.json() : {}; })
+                    .then(function (g) { el('conta-email').textContent = g.email || ''; })
+                    .catch(function () { /* segue sem o e-mail */ });
+            };
+
+            // Só entra em conta que já existe: a página nunca cria uma conta nova
+            var aoReceberGoogle = function (resposta) {
+                if (!resposta || !resposta.access_token) { ocupado(false); avisar('O login do Google não foi concluído. Nada foi apagado.'); return; }
+                chamar('entrar', { access_token: resposta.access_token, so_existente: true }).then(function (d) {
+                    sessao = d.token;
+                    el('conta-nome').textContent = d.usuario.nome || 'Sua conta';
+                    mostrar('confirmar');
+                    return emailDoGoogle(resposta.access_token);
+                }).catch(function (e) { avisar(e.message); }).then(function () { ocupado(false); });
+            };
+
+            // O script do Google é carregado ao abrir a página, para o toque abrir a janela sem ser bloqueado
+            var google = document.createElement('script');
+            google.src = 'https://accounts.google.com/gsi/client';
+            google.async = true;
+            document.head.appendChild(google);
+
+            el('entrar').addEventListener('click', function () {
+                avisar('');
+                if (!(window.google && window.google.accounts && window.google.accounts.oauth2)) { avisar(SEM_GOOGLE); return; }
+                ocupado(true);
+                window.google.accounts.oauth2.initTokenClient({
+                    client_id: CLIENT_ID,
+                    scope: ESCOPOS,
+                    include_granted_scopes: false,
+                    callback: aoReceberGoogle,
+                    error_callback: function () { aoReceberGoogle(null); },
+                }).requestAccessToken({ prompt: 'select_account' });
+            });
+
+            el('excluir').addEventListener('click', function () {
+                avisar('');
+                ocupado(true);
+                chamar('conta/excluir').then(function () {
+                    sessao = null;
+                    mostrar('feito');
+                }).catch(function (e) { avisar(e.message + ' A conta não foi excluída.'); }).then(function () { ocupado(false); });
+            });
+
+            el('desistir').addEventListener('click', function () {
+                avisar('');
+                chamar('sair').catch(function () { /* a sessão expira sozinha */ });
+                sessao = null;
+                mostrar('entrar');
+                el('entrar').focus();
+            });
+        })();
+    </script>
+</body>
+</html>
