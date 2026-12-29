@@ -18,7 +18,7 @@ import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, text
 import { brl } from '../../services/formatoService';
 import { hojeLocal } from '../../services/statusService';
 import { aReceberDe } from '../../services/recebimentoService';
-import { ehNativo, compartilharArquivo } from '../../services/nativoService';
+import { ehNativo, compartilharArquivo, verPdfNoAparelho } from '../../services/nativoService';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -290,6 +290,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     // Só olhar o PDF não emite: o número continua livre até enviar ou baixar
     const ver = () => {
         if (!pronto) return;
+        if (ehNativo()) { void verPdfNoAparelho(pronto.blob, pronto.arquivo); return; }
         const url = URL.createObjectURL(pronto.blob);
         if (!window.open(url, '_blank')) setAviso('O navegador bloqueou a nova aba. Use "Baixar PDF" para ver o arquivo.');
         setTimeout(() => URL.revokeObjectURL(url), 60000);

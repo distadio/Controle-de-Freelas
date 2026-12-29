@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
 // Ponte com o app das lojas (Capacitor). No navegador, tudo aqui devolve "não é comigo" e o
 // app segue pelos caminhos de sempre. Os plugins nativos só são carregados dentro do app instalado.
@@ -27,6 +27,24 @@ export const compartilharArquivo = async (blob: Blob, nome: string, texto?: stri
     } catch (erro) {
         // Fechar a tela de compartilhar sem escolher nada também cai aqui: não é erro para o usuário
         console.warn('Compartilhar arquivo:', erro);
+    }
+    return true;
+};
+
+// Plugin próprio (android/.../AbrirArquivoPlugin.java)
+const AbrirArquivo = registerPlugin<{ abrir(opcoes: { uri: string; tipo: string }): Promise<void> }>('AbrirArquivo');
+
+// Mostra o PDF no leitor do celular. Sem leitor instalado (ou no iPhone), cai no compartilhar.
+// false = não é o app das lojas.
+export const verPdfNoAparelho = async (blob: Blob, nome: string): Promise<boolean> => {
+    if (!ehNativo()) return false;
+    try {
+        const { Filesystem, Directory } = await import('@capacitor/filesystem');
+        const gravado = await Filesystem.writeFile({ path: nome, data: await paraBase64(blob), directory: Directory.Cache });
+        await AbrirArquivo.abrir({ uri: gravado.uri, tipo: 'application/pdf' });
+    } catch (erro) {
+        console.warn('Abrir o PDF no aparelho:', erro);
+        await compartilharArquivo(blob, nome);
     }
     return true;
 };

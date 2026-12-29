@@ -13,7 +13,7 @@ import DadosCobrancaModal, { CHAVE_MARCA } from './modals/DadosCobrancaModal';
 import { brl } from '../services/formatoService';
 import { hojeLocal } from '../services/statusService';
 import { ratear, recebidoDe, temParcial } from '../services/recebimentoService';
-import { ehNativo, compartilharArquivo } from '../services/nativoService';
+import { ehNativo, compartilharArquivo, verPdfNoAparelho } from '../services/nativoService';
 
 interface InvoicesTabProps {
     freelas: Freela[];
@@ -286,6 +286,7 @@ const CartaoInvoice: React.FC<{
 
     const abrir = () => {
         if (!segundaVia) return;
+        if (ehNativo()) { void verPdfNoAparelho(segundaVia.blob, segundaVia.arquivo); return; }
         const url = URL.createObjectURL(segundaVia.blob);
         const janela = window.open(url, '_blank');
         if (!janela) {
@@ -450,7 +451,7 @@ const CartaoInvoice: React.FC<{
                             <p className="text-xs font-bold text-gray-800 text-center">{situacao === 'paga' ? 'Recibo pronto (2ª via com "PAGO")' : '2ª via pronta'}</p>
                             <div className="grid grid-cols-3 gap-2">
                                 <button onClick={enviar} className="bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-xs font-semibold" data-dica="Abre o WhatsApp, o e-mail ou outro app com o PDF anexado.">📤 Enviar</button>
-                                <button onClick={abrir} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-xs font-semibold" data-dica="Abre o PDF numa nova aba, para ver ou imprimir.">👁️ Ver</button>
+                                <button onClick={abrir} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-xs font-semibold" data-dica="Abre o PDF, para ver ou imprimir.">👁️ Ver</button>
                                 <button onClick={baixar} className="bg-white border border-gray-300 text-gray-800 py-2 rounded-lg text-xs font-semibold" data-dica="Salva o PDF no aparelho.">⬇️ Baixar</button>
                             </div>
                         </div>

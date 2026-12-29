@@ -1,3 +1,5 @@
+import plugin from 'tailwindcss/plugin'
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -38,5 +40,12 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Só no app instalado (classe app-nativo, posta em src/index.tsx): janela larga do Samsung DeX e tablets.
+    // No site, a tela do computador continua como sempre foi.
+    plugin(({ addVariant }) => {
+      addVariant('amplo', '@media (min-width: 640px) { .app-nativo & }')
+      addVariant('dex', '@media (min-width: 900px) { .app-nativo & }')
+    }),
+  ],
 }

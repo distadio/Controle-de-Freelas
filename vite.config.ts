@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
     VitePWA({
       disable: nativo,
       registerType: 'autoUpdate',
-      includeAssets: ['icons/apple-touch-icon.png', 'politica-privacidade.html', 'termos-servico.html', 'anuncie.html'],
+      includeAssets: ['icons/apple-touch-icon.png', 'politica-privacidade.html', 'termos-servico.html', 'excluir-conta.html', 'anuncie.html'],
       manifest: {
         name: 'Controle & Freela',
         short_name: 'Freelas',
@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
         globIgnores: ['**/html2canvas*', '**/purify.es*', '**/index.es-*'],
         navigateFallback: '/app/index.html',
         // As APIs do Google precisam de rede; nunca servir do cache.
-        navigateFallbackDenylist: [/^\/app\/politica-privacidade/, /^\/app\/termos-servico/, /^\/app\/api\//],
+        navigateFallbackDenylist: [/^\/app\/politica-privacidade/, /^\/app\/termos-servico/, /^\/app\/excluir-conta/, /^\/app\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/(apis|accounts)\.google\.com\/.*/,

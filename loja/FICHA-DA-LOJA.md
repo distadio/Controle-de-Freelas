@@ -44,8 +44,11 @@ MURAL DO FREELA
 PARA QUEM CONTRATA
 • Monte a equipe do evento por função, convide seus contatos e acompanhe custos e confirmações.
 
+NO CELULAR E NO MONITOR
+• Funciona também em tela grande, no tablet e no Samsung DeX.
+
 SEUS DADOS SÃO SEUS
-• Tudo fica no seu aparelho e funciona sem internet.
+• Agenda, cachês, faturas e caixa ficam no seu aparelho e funcionam sem internet.
 • Cópia de segurança opcional no seu próprio Google Drive e na sua Google Agenda.
 • Lembretes de freela, vencimento, entrega e DAS, mesmo com o app fechado.
 
@@ -57,7 +60,8 @@ Feito pela Pulo do Gato EAD.
 |---|---|
 | Ícone 512 × 512 | `public/icons/icon-512.png` |
 | Imagem de destaque 1024 × 500 | `loja/imagem-de-destaque-1024x500.png` |
-| Capturas de tela de celular (mínimo 2) | `loja/capturas/` (4 imagens de 1080 × 1920) |
+| Capturas de tela de celular (mínimo 2) | `loja/capturas/` (4 imagens de 1080 × 1920; a tela principal em primeiro) |
+| Capturas de tablet de 7 e de 10 polegadas | `loja/capturas-tela-larga/` (3 imagens de 1920 × 1080, as mesmas nos dois) |
 
 As capturas usam dados de exemplo. Vale trocar por capturas do seu aparelho quando o app estiver instalado.
 
@@ -75,26 +79,46 @@ Categoria "Utilitário, produtividade, comunicação ou outro". Sem violência, 
 
 ## Segurança dos dados
 
-Confira com a política de privacidade antes de enviar; estas respostas seguem o que o app faz hoje.
+Conferido com o que o servidor guarda de verdade (`public/api`). Quem declara é o dono da conta: leia antes de enviar.
 
 - O app coleta ou compartilha dados? **Sim** (somente de quem cria conta).
 - Os dados são criptografados em trânsito? **Sim** (HTTPS).
-- O usuário pode pedir a exclusão dos dados? **Sim** (informe o caminho descrito na política de privacidade).
+- O usuário pode pedir a exclusão dos dados? **Sim**: no app, em Meu perfil › Excluir minha conta.
+- Endereço na internet para excluir a conta: `https://pulodogatoead.com.br/app/excluir-conta.html` (só vale depois que esta página estiver no ar). A pessoa entra com o Google e exclui ali mesmo, sem o app.
 
-| Dado | Coletado | Compartilhado | Para quê | Obrigatório |
-|---|---|---|---|---|
-| Nome | Sim | Não | Funcionalidade do app, gerenciamento da conta | Só para quem cria conta |
-| E-mail | Sim | Não | Gerenciamento da conta | Só para quem cria conta |
-| ID do usuário (conta Google) | Sim | Não | Gerenciamento da conta | Só para quem cria conta |
-| Foto do perfil | Sim | Não | Funcionalidade do app | Opcional |
-| Telefone / WhatsApp do perfil | Sim | Não | Funcionalidade do app (contato entre contratante e freela) | Opcional |
-| Outros conteúdos gerados pelo usuário (posts, comentários, avaliações, perfil profissional) | Sim | Não | Funcionalidade do app | Opcional |
+| Tipo de dado no formulário | O que é no app | Obrigatório |
+|---|---|---|
+| Nome | Nome da conta Google e do perfil | Só para quem cria conta |
+| Endereço de e-mail | E-mail da conta Google | Só para quem cria conta |
+| IDs de usuários | Identificador da conta Google | Só para quem cria conta |
+| Número de telefone | WhatsApp do perfil, dos posts e de contatos anotados na equipe | Opcional |
+| Outras informações (pessoais) | LinkedIn, Instagram, áreas e funções | Opcional |
+| Localização aproximada | Cidade e estado digitados no perfil (o app não usa o GPS) | Opcional |
+| Informações de pagamento do usuário | Código Pix copia e cola enviado na cobrança de um trabalho | Opcional |
+| Outras informações financeiras | Valor combinado nos trabalhos, cachês e orçamento dos eventos, valor pedido numa vaga | Opcional |
+| Outras mensagens no app | Mensagem do interesse, do convite e da cobrança | Opcional |
+| Fotos | Foto da conta Google | Só para quem cria conta |
+| Outros conteúdos gerados pelo usuário | Posts, comentários, avaliações, eventos e ocorrências | Opcional |
 
-Não coletados pelo servidor: agenda, cachês, faturas e caixa (ficam no aparelho e, se a pessoa quiser, no Google Drive dela), localização, contatos do aparelho, dados financeiros de pagamento e identificadores de publicidade.
+Em todos: coletado **sim**, compartilhado **não**, finalidade funcionalidade do app (nome, e-mail e ID também gerenciamento da conta). O que aparece para outra pessoa do app é enviado por ação do próprio usuário.
 
-## Acesso ao app para a revisão do Google
+Não vão para o servidor: agenda, cachês, faturas e caixa pessoais (ficam no aparelho e, se a pessoa quiser, no Google Drive dela), contatos do aparelho e identificadores de publicidade. As contagens de abertura de posts e de patrocinadores guardam só totais, sem dizer quem abriu.
 
-Em "Acesso ao app", marque que **parte do app exige login** e explique: "O login é feito com a conta Google do próprio aparelho (botão Entrar com Google). Agenda, finanças, faturas e lembretes funcionam sem login." Não há usuário e senha para informar.
+## Recursos financeiros
+
+O formulário do Google lista bancos, empréstimos, transferências, investimentos, seguros e afins. O app só anota ganhos e gastos e repassa um código Pix: não move dinheiro. Resposta sugerida: **o app não oferece recursos financeiros**.
+
+## Detalhes do login (antes "Acesso ao app")
+
+Marque **Sim**: parte do app exige login com a conta Google. Os revisores do Google não podem criar conta nem usar a deles, e o formulário exige declarar que os dados informados dão acesso total ao app. Por isso é preciso informar o e-mail e a senha de uma **conta Google só de teste**, digitados direto no Play Console (nunca neste arquivo, que é público).
+
+O texto das instruções precisa ser em inglês, com até 500 caracteres. Agenda, finanças, faturas, lembretes e a leitura do Mural funcionam sem login; publicar, comentar, Rede de contatos, Eventos e Trabalhos pedem a conta.
+
+O questionário de público-alvo só abre depois que esta etapa é concluída.
+
+## ID de publicidade
+
+O app não usa: o pacote não declara a permissão `AD_ID`.
 
 ## Permissões que o pacote declara
 

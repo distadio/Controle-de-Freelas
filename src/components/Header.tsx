@@ -33,14 +33,14 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
     }
 
     return (
-        <header className="text-white px-2 py-3 flex items-center justify-between relative shadow-md border-b-2 border-[#ffbf05]" style={{ background: 'linear-gradient(180deg, #050505 0%, #171204 100%)' }}>
+        <header className="text-white px-2 dex:px-[max(1rem,calc((100%-81rem)/2))] py-3 flex items-center justify-between relative shadow-md border-b-2 border-[#ffbf05]" style={{ background: 'linear-gradient(180deg, #050505 0%, #171204 100%)' }}>
             <button onClick={onPrevMonth} aria-label="Mês anterior" data-dica="Mostra o mês anterior no calendário." className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70">
                 <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
             </button>
-            <div className="flex-1 min-w-0 flex items-center justify-center gap-2">
-                <img src={`${import.meta.env.BASE_URL}marca/olho.png`} alt="" width={256} height={257} className="w-7 h-7 flex-shrink-0" style={{ filter: 'drop-shadow(0 0 8px rgba(255,191,5,0.55))' }} />
+            <div className="flex-1 min-w-0 flex items-center justify-center gap-1.5 min-[420px]:gap-2">
+                <img src={`${import.meta.env.BASE_URL}marca/olho.png`} alt="" width={256} height={257} className="w-6 h-6 min-[420px]:w-7 min-[420px]:h-7 flex-shrink-0" style={{ filter: 'drop-shadow(0 0 8px rgba(255,191,5,0.55))' }} />
                 <h1
-                    className="relative z-10 font-marca text-2xl leading-none tracking-[0.04em] uppercase text-[#ffd24a] cursor-pointer select-none whitespace-nowrap"
+                    className="relative z-10 font-marca text-[clamp(1rem,4.7vw,1.5rem)] leading-none tracking-[0.02em] min-[420px]:tracking-[0.04em] uppercase text-[#ffd24a] cursor-pointer select-none whitespace-nowrap"
                     onClick={onGoToday}
                     data-dica="Volta o calendário para o mês de hoje."
                 >

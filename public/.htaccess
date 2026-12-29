@@ -6,3 +6,10 @@
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /app/index.html [L]
 </IfModule>
+
+# O app das lojas abre em https://localhost e lê estes dois arquivos públicos do site
+<IfModule mod_headers.c>
+  <FilesMatch "^(mural|patrocinadores)\.json$">
+    Header set Access-Control-Allow-Origin "*"
+  </FilesMatch>
+</IfModule>

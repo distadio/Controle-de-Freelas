@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Dicas from './components/Dicas';
 import '@fontsource/bebas-neue/latin-400.css'; // letreiro da marca (vai junto com o app: funciona sem internet)
 import './index.css';
+import { ehNativo } from './services/nativoService';
 import { restaurarDoCofre, pedirArmazenamentoPersistente } from './services/cofreService';
 
 // Aplica o tema salvo antes do primeiro render para evitar "flash" claro.
@@ -16,6 +17,9 @@ try {
     document.documentElement.classList.add('dark');
   }
 } catch { /* tema padrão claro */ }
+
+// App instalado: libera o layout de janela larga (variantes amplo: e dex: do tailwind.config.js)
+if (ehNativo()) document.documentElement.classList.add('app-nativo');
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
