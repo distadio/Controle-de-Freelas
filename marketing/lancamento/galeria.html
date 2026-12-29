@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enxoval de lançamento | Controle &amp; Freela</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0d0d; color: #f3e9c9; font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+  header { padding: 40px 24px 20px; text-align: center; background: linear-gradient(180deg, #050505, #1a1303); border-bottom: 2px solid #ffbf05; }
+  h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); letter-spacing: .02em; color: #fff7e0; }
+  h1 b { color: #ffbf05; }
+  header p { margin: 8px auto 0; max-width: 720px; color: #cbbf99; }
+  nav { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px; background: rgba(13,13,13,.95); border-bottom: 1px solid #332a10; }
+  nav a { padding: 8px 14px; border-radius: 999px; border: 1px solid #5c4a12; color: #ffd24a; text-decoration: none; font-weight: 600; font-size: 14px; }
+  nav a:hover, nav a:focus-visible { background: #ffbf05; color: #0d0d0d; outline: none; }
+  main { max-width: 1280px; margin: 0 auto; padding: 8px 20px 60px; }
+  h2 { margin: 44px 0 4px; font-size: 26px; color: #ffbf05; }
+  h2 + p { margin: 0 0 18px; color: #cbbf99; }
+  .grade { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .grade.feed { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  figure { margin: 0; background: #151515; border: 1px solid #2c2410; border-radius: 14px; overflow: hidden; }
+  figure img, figure video { display: block; width: 100%; height: auto; background: #000; }
+  figcaption { padding: 10px 12px 12px; font-size: 13px; color: #cbbf99; }
+  figcaption b { display: block; color: #fff7e0; font-size: 14px; }
+  figcaption a { color: #ffd24a; }
+  .docs { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .docs a { display: block; padding: 18px; border-radius: 14px; background: #151515; border: 1px solid #5c4a12; color: #fff7e0; text-decoration: none; }
+  .docs a:hover, .docs a:focus-visible { border-color: #ffbf05; outline: none; }
+  .docs a b { display: block; color: #ffbf05; font-size: 18px; margin-bottom: 4px; }
+  .docs a span { color: #cbbf99; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Enxoval de lançamento: <b>Controle &amp; Freela</b></h1>
+  <p>Vídeos, artes, gravações do app e roteiros para o Instagram @pulodogatoead e o Status do WhatsApp.</p>
+</header>
+<nav>
+  <a href="#docs">Roteiros</a><a href="#videos">Vídeos</a><a href="#status">Status</a><a href="#feed">Feed</a><a href="#carrossel">Carrossel</a><a href="#stories">Stories</a><a href="#destaques">Destaques</a><a href="#gravacoes">Gravações do app</a>
+</nav>
+<main>
+  <h2 id="docs">Roteiros e textos</h2>
+  <p>Arquivos de texto (Markdown). Abrem em qualquer editor.</p>
+  <div class="docs">
+    <a href="LEIA-ME.md"><b>LEIA-ME</b><span>O que tem no kit e o que conferir antes de publicar</span></a>
+    <a href="roteiros/ROTEIROS.md"><b>Roteiros</b><span>Cena a cena de cada vídeo, locução e legenda</span></a>
+    <a href="roteiros/LEGENDAS.md"><b>Legendas</b><span>Legendas das artes, bio, hashtags e respostas prontas</span></a>
+    <a href="roteiros/CALENDARIO.md"><b>Calendário</b><span>17 dias de publicações, do aquecimento à rotina</span></a>
+  </div>
+  <div id="conteudo"></div>
+</main>
+<script>
+  const SECOES = [
+    ['videos', 'Vídeos (Reels)', '1080 × 1920, 30 qps. A trilha você escolhe no Instagram.', 'video', 'videos/', [
+      ['01-teaser-lancamento.mp4', 'Teaser de lançamento', '24 s'], ['02-reel-agenda-e-caches.mp4', 'Agenda e cachês', '26 s'], ['03-reel-cobranca-com-pix.mp4', 'Cobrança com PIX', '21 s'],
+      ['04-reel-meu-caixa.mp4', 'Meu caixa', '25 s'], ['05-reel-mural-do-freela.mp4', 'Mural do Freela', '21 s'], ['06-reel-mei-e-dashboard.mp4', 'MEI e dashboard', '23 s'], ['07-tour-completo.mp4', 'Tour completo', '56 s']]],
+    ['status', 'Vídeos curtos (Status e Stories)', 'Para o Status do WhatsApp e os Stories.', 'video', 'videos/', [
+      ['status-01-vem-ai.mp4', 'Vem aí', '9 s'], ['status-02-chegou.mp4', 'Chegou', '14 s'], ['status-03-modo-escuro.mp4', 'Modo escuro', '12 s'], ['status-04-minha-semana.mp4', 'Minha semana', '13 s']]],
+    ['feed', 'Feed', '1080 × 1350.', 'img feed', 'artes/feed/', [
+      ['feed-01-lancamento.png', 'Lançamento'], ['feed-02-frase.png', 'Frase'], ['feed-03-para-quem.png', 'Pra quem é'], ['feed-04-antes-e-depois.png', 'Antes e depois']]],
+    ['carrossel', 'Carrossel', '10 lâminas de 1080 × 1350. Publicar na ordem.', 'img feed', 'artes/carrossel/', [
+      ['carrossel-01-capa.png', '1. Capa'], ['carrossel-02-agenda.png', '2. Agenda'], ['carrossel-03-caches.png', '3. Cachês'], ['carrossel-04-cobranca.png', '4. Cobrança'], ['carrossel-05-contratantes.png', '5. Contratantes'],
+      ['carrossel-06-caixa.png', '6. Caixa'], ['carrossel-07-mei.png', '7. MEI'], ['carrossel-08-mural.png', '8. Mural'], ['carrossel-09-seus-dados.png', '9. Seus dados'], ['carrossel-10-cta.png', '10. Chamada']]],
+    ['stories', 'Stories e Status', '1080 × 1920. Enquete e caixinha têm o meio livre para a figurinha.', 'img', 'artes/stories/', [
+      ['story-01-vem-ai.png', 'Vem aí'], ['story-02-e-amanha.png', 'É amanhã'], ['story-03-chegou.png', 'Chegou'], ['story-04-enquete.png', 'Enquete'], ['story-05-caixinha.png', 'Caixinha'],
+      ['story-06-agenda.png', 'Agenda'], ['story-07-cobranca.png', 'Cobrança'], ['story-08-caixa.png', 'Caixa'], ['story-09-mural.png', 'Mural'], ['story-10-modo-escuro.png', 'Modo escuro']]],
+    ['destaques', 'Capas de destaque', 'Ícone no centro, para o recorte redondo do Instagram.', 'img', 'artes/destaques/', [
+      ['destaque-01-o-app.png', 'O app'], ['destaque-02-agenda.png', 'Agenda'], ['destaque-03-caches.png', 'Cachês'], ['destaque-04-cobranca.png', 'Cobrança'], ['destaque-05-mural.png', 'Mural'], ['destaque-06-mei.png', 'MEI'], ['destaque-07-duvidas.png', 'Dúvidas']]],
+    ['gravacoes', 'Gravações do app', 'Operação real do app, sem moldura nem texto. 1080 × 2280, 60 qps.', 'video', 'gravacoes/', [
+      ['app-abertura.mp4', 'Abertura e agenda'], ['app-novo-freela.mp4', 'Novo freela'], ['app-dar-baixa.mp4', 'Dar baixa'], ['app-invoice.mp4', 'Invoice com PIX'], ['app-caixa.mp4', 'Meu caixa'], ['app-contratantes.mp4', 'Contratantes'],
+      ['app-dashboard.mp4', 'Dashboard'], ['app-mural.mp4', 'Mural do Freela'], ['app-semana.mp4', 'Minha semana'], ['app-mei.mp4', 'Aviso do MEI'], ['app-escuro.mp4', 'Modo escuro']]],
+  ];
+  const el = document.getElementById('conteudo');
+  for (const [id, titulo, texto, tipo, pasta, itens] of SECOES) {
+    const h = document.createElement('h2'); h.id = id; h.textContent = titulo; el.appendChild(h);
+    const p = document.createElement('p'); p.textContent = texto; el.appendChild(p);
+    const g = document.createElement('div'); g.className = 'grade' + (tipo.includes('feed') ? ' feed' : ''); el.appendChild(g);
+    for (const [arq, nome, dur] of itens) {
+      const f = document.createElement('figure');
+      const m = document.createElement(tipo.startsWith('video') ? 'video' : 'img');
+      m.src = pasta + arq + (tipo.startsWith('video') ? '#t=1.8' : ''); // a miniatura mostra o gancho, não o primeiro quadro
+      if (m.tagName === 'VIDEO') { m.controls = true; m.preload = 'metadata'; m.playsInline = true; m.muted = true; } else { m.loading = 'lazy'; m.alt = nome; }
+      const c = document.createElement('figcaption');
+      const b = document.createElement('b'); b.textContent = nome + (dur ? ' · ' + dur : '');
+      const a = document.createElement('a'); a.href = pasta + arq; a.textContent = arq; a.download = arq;
+      c.append(b, a); f.append(m, c); g.appendChild(f);
+    }
+  }
+</script>
+</body>
+</html>
