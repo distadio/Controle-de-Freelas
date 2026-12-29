@@ -17,19 +17,25 @@ const paraBase64 = (blob: Blob): Promise<string> => new Promise((resolve, reject
     leitor.readAsDataURL(blob);
 });
 
-// Envia um arquivo (PDF, planilha, backup) pelo "compartilhar" do celular. false = não é o app das lojas.
-export const compartilharArquivo = async (blob: Blob, nome: string, texto?: string): Promise<boolean> => {
-    if (!ehNativo()) return false;
+// Envia um arquivo (PDF, planilha, backup) pelo "compartilhar" do celular e diz o que aconteceu:
+// 'fora' = não é o app das lojas; 'fechou' = a pessoa fechou sem escolher para onde enviar.
+export const enviarArquivoNativo = async (blob: Blob, nome: string, texto?: string): Promise<'enviou' | 'fechou' | 'fora'> => {
+    if (!ehNativo()) return 'fora';
     try {
         const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')]);
         const gravado = await Filesystem.writeFile({ path: nome, data: await paraBase64(blob), directory: Directory.Cache });
         await Share.share({ title: nome, text: texto, files: [gravado.uri] });
+        return 'enviou';
     } catch (erro) {
         // Fechar a tela de compartilhar sem escolher nada também cai aqui: não é erro para o usuário
         console.warn('Compartilhar arquivo:', erro);
+        return 'fechou';
     }
-    return true;
 };
+
+// Para quem só quer compartilhar. false = não é o app das lojas.
+export const compartilharArquivo = async (blob: Blob, nome: string, texto?: string): Promise<boolean> =>
+    (await enviarArquivoNativo(blob, nome, texto)) !== 'fora';
 
 // Plugin próprio (android/.../AbrirArquivoPlugin.java)
 const AbrirArquivo = registerPlugin<{ abrir(opcoes: { uri: string; tipo: string }): Promise<void> }>('AbrirArquivo');

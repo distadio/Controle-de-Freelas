@@ -74,6 +74,7 @@ export interface ExtrasBackup {
     custosFixos?: CustoFixo[]; // Meu caixa
     gastosAvulsos?: GastoAvulso[];
     metaCaixa?: number; // quanto a pessoa quer tirar por mês
+    agendasGoogle?: Record<string, string>; // e-mail -> agenda "Controle de Freelas" dessa conta
 }
 
 // Aceita só o que tem o formato certo (arquivo importado ou backup antigo podem não ter nada disso)
@@ -84,6 +85,7 @@ export const lerExtras = (bruto: unknown): ExtrasBackup | undefined => {
     const extras: ExtrasBackup = {};
     if (Array.isArray(b.favoritos)) extras.favoritos = (b.favoritos as Favorito[]).filter(f => f && typeof f.id === 'string' && typeof f.nome === 'string' && f.dados && typeof f.dados === 'object');
     if (registro(b.contratantes)) extras.contratantes = b.contratantes as Record<string, NotasContratante>;
+    if (registro(b.agendasGoogle)) extras.agendasGoogle = Object.fromEntries(Object.entries(b.agendasGoogle as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string'));
     if (registro(b.clientes)) extras.clientes = b.clientes as Record<string, ClienteCobranca>;
     const comValor = (i: { id?: unknown; valor?: unknown }) => !!i && typeof i.id === 'string' && typeof i.valor === 'number' && i.valor > 0;
     if (Array.isArray(b.custosFixos)) extras.custosFixos = (b.custosFixos as CustoFixo[]).filter(c => comValor(c) && typeof c.nome === 'string' && typeof c.inicio === 'string');
@@ -100,6 +102,7 @@ export const mesclarExtras = (local: ExtrasBackup = {}, nuvem: ExtrasBackup = {}
     custosFixos: mesclarLista(local.custosFixos || [], nuvem.custosFixos || [], ex, c => c.updated_at || ''),
     gastosAvulsos: mesclarLista(local.gastosAvulsos || [], nuvem.gastosAvulsos || [], ex, g => g.updated_at || ''),
     metaCaixa: local.metaCaixa || nuvem.metaCaixa || 0, // vale a do aparelho; sem ela, a da nuvem
+    agendasGoogle: { ...(local.agendasGoogle || {}), ...(nuvem.agendasGoogle || {}) }, // vale a da nuvem: todos os aparelhos na mesma agenda
 });
 
 export interface DadosSinc {
@@ -120,7 +123,7 @@ const assinatura = (d: DadosSinc): string => {
     const chaves = (r: Record<string, unknown> = {}) => Object.keys(r).sort().map(k => [k, r[k]]);
     const e = d.extras || {};
     return JSON.stringify([ord(d.freelas), ord(d.bloqueios), ord(d.invoices), ord(d.compromissos), d.perfil,
-        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes), ord(e.custosFixos || []), ord(e.gastosAvulsos || []), e.metaCaixa || 0]);
+        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes), ord(e.custosFixos || []), ord(e.gastosAvulsos || []), e.metaCaixa || 0, chaves(e.agendasGoogle)]);
 };
 
 export interface ResultadoSinc {
@@ -144,7 +147,8 @@ export const mesclarDados = (local: DadosSinc, nuvem: DadosSinc, agora: Date = n
     const dados: DadosSinc = {
         freelas,
         bloqueios: mesclarLista(local.bloqueios, nuvem.bloqueios, excluidos),
-        invoices: mesclarLista(local.invoices, nuvem.invoices, excluidos),
+        // Vale a invoice alterada por último: sem isso, um aparelho antigo desfazia a baixa feita no outro
+        invoices: mesclarLista(local.invoices, nuvem.invoices, excluidos, i => i.updated_at || i.created_at || ''),
         compromissos: mesclarLista(local.compromissos, nuvem.compromissos, excluidos),
         perfil,
         excluidos,

@@ -397,126 +397,173 @@ export const getBackupMetadata = async (): Promise<CloudBackupInfo | null> => {
     }
 };
 
-export const findOrCreateCalendar = async (): Promise<string | null> => {
-    try {
-        const storedCalendarId = localStorage.getItem(CALENDAR_ID_STORAGE_KEY);
-        if (storedCalendarId) {
-            try {
-                await window.gapi.client.calendar.calendars.get({ calendarId: storedCalendarId });
-                console.log("✅ Using stored calendar ID");
-                return storedCalendarId;
-            } catch (error) {
-                console.warn("⚠️ Stored calendar ID is no longer accessible, recreating...", error);
-                localStorage.removeItem(CALENDAR_ID_STORAGE_KEY);
-            }
-        }
+// ---- Google Agenda
 
-        const response = await window.gapi.client.calendar.calendarList.list();
-        const existingCalendar = response.result.items?.find((c: any) => c.summary === CALENDAR_NAME);
+// O que o Google respondeu, em uma palavra, para o app decidir o que fazer e o que dizer
+export type FalhaAgenda = 'login' | 'permissao' | 'muitos' | 'sumiu' | 'rede' | 'outra';
+export const falhaDaAgenda = (error: any): FalhaAgenda => {
+    const codigo = Number(error?.status ?? error?.result?.error?.code) || 0;
+    const motivos = JSON.stringify(error?.result?.error || '');
+    if (codigo === 401) return 'login';
+    if (codigo === 429 || /rateLimitExceeded|userRateLimitExceeded|quotaExceeded/i.test(motivos)) return 'muitos';
+    if (codigo === 403) return 'permissao';
+    if (codigo === 404 || codigo === 410) return 'sumiu';
+    if (codigo === 0 || codigo >= 500) return 'rede';
+    return 'outra';
+};
 
-        if (existingCalendar) {
-            console.log("✅ Found existing calendar");
-            localStorage.setItem(CALENDAR_ID_STORAGE_KEY, existingCalendar.id);
-            return existingCalendar.id;
-        } else {
-            console.log("📅 Creating new calendar");
-            const createResponse = await window.gapi.client.calendar.calendars.insert({
-                summary: CALENDAR_NAME,
-            });
-            const newCalendarId = createResponse.result.id;
-            localStorage.setItem(CALENDAR_ID_STORAGE_KEY, newCalendarId);
-            console.log("✅ Calendar created successfully");
-            return newCalendarId;
+export const MENSAGEM_FALHA_AGENDA: Record<FalhaAgenda, string> = {
+    login: 'O login do Google venceu. Entre de novo e repita a sincronização.',
+    permissao: 'O Google não liberou a Agenda. Saia da conta, entre de novo e deixe marcada a permissão da Agenda.',
+    muitos: 'O Google pediu para esperar um pouco. Tente de novo em alguns minutos.',
+    sumiu: 'A agenda não foi encontrada. Tente de novo.',
+    rede: 'Não foi possível falar com o Google. Confira a internet e tente de novo.',
+    outra: 'O Google recusou um dos eventos.',
+};
+
+const esperar = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// Repete quando o Google pede calma (muitos eventos de uma vez)
+const comCalma = async <T,>(pedido: () => PromiseLike<T>, pausa = 1500): Promise<T> => {
+    for (let vez = 0; ; vez++) {
+        try {
+            return await pedido();
+        } catch (error) {
+            if (vez >= 3 || falhaDaAgenda(error) !== 'muitos') throw error;
+            await esperar(pausa * 2 ** vez);
         }
-    } catch (error) {
-        console.error("❌ Error with calendar:", error);
-        throw error;
     }
 };
 
-export const syncFreelaToCalendar = async (calendarId: string, freela: Freela): Promise<string | null> => {
-    try {
-        const multiDay = isMultiDay(freela);
-        const isAllDay = !freela.horario_inicio;
-        const entrega = freela.entrega;
-        let start, end;
-        // Lembretes padrão: 1 dia e 2 horas antes
-        let lembretes = [24 * 60, 120];
+// Acha a agenda "Controle de Freelas" da pessoa ou cria uma.
+// A permissão do app (calendar.app.created) só alcança as agendas que ele criou e NÃO deixa listar as
+// agendas da conta: a lista devolvia "sem permissão" e a sincronização parava ali. Por isso o app guarda
+// o endereço da agenda; `lembrada` é o que veio do backup no Drive, para outro aparelho usar a mesma.
+export const findOrCreateCalendar = async (lembrada?: string | null): Promise<string> => {
+    const conhecidas = [...new Set([lembrada, localStorage.getItem(CALENDAR_ID_STORAGE_KEY)].filter((id): id is string => !!id))];
+    for (const id of conhecidas) {
+        try {
+            await comCalma(() => window.gapi.client.calendar.calendars.get({ calendarId: id }));
+            localStorage.setItem(CALENDAR_ID_STORAGE_KEY, id);
+            return id;
+        } catch (error) {
+            // Só desiste desta agenda se ela não existe mais (apagada, ou de outra conta). Sem internet
+            // ou com o login vencido, criar outra deixaria a pessoa com duas.
+            if (falhaDaAgenda(error) !== 'sumiu') throw error;
+        }
+    }
+    const criada = await comCalma<any>(() => window.gapi.client.calendar.calendars.insert({ summary: CALENDAR_NAME, timeZone: 'America/Sao_Paulo' }));
+    localStorage.setItem(CALENDAR_ID_STORAGE_KEY, criada.result.id);
+    return criada.result.id;
+};
 
-        if (entrega) {
-            // Prazo de entrega: evento de 30 min terminando no horário limite,
-            // ou de dia inteiro quando não há hora (lembretes às 9h, 3 dias e 1 dia antes)
-            if (entrega.hora) {
-                const limite = new Date(`${freela.data_evento}T${entrega.hora}:00`);
-                const inicio = new Date(limite.getTime() - 30 * 60000);
-                const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
-                start = { 'dateTime': fmt(inicio), 'timeZone': 'America/Sao_Paulo' };
-                end = { 'dateTime': fmt(limite), 'timeZone': 'America/Sao_Paulo' };
-                lembretes = [3 * 24 * 60, 24 * 60, 180];
-            } else {
-                start = { 'date': freela.data_evento };
-                end = { 'date': addDays(freela.data_evento, 1) };
-                lembretes = [3 * 24 * 60 - 9 * 60, 24 * 60 - 9 * 60];
-            }
-            // Já entregue: sem lembretes
-            if (entrega.entregue) lembretes = [];
-        } else if (multiDay) {
-            // Festival/cachê único: evento de dia inteiro cobrindo todo o período
-            start = { 'date': freela.data_evento };
-            end = { 'date': addDays(freela.data_fim!, 1) };
-        } else if (isAllDay) {
+// Atualiza o evento que já existe; se ele não está nesta agenda (apagado, ou de uma agenda antiga), cria outro
+const gravarEvento = async (calendarId: string, eventId: string | null | undefined, resource: object): Promise<string> => {
+    const eventos = () => window.gapi.client.calendar.events;
+    if (eventId) {
+        try {
+            return (await comCalma<any>(() => eventos().update({ calendarId, eventId, resource }))).result.id;
+        } catch (error) {
+            if (falhaDaAgenda(error) !== 'sumiu') throw error;
+        }
+    }
+    return (await comCalma<any>(() => eventos().insert({ calendarId, resource }))).result.id;
+};
+
+export interface ResultadoAgenda {
+    freelas: Record<string, string>; // id do freela -> id do evento (só os que mudaram)
+    compromissos: Record<string, string>;
+    enviados: number;
+    falharam: string[]; // nomes dos que não foram
+    motivo: FalhaAgenda | null; // o que parou ou recusou
+}
+
+// Envia tudo. O que já foi enviado é sempre devolvido, mesmo que o resto falhe: sem anotar esses
+// eventos, a próxima sincronização criaria todos de novo, em dobro.
+export const sincronizarAgenda = async (calendarId: string, freelas: Freela[], compromissos: Compromisso[]): Promise<ResultadoAgenda> => {
+    const r: ResultadoAgenda = { freelas: {}, compromissos: {}, enviados: 0, falharam: [], motivo: null };
+    const filas = [
+        ...freelas.map(f => ({ nome: f.descricao, atual: f.google_calendar_event_id, enviar: () => syncFreelaToCalendar(calendarId, f), anotar: (id: string) => { r.freelas[f.id] = id; } })),
+        ...compromissos.map(c => ({ nome: c.titulo, atual: c.google_calendar_event_id, enviar: () => syncCompromissoToCalendar(calendarId, c), anotar: (id: string) => { r.compromissos[c.id] = id; } })),
+    ];
+    for (const item of filas) {
+        try {
+            const id = await item.enviar();
+            if (id && id !== item.atual) item.anotar(id);
+            r.enviados++;
+        } catch (error) {
+            console.error('Google Agenda:', error);
+            const falha = falhaDaAgenda(error);
+            r.motivo = falha;
+            r.falharam.push(item.nome);
+            if (falha !== 'outra') break; // login, permissão, internet: os próximos falhariam igual
+        }
+    }
+    return r;
+};
+
+export const syncFreelaToCalendar = async (calendarId: string, freela: Freela): Promise<string> => {
+    const multiDay = isMultiDay(freela);
+    const isAllDay = !freela.horario_inicio;
+    const entrega = freela.entrega;
+    let start, end;
+    // Lembretes padrão: 1 dia e 2 horas antes
+    let lembretes = [24 * 60, 120];
+
+    if (entrega) {
+        // Prazo de entrega: evento de 30 min terminando no horário limite,
+        // ou de dia inteiro quando não há hora (lembretes às 9h, 3 dias e 1 dia antes)
+        if (entrega.hora) {
+            const limite = new Date(`${freela.data_evento}T${entrega.hora}:00`);
+            const inicio = new Date(limite.getTime() - 30 * 60000);
+            const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+            start = { 'dateTime': fmt(inicio), 'timeZone': 'America/Sao_Paulo' };
+            end = { 'dateTime': fmt(limite), 'timeZone': 'America/Sao_Paulo' };
+            lembretes = [3 * 24 * 60, 24 * 60, 180];
+        } else {
             start = { 'date': freela.data_evento };
             end = { 'date': addDays(freela.data_evento, 1) };
-        } else {
-            const startTime = freela.horario_inicio!; // neste ramo o freela tem horário (isAllDay é falso)
-            let endTime = freela.horario_fim;
-            if (!endTime) {
-                const d = new Date(`1970-01-01T${startTime}`);
-                d.setHours(d.getHours() + 1);
-                endTime = d.toTimeString().split(' ')[0].substring(0, 5);
-            }
-            let endDateStr = freela.data_evento;
-            if (endTime <= startTime) {
-                endDateStr = addDays(freela.data_evento, 1);
-            }
-
-            start = { 'dateTime': `${freela.data_evento}T${startTime}:00`, 'timeZone': 'America/Sao_Paulo' };
-            end = { 'dateTime': `${endDateStr}T${endTime}:00`, 'timeZone': 'America/Sao_Paulo' };
+            lembretes = [3 * 24 * 60 - 9 * 60, 24 * 60 - 9 * 60];
         }
-        
-        const eventResource = {
-            'summary': `${freela.sub ? `🔁 SUB ${freela.sub.nome} — ` : ''}${entrega ? (entrega.entregue ? '✅ ENTREGUE: ' : '📦 ENTREGA: ') : ''}${freela.descricao}`,
-            'location': freela.local || '',
-            'description': `${entrega ? `Prazo de entrega: ${freela.data_evento.split('-').reverse().join('/')}${entrega.hora ? ` até ${entrega.hora}` : ''}${entrega.entregue ? ' (entregue)' : ''}\n` : ''}${multiDay ? `Festival / cachê único${freela.horario_inicio ? `\nHorário diário: ${freela.horario_inicio}${freela.horario_fim ? ` às ${freela.horario_fim}` : ''}` : ''}\n` : ''}Contratante: ${freela.contratante || 'N/A'}\nTipo: ${rotuloTipoServico(freela.tipo_servico)}\nFunção: ${rotuloCategoria(freela.categoria, freela.categoria_customizada)}${freela.sub ? `\nSub no meu lugar: ${freela.sub.nome}${freela.sub.contato ? ` (${freela.sub.contato})` : ''}` : ''}\n\nObservações: ${freela.observacoes || ''}\n\nGerado por Controle de Freelas`,
-            'start': start,
-            'end': end,
-            'reminders': {
-                'useDefault': false,
-                'overrides': lembretes.map(minutes => ({ 'method': 'popup', minutes })),
-            },
-        };
-
-        let request;
-        if (freela.google_calendar_event_id) {
-            request = window.gapi.client.calendar.events.update({
-                calendarId: calendarId,
-                eventId: freela.google_calendar_event_id,
-                resource: eventResource,
-            });
-        } else {
-            request = window.gapi.client.calendar.events.insert({
-                calendarId: calendarId,
-                resource: eventResource,
-            });
+        // Já entregue: sem lembretes
+        if (entrega.entregue) lembretes = [];
+    } else if (multiDay) {
+        // Festival/cachê único: evento de dia inteiro cobrindo todo o período
+        start = { 'date': freela.data_evento };
+        end = { 'date': addDays(freela.data_fim!, 1) };
+    } else if (isAllDay) {
+        start = { 'date': freela.data_evento };
+        end = { 'date': addDays(freela.data_evento, 1) };
+    } else {
+        const startTime = freela.horario_inicio!; // neste ramo o freela tem horário (isAllDay é falso)
+        let endTime = freela.horario_fim;
+        if (!endTime) {
+            const d = new Date(`1970-01-01T${startTime}`);
+            d.setHours(d.getHours() + 1);
+            endTime = d.toTimeString().split(' ')[0].substring(0, 5);
+        }
+        let endDateStr = freela.data_evento;
+        if (endTime <= startTime) {
+            endDateStr = addDays(freela.data_evento, 1);
         }
 
-        const response = await request;
-        console.log("✅ Event synced to calendar");
-        return response.result.id;
-    } catch (error) {
-        console.error("❌ Error syncing to calendar:", error);
-        throw error;
+        start = { 'dateTime': `${freela.data_evento}T${startTime}:00`, 'timeZone': 'America/Sao_Paulo' };
+        end = { 'dateTime': `${endDateStr}T${endTime}:00`, 'timeZone': 'America/Sao_Paulo' };
     }
+    
+    const eventResource = {
+        'summary': `${freela.sub ? `🔁 SUB ${freela.sub.nome} — ` : ''}${entrega ? (entrega.entregue ? '✅ ENTREGUE: ' : '📦 ENTREGA: ') : ''}${freela.descricao}`,
+        'location': freela.local || '',
+        'description': `${entrega ? `Prazo de entrega: ${freela.data_evento.split('-').reverse().join('/')}${entrega.hora ? ` até ${entrega.hora}` : ''}${entrega.entregue ? ' (entregue)' : ''}\n` : ''}${multiDay ? `Festival / cachê único${freela.horario_inicio ? `\nHorário diário: ${freela.horario_inicio}${freela.horario_fim ? ` às ${freela.horario_fim}` : ''}` : ''}\n` : ''}Contratante: ${freela.contratante || 'N/A'}\nTipo: ${rotuloTipoServico(freela.tipo_servico)}\nFunção: ${rotuloCategoria(freela.categoria, freela.categoria_customizada)}${freela.sub ? `\nSub no meu lugar: ${freela.sub.nome}${freela.sub.contato ? ` (${freela.sub.contato})` : ''}` : ''}\n\nObservações: ${freela.observacoes || ''}\n\nGerado por Controle de Freelas`,
+        'start': start,
+        'end': end,
+        'reminders': {
+            'useDefault': false,
+            'overrides': lembretes.map(minutes => ({ 'method': 'popup', minutes })),
+        },
+    };
+
+    return gravarEvento(calendarId, freela.google_calendar_event_id, eventResource);
 };
 
 // Monta o evento de um compromisso do Mural (curso, workshop): sem horário vira dia inteiro,
@@ -545,13 +592,8 @@ export const eventoDoCompromisso = (c: Compromisso) => {
     };
 };
 
-export const syncCompromissoToCalendar = async (calendarId: string, c: Compromisso): Promise<string | null> => {
-    const resource = eventoDoCompromisso(c);
-    const response = await (c.google_calendar_event_id
-        ? window.gapi.client.calendar.events.update({ calendarId, eventId: c.google_calendar_event_id, resource })
-        : window.gapi.client.calendar.events.insert({ calendarId, resource }));
-    return response.result.id;
-};
+export const syncCompromissoToCalendar = (calendarId: string, c: Compromisso): Promise<string> =>
+    gravarEvento(calendarId, c.google_calendar_event_id, eventoDoCompromisso(c));
 
 export const deleteCalendarEvent = async (calendarId: string, eventId: string) => {
     try {

@@ -17,8 +17,10 @@ import type { Perfil } from '../../services/perfilService';
 import { Marca, MARCA_PADRAO, clarear, corDeTexto, fundoDoLogo, rgbParaHex, textoSobre } from '../../services/marcaService';
 import { brl } from '../../services/formatoService';
 import { hojeLocal } from '../../services/statusService';
-import { aReceberDe } from '../../services/recebimentoService';
-import { ehNativo, compartilharArquivo, verPdfNoAparelho } from '../../services/nativoService';
+import { aReceberDe, recebidoDe, temParcial } from '../../services/recebimentoService';
+import { invoicesPorFreela } from '../../services/invoiceRecebimentoService';
+import ConflitoInvoiceModal from './ConflitoInvoiceModal';
+import { ehNativo, enviarArquivoNativo, verPdfNoAparelho } from '../../services/nativoService';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -104,12 +106,12 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     const [pronto, setPronto] = useState<{ blob: Blob; arquivo: string; dados: InvoiceData; emitida: boolean } | null>(null);
     const versao = useRef(0);
 
-    // Freelas que já estão em outra invoice (não cancelada): evita cobrar duas vezes
-    const jaFaturado = useMemo(() => {
-        const mapa = new Map<string, string>();
-        (invoiceOps?.lista || []).filter(i => !i.cancelada).forEach(i => i.itens.forEach(f => { if (!mapa.has(f.id)) mapa.set(f.id, i.numero); }));
-        return mapa;
-    }, [invoiceOps?.lista]);
+    // Um freela só pode estar em uma invoice (canceladas não contam). Marcar aqui um que já está em
+    // outra pergunta de qual ele sai; se sair da outra, a troca acontece quando esta for emitida.
+    const jaFaturado = useMemo(() => invoicesPorFreela(invoiceOps?.lista || []), [invoiceOps?.lista]);
+    const numerosDe = (id: string) => (jaFaturado.get(id) || []).map(i => i.numero);
+    const [saemDasOutras, setSaemDasOutras] = useState<Set<string>>(new Set());
+    const [conflitos, setConflitos] = useState<Freela[]>([]); // esperando a escolha
 
     useEffect(() => {
         if (!isOpen) return;
@@ -149,6 +151,8 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
     // Nova lista de candidatos: marcados por padrão, exceto os que já estão em outra invoice
     useEffect(() => {
         setSelecionados(new Set(candidatos.filter(f => !jaFaturado.has(f.id)).map(f => f.id)));
+        setSaemDasOutras(new Set());
+        setConflitos([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [candidatos]);
 
@@ -167,18 +171,39 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
 
     const itens = candidatos.filter(f => selecionados.has(f.id));
     const total = totalInvoice(itens);
+    // Freela com parte já recebida: a invoice cobra só o que falta
+    const jaRecebido = Math.round(itens.filter(temParcial).reduce((s, f) => s + recebidoDe(f), 0) * 100) / 100;
 
     // O número só é "consumido" quando a invoice é enviada ou baixada
     const ano = new Date().getFullYear();
     const numero = pronto?.dados.numero || proximoNumero(sequencia, ano);
 
-    const alternar = (id: string) => {
+    const alternar = (f: Freela) => {
+        if (!selecionados.has(f.id) && jaFaturado.has(f.id)) return setConflitos([f]);
         setSelecionados(prev => {
             const novo = new Set(prev);
-            if (novo.has(id)) novo.delete(id); else novo.add(id);
+            if (novo.has(f.id)) novo.delete(f.id); else novo.add(f.id);
             return novo;
         });
+        setSaemDasOutras(prev => new Set([...prev].filter(id => id !== f.id)));
     };
+    const marcarTodos = () => {
+        setSelecionados(prev => new Set([...prev, ...candidatos.filter(f => !jaFaturado.has(f.id)).map(f => f.id)]));
+        setConflitos(candidatos.filter(f => jaFaturado.has(f.id) && !selecionados.has(f.id)));
+    };
+    const resolverConflito = (sairDe: 'esta' | 'outra', todos: boolean) => {
+        const ids = (todos ? conflitos : conflitos.slice(0, 1)).map(f => f.id);
+        if (sairDe === 'outra') {
+            setSelecionados(prev => new Set([...prev, ...ids]));
+            setSaemDasOutras(prev => new Set([...prev, ...ids]));
+        }
+        setConflitos(conflitos.slice(ids.length));
+    };
+    // Para o aviso da última etapa: de quais invoices os freelas vão sair
+    const invoicesQuePerdem = [...new Set(itens.filter(f => saemDasOutras.has(f.id)).flatMap(f => jaFaturado.get(f.id) || []))];
+    const numerosQuePerdem = invoicesQuePerdem.map(i => i.numero);
+    // Invoice que fica sem nenhum serviço é cancelada junto
+    const vaoCancelar = invoicesQuePerdem.filter(i => i.itens.every(x => selecionados.has(x.id) && saemDasOutras.has(x.id))).map(i => i.numero);
 
     const iniciarTrocaDoPix = () => {
         setPixDaVez(pixEmUso ? { ...pixEmUso } : pixVazio(prestador.nome));
@@ -227,6 +252,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                 observacoes,
                 pix: incluirPix ? pixEmUso : null,
                 marca,
+                recebido: jaRecebido || undefined,
             };
             const blob = await gerarInvoicePdf(d);
             if (v === versao.current) setPronto({ blob, arquivo: nomeArquivoInvoice(d), dados: d, emitida: false });
@@ -268,14 +294,18 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
             pix: d.pix || null,
             cor: d.marca?.cor,
             created_at: new Date().toISOString(),
-        });
+        }, Object.fromEntries(d.itens.filter(f => saemDasOutras.has(f.id)).map(f => [f.id, (jaFaturado.get(f.id) || []).map(i => i.id)])));
         setPronto({ ...pronto, emitida: true });
+    };
+
+    // No app das lojas, baixar e enviar são o "compartilhar" do celular. A invoice só é emitida se saiu mesmo.
+    const enviarPeloCelular = async () => {
+        if (pronto && await enviarArquivoNativo(pronto.blob, pronto.arquivo, mensagemDeEnvio(pronto.dados)) === 'enviou') confirmarEmissao();
     };
 
     const baixar = () => {
         if (!pronto) return;
-        // No app das lojas não existe "download": o PDF sai pelo compartilhar do celular
-        if (ehNativo()) { void compartilharArquivo(pronto.blob, pronto.arquivo); return; }
+        if (ehNativo()) { void enviarPeloCelular(); return; }
         const url = URL.createObjectURL(pronto.blob);
         const link = document.createElement('a');
         link.href = url;
@@ -298,7 +328,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
 
     const enviar = async () => {
         if (!pronto) return;
-        if (await compartilharArquivo(pronto.blob, pronto.arquivo)) return;
+        if (ehNativo()) return enviarPeloCelular();
         setAviso(null);
         const arquivo = new File([pronto.blob], pronto.arquivo, { type: 'application/pdf' });
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
@@ -377,7 +407,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                     {candidatos.length > 0 && (
                         <button
                             type="button"
-                            onClick={() => setSelecionados(todosMarcados ? new Set() : new Set(candidatos.map(f => f.id)))}
+                            onClick={() => { if (todosMarcados) { setSelecionados(new Set()); setSaemDasOutras(new Set()); } else marcarTodos(); }}
                             className="text-xs font-semibold text-purple-600"
                             data-dica={todosMarcados ? 'Desmarca todos os serviços da lista.' : 'Marca todos os serviços da lista.'}
                         >
@@ -401,20 +431,21 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                                     className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer ${marcado ? 'border-purple-300 bg-purple-50' : 'border-gray-200'}`}
                                     data-dica={marcado ? 'Este serviço entra na invoice. Toque para tirar.' : 'Este serviço está fora da invoice. Toque para incluir.'}
                                 >
-                                    <input type="checkbox" checked={marcado} onChange={() => alternar(f.id)} className="w-5 h-5 flex-shrink-0" />
+                                    <input type="checkbox" checked={marcado} onChange={() => alternar(f)} className="w-5 h-5 flex-shrink-0" />
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold text-gray-900 truncate">{f.descricao}</p>
                                         <p className="text-xs text-gray-500 truncate">
                                             {periodoFreelaTexto(f)}{f.horario_inicio ? ` • ${f.horario_inicio}${f.horario_fim ? `–${f.horario_fim}` : ''}` : ''}
                                         </p>
                                         {jaFaturado.has(f.id) && (
-                                            <p className="text-[11px] font-semibold text-amber-700" data-dica="Este freela já foi cobrado em outra invoice. Marque só se quiser cobrar de novo.">
-                                                Já está na invoice {jaFaturado.get(f.id)}
+                                            <p className="text-[11px] font-semibold text-amber-700" data-dica={saemDasOutras.has(f.id) ? 'Quando esta invoice for enviada, o freela sai da outra. Desmarque para deixar como está.' : 'Cada freela fica em uma invoice só. Se marcar, o app pergunta de qual das duas ele sai.'}>
+                                                {saemDasOutras.has(f.id) ? `Vai sair da invoice ${numerosDe(f.id).join(' e ')}` : `Já está na invoice ${numerosDe(f.id).join(' e ')}`}
                                             </p>
                                         )}
                                     </div>
                                     <div className="text-right flex-shrink-0">
                                         <p className="text-sm font-bold text-gray-900">{brl(f.valor)}</p>
+                                        {temParcial(f) && <p className="text-[11px] font-semibold text-sky-700 whitespace-nowrap" data-dica="Parte deste freela que já entrou. A invoice cobra só o que falta.">falta {brl(aReceberDe(f))}</p>}
                                         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${st.badge}`} data-dica={st.dica}>{st.text}</span>
                                     </div>
                                 </label>
@@ -576,8 +607,9 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                     </div>
                     <div className="flex items-end justify-between gap-3 rounded-lg px-3 py-2" style={{ background: fundoSuave }}>
                         <div>
-                            <p style={{ ...rotuloPapel, color: corDestaque }}>TOTAL A PAGAR</p>
-                            <p className="text-xl font-black leading-tight" style={{ color: '#1f2937' }}>{brl(total)}</p>
+                            <p style={{ ...rotuloPapel, color: corDestaque }}>{jaRecebido > 0 ? 'SALDO A PAGAR' : 'TOTAL A PAGAR'}</p>
+                            <p className="text-xl font-black leading-tight" style={{ color: '#1f2937' }}>{brl(total - jaRecebido)}</p>
+                            {jaRecebido > 0 && <p className="text-[10px]" style={{ color: '#6b7280' }}>de {brl(total)} (já recebido {brl(jaRecebido)})</p>}
                         </div>
                         <div className="text-right">
                             <p style={{ ...rotuloPapel, color: corDestaque }}>VENCIMENTO</p>
@@ -622,6 +654,12 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                     {emitida && invoiceOps && (
                         <p className="text-xs text-green-700 text-center font-semibold">
                             Ficou guardada em Invoices. Quando o pagamento entrar, dê baixa por lá.
+                        </p>
+                    )}
+                    {!emitida && numerosQuePerdem.length > 0 && (
+                        <p className="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg p-2.5">
+                            Ao enviar ou baixar, os freelas repetidos saem da invoice {numerosQuePerdem.join(' e ')}.
+                            {vaoCancelar.length > 0 ? ` A ${vaoCancelar.join(' e a ')} fica sem serviços e será cancelada: avise o contratante, se já tiver enviado.` : ' Se ela já foi enviada, mande a 2ª via corrigida ao contratante.'}
                         </p>
                     )}
                     <button type="button" onClick={enviar} className="w-full bg-green-600 text-white py-3 rounded-xl hover:bg-green-700 transition font-semibold flex items-center justify-center gap-2 shadow" data-dica="Abre o WhatsApp, o e-mail ou outro app com o PDF anexado e uma mensagem pronta.">
@@ -696,9 +734,9 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
 
                     {/* Barra fixa: total e próximo passo */}
                     <div className="sticky bottom-0 bg-white border-t border-gray-200 px-4 py-3 flex items-center gap-3">
-                        <div className="flex-1 min-w-0" data-dica="Soma dos serviços marcados: é o valor que será cobrado nesta invoice.">
+                        <div className="flex-1 min-w-0" data-dica="Soma dos serviços marcados, menos o que já entrou: é o valor que será cobrado nesta invoice.">
                             <p className="text-[11px] text-gray-500 truncate">{itens.length} serviço{itens.length !== 1 ? 's' : ''} • nº {numero}</p>
-                            <p className="text-lg font-black text-gray-900 leading-tight">{brl(total)}</p>
+                            <p className="text-lg font-black text-gray-900 leading-tight">{brl(total - jaRecebido)}</p>
                         </div>
                         {passo > 1 && !emitida && (
                             <button type="button" onClick={() => irPara((passo - 1) as Passo)} className="bg-gray-100 text-gray-700 px-4 py-3 rounded-xl font-semibold text-sm" data-dica="Volta para a etapa anterior, sem perder o que já foi preenchido.">
@@ -725,6 +763,18 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, onClose, freelas, c
                 </div>
             )}
 
+            {conflitos.length > 0 && (
+                <ConflitoInvoiceModal
+                    key={conflitos[0].id}
+                    freela={conflitos[0]}
+                    outras={numerosDe(conflitos[0].id)}
+                    esta="nova invoice"
+                    restantes={conflitos.length - 1}
+                    aoEnviar
+                    onEscolher={resolverConflito}
+                    onClose={() => setConflitos([])}
+                />
+            )}
             {dados && ReactDOM.createPortal(
                 <DadosCobrancaModal isOpen={true} onClose={() => setDados(null)} aviso={dados.aviso} />,
                 document.getElementById('modal-root') || document.body,

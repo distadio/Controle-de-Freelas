@@ -78,6 +78,7 @@ export interface InvoiceRegistro {
     cancelada?: boolean;
     baixas?: BaixaInvoice[]; // recebimentos em partes, do mais antigo para o mais novo
     created_at: string;
+    updated_at?: string; // última mudança (baixa, cancelamento, troca de serviços): decide qual cópia vale ao sincronizar
 }
 
 // Uma parte do pagamento da invoice, já dividida entre os freelas dela
@@ -91,7 +92,9 @@ export interface BaixaInvoice {
 
 export interface InvoiceOps {
     lista: InvoiceRegistro[];
-    registrar: (inv: InvoiceRegistro) => void;
+    // tirarDas: invoices de onde cada freela sai, porque passou para esta (freela -> ids das invoices)
+    registrar: (inv: InvoiceRegistro, tirarDas?: Record<string, string[]>) => void;
+    moverFreelas: (ids: string[], deId: string, paraId: string) => void; // o freela fica só na invoice `paraId`
     pagar: (id: string, data: string) => void;
     pagarParte: (id: string, valor: number, data: string) => void; // baixa parcial, dividida entre os freelas
     desfazerBaixa: (id: string, baixaId: string) => void;
@@ -213,7 +216,7 @@ export const mensagemDeEnvio = (d: InvoiceData): string => {
     const quem = (d.cliente?.responsavel || '').trim() || d.contratante;
     return `Olá, ${quem}! Segue a invoice nº ${d.numero}, referente a ${n} serviço${n !== 1 ? 's' : ''}`
         + `${periodo ? (periodo.inicio === periodo.fim ? ` em ${dataBR(periodo.inicio)}` : ` de ${dataBR(periodo.inicio)} a ${dataBR(periodo.fim)}`) : ''}.`
-        + ` Total: ${brl(totalInvoice(d.itens))}, com vencimento em ${dataBR(d.vencimento)}.`
+        + ` Total: ${brl(totalInvoice(d.itens))}${d.recebido ? `, já recebido ${brl(d.recebido)}, saldo de ${brl(totalInvoice(d.itens) - d.recebido)}` : ''}, com vencimento em ${dataBR(d.vencimento)}.`
         + `${d.pix ? ' O pagamento pode ser feito por PIX, pelo QR Code ou pelo copia e cola que estão no PDF.' : ''} Obrigado!`;
 };
 

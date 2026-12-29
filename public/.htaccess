@@ -13,3 +13,16 @@
     Header set Access-Control-Allow-Origin "*"
   </FilesMatch>
 </IfModule>
+
+# Estes dois arquivos avisam o navegador de que há versão nova do app. A hospedagem os guardava por
+# 7 dias, e quem já usava o app continuava na versão antiga: o navegador precisa perguntar sempre.
+<FilesMatch "^(sw|registerSW)\.js$">
+  <IfModule mod_expires.c>
+    ExpiresActive Off
+  </IfModule>
+  <IfModule mod_headers.c>
+    Header unset Expires
+    Header always unset Expires
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </IfModule>
+</FilesMatch>
