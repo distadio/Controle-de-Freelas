@@ -2,7 +2,7 @@ import { Freela, Bloqueio, Compromisso } from '../types';
 import type { InvoiceRegistro } from './invoiceService';
 import type { Perfil } from './perfilService';
 import type { Favorito } from './favoritoService';
-import type { NotasContratante } from './contratanteService';
+import type { BaixaContratante, NotasContratante } from './contratanteService';
 import type { ClienteCobranca } from './invoiceService';
 import type { CustoFixo, GastoAvulso } from './caixaService';
 
@@ -74,6 +74,7 @@ export interface ExtrasBackup {
     custosFixos?: CustoFixo[]; // Meu caixa
     gastosAvulsos?: GastoAvulso[];
     metaCaixa?: number; // quanto a pessoa quer tirar por mês
+    baixasContratantes?: BaixaContratante[]; // baixas dadas direto no contratante (para poder desfazer)
     agendasGoogle?: Record<string, string>; // e-mail -> agenda "Controle de Freelas" dessa conta
 }
 
@@ -91,6 +92,7 @@ export const lerExtras = (bruto: unknown): ExtrasBackup | undefined => {
     if (Array.isArray(b.custosFixos)) extras.custosFixos = (b.custosFixos as CustoFixo[]).filter(c => comValor(c) && typeof c.nome === 'string' && typeof c.inicio === 'string');
     if (Array.isArray(b.gastosAvulsos)) extras.gastosAvulsos = (b.gastosAvulsos as GastoAvulso[]).filter(g => comValor(g) && typeof g.descricao === 'string' && typeof g.data === 'string');
     if (typeof b.metaCaixa === 'number' && b.metaCaixa >= 0) extras.metaCaixa = b.metaCaixa;
+    if (Array.isArray(b.baixasContratantes)) extras.baixasContratantes = (b.baixasContratantes as BaixaContratante[]).filter(x => comValor(x) && typeof x.chave === 'string' && typeof x.data === 'string' && !!x.por_freela && typeof x.por_freela === 'object' && Array.isArray(x.quitados));
     return Object.keys(extras).length > 0 ? extras : undefined;
 };
 
@@ -102,6 +104,7 @@ export const mesclarExtras = (local: ExtrasBackup = {}, nuvem: ExtrasBackup = {}
     custosFixos: mesclarLista(local.custosFixos || [], nuvem.custosFixos || [], ex, c => c.updated_at || ''),
     gastosAvulsos: mesclarLista(local.gastosAvulsos || [], nuvem.gastosAvulsos || [], ex, g => g.updated_at || ''),
     metaCaixa: local.metaCaixa || nuvem.metaCaixa || 0, // vale a do aparelho; sem ela, a da nuvem
+    baixasContratantes: mesclarLista(local.baixasContratantes || [], nuvem.baixasContratantes || [], ex, b => b.updated_at || ''),
     agendasGoogle: { ...(local.agendasGoogle || {}), ...(nuvem.agendasGoogle || {}) }, // vale a da nuvem: todos os aparelhos na mesma agenda
 });
 
@@ -123,7 +126,7 @@ const assinatura = (d: DadosSinc): string => {
     const chaves = (r: Record<string, unknown> = {}) => Object.keys(r).sort().map(k => [k, r[k]]);
     const e = d.extras || {};
     return JSON.stringify([ord(d.freelas), ord(d.bloqueios), ord(d.invoices), ord(d.compromissos), d.perfil,
-        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes), ord(e.custosFixos || []), ord(e.gastosAvulsos || []), e.metaCaixa || 0, chaves(e.agendasGoogle)]);
+        ord(e.favoritos || []), chaves(e.contratantes), chaves(e.clientes), ord(e.custosFixos || []), ord(e.gastosAvulsos || []), e.metaCaixa || 0, chaves(e.agendasGoogle), ord(e.baixasContratantes || [])]);
 };
 
 export interface ResultadoSinc {

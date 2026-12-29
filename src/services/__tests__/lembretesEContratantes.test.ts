@@ -115,3 +115,70 @@ describe('lembretes com hora marcada (app das lojas)', () => {
         expect(comDas.map(l => l.titulo)).toContain('O DAS do MEI vence hoje');
     });
 });
+
+// ---- Baixa por contratante (sem invoice)
+import { aReceberPorMes, abertoPorMes, freelasEmAberto } from '../contratanteService';
+import { aplicarBaixa, desfazerBaixa, quitarPorAntiguidade, recebidoDe } from '../recebimentoService';
+
+describe('baixa por contratante', () => {
+    const f = (id: string, contratante: string, valor: number, data: string, extra: Record<string, unknown> = {}) => ({
+        id, descricao: id, valor, data_evento: data, tipo_servico: 'show', categoria: 'som', status: 'pendente', declara_mei: false,
+        contratante, created_at: data, updated_at: data, ...extra,
+    }) as any;
+    const freelas = [
+        f('a', 'Casa Lume', 1000, '2026-10-05'),
+        f('b', 'Casa Lume', 500, '2026-11-10', { status: 'atrasada' }),
+        f('c', 'casa lume ', 800, '2026-11-20'),
+        f('d', 'Agência Foco', 700, '2026-11-02'),
+        f('e', 'Casa Lume', 900, '2026-09-01', { status: 'pago', data_pagamento: '2026-09-10' }),
+    ];
+    const fichas = fichasDeContratantes(freelas, '2026-12-01');
+    const lume = fichas.find(x => x.chave.startsWith('casa'))!;
+
+    it('mostra quem deve em cada mês e o total do mês', () => {
+        const meses = aReceberPorMes(fichas);
+        expect(meses.map(m => m.mes)).toEqual(['2026-10', '2026-11']);
+        expect(meses[0].total).toBe(1000);
+        expect(meses[1].total).toBe(2000);
+        expect(meses[1].devedores.map(d => d.aberto)).toEqual([1300, 700]);
+        expect(meses[1].atrasado).toBe(500);
+        expect(meses.reduce((s, m) => s + m.total, 0)).toBe(fichas.reduce((s, x) => s + x.aberto, 0));
+    });
+
+    it('lista o aberto do contratante mês a mês', () => {
+        expect(abertoPorMes(lume)).toEqual([{ mes: '2026-10', aberto: 1000, freelas: 1 }, { mes: '2026-11', aberto: 1300, freelas: 2 }]);
+        expect(freelasEmAberto(lume, '2026-11').map(x => x.id).sort()).toEqual(['b', 'c']);
+    });
+
+    it('quita do mais antigo para o mais novo e deixa só o último em parte', () => {
+        const abertos = freelasEmAberto(lume);
+        expect(quitarPorAntiguidade(abertos, 1700)).toEqual({ a: 1000, b: 500, c: 200 });
+        const r = aplicarBaixa(freelas, abertos.map(x => x.id), 1700, '2026-12-01', 'agora', quitarPorAntiguidade);
+        expect(r.aplicado).toBe(1700);
+        expect(r.quitados).toEqual(['a', 'b']);
+        const por = Object.fromEntries(r.freelas.map(x => [x.id, x]));
+        expect(por.a.status).toBe('pago');
+        expect(por.a.data_pagamento).toBe('2026-12-01');
+        expect(por.b.status).toBe('pago');
+        expect(por.c.status).toBe('pendente');
+        expect(recebidoDe(por.c)).toBe(200);
+        expect(por.d).toBe(freelas[3]); // outro contratante: intocado
+    });
+
+    it('nunca aplica mais do que está em aberto e a baixa de um mês não mexe nos outros', () => {
+        const doMes = freelasEmAberto(lume, '2026-11');
+        const r = aplicarBaixa(freelas, doMes.map(x => x.id), 5000, '2026-12-01', 'agora', quitarPorAntiguidade);
+        expect(r.aplicado).toBe(1300);
+        expect(r.freelas.find(x => x.id === 'a')!.status).toBe('pendente');
+    });
+
+    it('desfazer devolve tudo como estava', () => {
+        const abertos = freelasEmAberto(lume);
+        const r = aplicarBaixa(freelas, abertos.map(x => x.id), 1700, '2026-12-01', 'agora', quitarPorAntiguidade);
+        const volta = desfazerBaixa(r.freelas, r.porFreela, r.quitados, 'depois');
+        volta.forEach((x, i) => {
+            expect(recebidoDe(x)).toBe(recebidoDe(freelas[i]));
+            expect(x.status === 'pago').toBe(freelas[i].status === 'pago');
+        });
+    });
+});
