@@ -8,14 +8,15 @@ import { entregasEmAlerta, prazoEntrega } from './services/entregaService';
 import { hojeLocal, comStatusAtual } from './services/statusService';
 import type { InvoiceRegistro, InvoiceOps } from './services/invoiceService';
 import { useAuth } from './contexts/AuthContext';
-import { uploadBackup, getCloudBackup, findOrCreateCalendar, syncFreelaToCalendar, syncCompromissoToCalendar, deleteCalendarEvent, isAuthError } from './services/googleService';
+import { uploadBackup, getCloudBackup, findOrCreateCalendar, sincronizarAgenda, falhaDaAgenda, MENSAGEM_FALHA_AGENDA, emailGoogleLembrado, deleteCalendarEvent, isAuthError } from './services/googleService';
 import { Excluidos, ExtrasBackup, aoSubstituir, mesclarDados } from './services/sincService';
 import { CHAVE_FAVORITOS, Favorito } from './services/favoritoService';
 import { CHAVE_NOTAS_CONTRATANTES, NotasContratante } from './services/contratanteService';
 import type { ClienteCobranca } from './services/invoiceService';
 import { brl } from './services/formatoService';
 import { ehNativo, agendarNoAparelho } from './services/nativoService';
-import { aReceberDe, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
+import { aReceberDe, aoReabrir, aplicarBaixa, desfazerBaixa } from './services/recebimentoService';
+import { desfazerRecebimentos, moverFreelas } from './services/invoiceRecebimentoService';
 import SplashScreen from './components/SplashScreen';
 import Header from './components/Header';
 import Calendar from './components/Calendar';
@@ -83,9 +84,11 @@ const App: React.FC = () => {
     const [custosFixos, setCustosFixos] = useLocalStorage<CustoFixo[]>(CHAVE_CUSTOS_FIXOS, []);
     const [gastosAvulsos, setGastosAvulsos] = useLocalStorage<GastoAvulso[]>(CHAVE_GASTOS_AVULSOS, []);
     const [metaCaixa, setMetaCaixa] = useLocalStorage<number>(CHAVE_META_CAIXA, 0);
+    // Agenda do Google de cada conta: vai no backup para o outro aparelho usar a mesma, em vez de criar outra
+    const [agendasGoogle, setAgendasGoogle] = useLocalStorage<Record<string, string>>('controle_freelas_agendas_google', {});
     const extras = useMemo<ExtrasBackup>(
-        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca, custosFixos, gastosAvulsos, metaCaixa }),
-        [favoritos, notasContratantes, clientesCobranca, custosFixos, gastosAvulsos, metaCaixa],
+        () => ({ favoritos, contratantes: notasContratantes, clientes: clientesCobranca, custosFixos, gastosAvulsos, metaCaixa, agendasGoogle }),
+        [favoritos, notasContratantes, clientesCobranca, custosFixos, gastosAvulsos, metaCaixa, agendasGoogle],
     );
     // Backup sem estes dados (versão antiga): fica o que já está no aparelho
     const aplicarExtras = useCallback((e?: ExtrasBackup) => {
@@ -96,7 +99,8 @@ const App: React.FC = () => {
         if (e.custosFixos) setCustosFixos(e.custosFixos);
         if (e.gastosAvulsos) setGastosAvulsos(e.gastosAvulsos);
         if (typeof e.metaCaixa === 'number') setMetaCaixa(e.metaCaixa);
-    }, [setFavoritos, setNotasContratantes, setClientesCobranca, setCustosFixos, setGastosAvulsos, setMetaCaixa]);
+        if (e.agendasGoogle) setAgendasGoogle(e.agendasGoogle);
+    }, [setFavoritos, setNotasContratantes, setClientesCobranca, setCustosFixos, setGastosAvulsos, setMetaCaixa, setAgendasGoogle]);
     // Favorito apagado (no formulário do freela) entra no registro de exclusões, para não voltar do Drive
     const favoritosAntes = useRef(favoritos);
     useEffect(() => {
@@ -562,7 +566,7 @@ const App: React.FC = () => {
 
     const handleSaveFreela = (freela: Freela) => {
         // Com sub eu não estou no evento: desfaz a marcação de conflito de horário dos dois lados
-        const salvo = comStatusAtual(freela.sub && freela.conflictWith ? { ...freela, conflictWith: undefined } : freela);
+        const salvo = comStatusAtual(aoReabrir(freelas.find(f => f.id === freela.id), freela.sub && freela.conflictWith ? { ...freela, conflictWith: undefined } : freela));
         const liberarConflito = (lista: Freela[]) => freela.sub
             ? lista.map(f => (f.conflictWith === freela.id ? { ...f, conflictWith: undefined } : f))
             : lista;
@@ -727,10 +731,33 @@ const App: React.FC = () => {
 
 
     // ---- Invoices emitidas ----
-    const hojeISO = () => todayString();
+    // Toda mudança marca a hora: é ela que decide qual cópia vale ao juntar com o Google Drive
+    const mudarInvoice = (id: string, mudanca: (i: InvoiceRegistro) => Partial<InvoiceRegistro>) =>
+        setInvoices(invoices.map(i => (i.id === id ? { ...i, ...mudanca(i), updated_at: new Date().toISOString() } : i)));
+    // Cancelar ou excluir: o que entrou por esta invoice deixa de contar e os freelas voltam a ficar em aberto
+    const devolverRecebimentos = (inv: InvoiceRegistro) => {
+        const depois = desfazerRecebimentos(inv, freelas);
+        if (depois !== freelas) setFreelas(depois.map(f => comStatusAtual(f)));
+    };
     const invoiceOps: InvoiceOps = {
         lista: invoices,
-        registrar: (inv) => setInvoices(prev => [inv, ...prev]),
+        registrar: (inv, tirarDas = {}) => setInvoices(prev => {
+            let lista = [inv, ...prev];
+            // Cada freela fica em uma invoice só: sai das outras e leva o que já tinha entrado por ele
+            const porInvoice: Record<string, string[]> = {};
+            Object.entries(tirarDas).forEach(([freelaId, ids]) => ids.forEach(id => { porInvoice[id] = [...(porInvoice[id] || []), freelaId]; }));
+            Object.entries(porInvoice).forEach(([deId, ids]) => { lista = moverFreelas(lista, ids, deId, inv.id); });
+            return lista;
+        }),
+        moverFreelas: (ids, deId, paraId) => {
+            const depois = moverFreelas(invoices, ids, deId, paraId);
+            setInvoices(depois);
+            const de = depois.find(i => i.id === deId);
+            const para = depois.find(i => i.id === paraId);
+            if (de && para) showToast(de.cancelada
+                ? `A invoice ${de.numero} ficou sem serviços e foi cancelada.`
+                : `Pronto: ${ids.length === 1 ? 'o freela está' : 'os freelas estão'} só na invoice ${para.numero}. A ${de.numero} agora é de ${brl(de.total)}.`, 'success', 5000);
+        },
         // Baixa da invoice: todos os freelas dela passam a pagos na data informada
         pagar: (id, data) => {
             const inv = invoices.find(i => i.id === id);
@@ -743,7 +770,7 @@ const App: React.FC = () => {
                 alterados.push(f.id);
                 return { ...f, status: 'pago', data_pagamento: data, updated_at: now };
             }));
-            setInvoices(invoices.map(i => (i.id === id ? { ...i, paga_em: data, pagos_pela_invoice: alterados } : i)));
+            mudarInvoice(id, () => ({ paga_em: data, pagos_pela_invoice: alterados }));
             showToast(`Invoice ${inv.numero} paga! ${alterados.length} freela${alterados.length !== 1 ? 's' : ''} marcado${alterados.length !== 1 ? 's' : ''} como pago${alterados.length !== 1 ? 's' : ''}.`);
         },
         // Baixa parcial: o valor é dividido entre os freelas em aberto da invoice, na proporção do que falta em cada um
@@ -758,7 +785,7 @@ const App: React.FC = () => {
             setFreelas(r.freelas);
             const baixa = { id: `baixa_${Date.now()}`, data, valor: r.aplicado, por_freela: r.porFreela, quitados: r.quitados };
             const falta = r.freelas.filter(f => inv.itens.some(i => i.id === f.id)).reduce((s, f) => s + aReceberDe(f), 0);
-            setInvoices(invoices.map(i => (i.id === id ? { ...i, baixas: [...(i.baixas || []), baixa] } : i)));
+            mudarInvoice(id, i => ({ baixas: [...(i.baixas || []), baixa] }));
             showToast(falta > 0.004
                 ? `Baixa de ${brl(r.aplicado)} na invoice ${inv.numero}. Ainda falta ${brl(falta)}.`
                 : `Invoice ${inv.numero} quitada com esta baixa de ${brl(r.aplicado)}!`, 'success', 5000);
@@ -768,28 +795,28 @@ const App: React.FC = () => {
             const baixa = inv?.baixas?.find(b => b.id === baixaId);
             if (!inv || !baixa) return;
             setFreelas(desfazerBaixa(freelas, baixa.por_freela, baixa.quitados).map(f => comStatusAtual(f)));
-            setInvoices(invoices.map(i => (i.id === id ? { ...i, baixas: (i.baixas || []).filter(b => b.id !== baixaId) } : i)));
+            mudarInvoice(id, i => ({ baixas: (i.baixas || []).filter(b => b.id !== baixaId) }));
             showToast(`Baixa de ${brl(baixa.valor)} desfeita.`);
         },
         // Desfaz só o que a baixa alterou; o status volta a pendente ou atrasado pelo vencimento
         desfazerPagamento: (id) => {
             const inv = invoices.find(i => i.id === id);
             if (!inv) return;
-            const ids = new Set(inv.pagos_pela_invoice || []);
-            const hoje = hojeISO();
-            const now = new Date().toISOString();
-            setFreelas(freelas.map(f => {
-                if (!ids.has(f.id) || f.status !== 'pago' || f.data_pagamento !== inv.paga_em) return f;
-                return { ...f, status: f.data_vencimento && f.data_vencimento < hoje ? 'atrasada' : 'pendente', data_pagamento: null, updated_at: now };
-            }));
-            setInvoices(invoices.map(i => (i.id === id ? { ...i, paga_em: null, pagos_pela_invoice: [] } : i)));
+            devolverRecebimentos({ ...inv, baixas: [] });
+            mudarInvoice(id, () => ({ paga_em: null, pagos_pela_invoice: [] }));
             showToast(`Pagamento da invoice ${inv.numero} desfeito.`);
         },
         cancelar: (id) => {
-            setInvoices(invoices.map(i => (i.id === id ? { ...i, cancelada: true } : i)));
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+            devolverRecebimentos(inv);
+            mudarInvoice(id, () => ({ cancelada: true, paga_em: null, pagos_pela_invoice: [], baixas: [] }));
             showToast('Invoice cancelada.');
         },
         excluir: (id) => {
+            // Invoices canceladas antes desta correção ainda guardam as baixas: sai tudo junto
+            const inv = invoices.find(i => i.id === id);
+            if (inv) devolverRecebimentos(inv);
             registrarTroca(invoices, invoices.filter(i => i.id !== id));
             setInvoices(invoices.filter(i => i.id !== id));
             showToast('Invoice excluída.');
@@ -821,45 +848,33 @@ const App: React.FC = () => {
         setIsSyncing(true);
         showToast('Sincronizando com Google Agenda...', 'success');
         try {
-            const calendarId = await findOrCreateCalendar();
-            if (!calendarId) {
-                throw new Error('Não foi possível encontrar ou criar a agenda.');
-            }
-            
-            const updatedFreelas = [...freelas];
-            let changesMade = 0;
-
-            for (let i = 0; i < updatedFreelas.length; i++) {
-                const freela = updatedFreelas[i];
-                const eventId = await syncFreelaToCalendar(calendarId, freela);
-                if (eventId && eventId !== freela.google_calendar_event_id) {
-                    updatedFreelas[i] = { ...freela, google_calendar_event_id: eventId };
-                    changesMade++;
-                }
-            }
-            
-            if (changesMade > 0) {
-                setFreelas(updatedFreelas);
-            }
+            const conta = user?.email || emailGoogleLembrado() || '';
+            const calendarId = await findOrCreateCalendar(agendasGoogle[conta]);
+            if (agendasGoogle[conta] !== calendarId) setAgendasGoogle({ ...agendasGoogle, [conta]: calendarId });
 
             // Compromissos do Mural (cursos, workshops) também vão para a agenda do Google
-            const idsDosCompromissos: Record<string, string> = {};
-            for (const c of compromissos) {
-                const eventId = await syncCompromissoToCalendar(calendarId, c);
-                if (eventId && eventId !== c.google_calendar_event_id) idsDosCompromissos[c.id] = eventId;
+            const r = await sincronizarAgenda(calendarId, freelas, compromissos);
+            const agora = new Date().toISOString();
+            if (Object.keys(r.freelas).length > 0) {
+                setFreelas(prev => prev.map(f => (r.freelas[f.id] ? { ...f, google_calendar_event_id: r.freelas[f.id], updated_at: agora } : f)));
             }
-            if (Object.keys(idsDosCompromissos).length > 0) {
-                setCompromissos(prev => prev.map(c => (idsDosCompromissos[c.id] ? { ...c, google_calendar_event_id: idsDosCompromissos[c.id] } : c)));
+            if (Object.keys(r.compromissos).length > 0) {
+                setCompromissos(prev => prev.map(c => (r.compromissos[c.id] ? { ...c, google_calendar_event_id: r.compromissos[c.id] } : c)));
             }
-
-            showToast('Sincronização com a Agenda concluída!', 'success');
+            if (!r.motivo) {
+                showToast('Sincronização com a Agenda concluída!', 'success');
+            } else if (r.motivo === 'outra') {
+                showToast(`${r.enviados} enviado${r.enviados !== 1 ? 's' : ''}. O Google recusou: ${r.falharam.slice(0, 3).join(', ')}${r.falharam.length > 3 ? '…' : ''}. Confira a data e o horário.`, 'error', 8000);
+            } else {
+                showToast(`${MENSAGEM_FALHA_AGENDA[r.motivo]}${r.enviados > 0 ? ` (${r.enviados} já ${r.enviados !== 1 ? 'foram' : 'foi'})` : ''}`, 'error', 8000);
+            }
         } catch (error) {
             console.error('Google Calendar sync failed:', error);
-            showToast('Falha na sincronização com a Agenda.', 'error');
+            showToast(MENSAGEM_FALHA_AGENDA[falhaDaAgenda(error)], 'error', 8000);
         } finally {
             setIsSyncing(false);
         }
-    }, [isLoggedIn, signIn, showToast, freelas, setFreelas, isSyncing, compromissos, setCompromissos]);
+    }, [isLoggedIn, signIn, showToast, freelas, setFreelas, isSyncing, compromissos, setCompromissos, user, agendasGoogle, setAgendasGoogle]);
 
     useEffect(() => {
         if (activeModal === 'syncGoogle') {

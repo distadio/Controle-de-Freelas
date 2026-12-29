@@ -32,6 +32,13 @@ export const ratear = (freelas: Freela[], valor: number): Record<string, number>
     return Object.fromEntries(partes.filter(x => x.parte > 0).map(x => [x.id, x.parte / 100]));
 };
 
+// Freela que estava pago e volta a pendente: o "já recebido" do valor inteiro não pode sobrar,
+// senão ele fica pendente sem nada a receber.
+export const aoReabrir = (antes: Freela | undefined, depois: Freela): Freela =>
+    (antes?.status === 'pago' && depois.status !== 'pago' && (depois.valor_recebido || 0) >= depois.valor - 0.004
+        ? { ...depois, valor_recebido: null, recebido_em: null }
+        : depois);
+
 export interface BaixaAplicada {
     freelas: Freela[];
     porFreela: Record<string, number>; // quanto entrou em cada freela nesta baixa
@@ -64,8 +71,13 @@ export const desfazerBaixa = (todos: Freela[], porFreela: Record<string, number>
         const parte = porFreela[f.id];
         if (!parte) return f;
         const foiQuitado = quitados.includes(f.id);
-        // Marcado como pago por outro caminho depois da baixa: não mexe no status, só no que foi anotado
-        if (f.status === 'pago' && !foiQuitado) return f;
+        // Marcado como pago por outro caminho depois da baixa: segue pago, mas a parte anotada sai
+        // (senão ela reapareceria como "recebida" se o freela voltasse a pendente)
+        if (f.status === 'pago' && !foiQuitado) {
+            if (!f.valor_recebido) return f;
+            const anotado = Math.max(0, Math.round((f.valor_recebido - parte) * 100) / 100);
+            return { ...f, valor_recebido: anotado > 0 ? anotado : null, updated_at: agora };
+        }
         const base = f.status === 'pago' ? f.valor : (f.valor_recebido || 0);
         const resto = Math.max(0, Math.round((base - parte) * 100) / 100);
         return {
