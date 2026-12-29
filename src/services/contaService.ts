@@ -12,6 +12,8 @@ import { urlDoSite } from './nativoService';
 const API = urlDoSite('api/index.php');
 const TOKEN_KEY = 'controle_freelas_conta_token';
 export const EVENTO_SESSAO_ENCERRADA = 'controle-freelas:sessao-encerrada';
+// Alguém foi bloqueado ou desbloqueado: as telas abertas (Mural, comentários, Rede, Meus posts) se atualizam
+export const EVENTO_BLOQUEIO_MUDOU = 'controle-freelas:bloqueio-mudou';
 
 export interface UsuarioConta {
     id: number;
@@ -94,6 +96,7 @@ export interface Comentario {
     verificado: boolean;
     meu: boolean;
     pode_apagar: boolean;
+    autor_id?: number | null; // só vem para quem tem conta
 }
 
 export interface ComentarioDenunciado {
@@ -184,6 +187,14 @@ export interface ResumoAdmin {
 
 export interface DenunciaAdmin {
     post_id: string; titulo: string; texto: string; tipo: string; autor: string; status: string;
+    denuncias: { quem: string; motivo: string; quando: number }[];
+}
+
+export interface PessoaBloqueada { id: number; nome: string; foto: string; quando: number }
+
+export interface PessoaDenunciada {
+    id: number; nome: string; email: string; admin: boolean;
+    fora_da_busca: boolean; // três denúncias abertas: não aparece na busca da Rede até a administração olhar
     denuncias: { quem: string; motivo: string; quando: number }[];
 }
 
@@ -454,7 +465,24 @@ export const pedirContato = (para: number, mensagem: string) => api<{ status: 'p
 export const responderContato = (id: number, aceitar: boolean) => api('contato/responder', { corpo: { id, aceitar } });
 export const removerContato = (id: number) => api('contato/remover', { corpo: { id } });
 
+// ---- bloquear e denunciar pessoas
+
+export const buscarBloqueados = async () => (await api<{ bloqueados: PessoaBloqueada[] }>('bloqueados')).bloqueados;
+export const bloquearPessoa = async (id: number) => {
+    const r = await api<{ trabalhos_abertos: number }>('pessoa/bloquear', { corpo: { id } });
+    window.dispatchEvent(new Event(EVENTO_BLOQUEIO_MUDOU));
+    return r;
+};
+export const desbloquearPessoa = async (id: number) => {
+    await api('pessoa/desbloquear', { corpo: { id } });
+    window.dispatchEvent(new Event(EVENTO_BLOQUEIO_MUDOU));
+};
+export const denunciarPessoa = (id: number, motivo: string) => api('pessoa/denunciar', { corpo: { id, motivo } });
+
 // ---- administração
+
+export const adminPessoasDenunciadas = async () => (await api<{ pessoas: PessoaDenunciada[] }>('admin/pessoas-denunciadas')).pessoas;
+export const adminResolverPessoa = (id: number) => api('admin/pessoa-resolver', { corpo: { id } });
 
 export const adminResumo = () => api<ResumoAdmin>('admin/resumo');
 

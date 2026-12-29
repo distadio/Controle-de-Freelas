@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { GoogleUser } from '../types';
+import FotoDaConta from './FotoDaConta';
 
 interface HeaderProps {
     currentDate: Date;
@@ -82,7 +83,7 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                  <div className="relative">
                     <button onClick={handleProfileClick} onBlur={() => setTimeout(() => setShowLogout(false), 200)} className="p-1 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70" data-dica={isLoggedIn ? 'Mostra sua conta e a opção de sair.' : 'Entra com sua conta Google para guardar seus dados.'}>
                        {isLoggedIn && user ? (
-                           <img src={user.picture} alt={user.name} className="w-7 h-7 rounded-full" />
+                           <FotoDaConta foto={user.picture} nome={user.name} tamanho="w-7 h-7" letra="text-[11px]" />
                        ) : (
                            <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
                              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">

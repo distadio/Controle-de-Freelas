@@ -7,6 +7,7 @@ import { uploadBackup, getCloudBackup, getBackupMetadata } from '../../services/
 import type { InvoiceRegistro } from '../../services/invoiceService';
 import { ExtrasBackup, lerExtras } from '../../services/sincService';
 import { ehNativo, compartilharArquivo } from '../../services/nativoService';
+import FotoDaConta from '../FotoDaConta';
 
 interface BackupModalProps {
     isOpen: boolean;
@@ -261,7 +262,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
                     {isLoggedIn && user ? (
                         <div className="space-y-4">
                             <div data-dica="Conta do Google conectada a este app." className="flex items-center gap-3 bg-white p-3 rounded-lg">
-                                <img src={user.picture} alt={user.name} className="w-10 h-10 rounded-full" />
+                                <FotoDaConta foto={user.picture} nome={user.name} tamanho="w-10 h-10" letra="text-sm" />
                                 <div>
                                     <p className="font-semibold text-gray-800">{user.name}</p>
                                     <p className="text-xs text-gray-500">{user.email}</p>

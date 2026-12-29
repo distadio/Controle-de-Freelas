@@ -7,7 +7,7 @@ import { whatsappNumero } from '../../services/subService';
 import LinksDoPerfil from '../LinksDoPerfil';
 import SeloDrt from '../SeloDrt';
 import {
-    Membro, Contatos, ItemContato, buscarMembros, buscarContatos, pedirContato, responderContato, removerContato, mensagemDoErro,
+    Membro, Contatos, ItemContato, PessoaBloqueada, EVENTO_BLOQUEIO_MUDOU, buscarBloqueados, desbloquearPessoa, quandoFoi, buscarMembros, buscarContatos, pedirContato, responderContato, removerContato, mensagemDoErro,
 } from '../../services/contaService';
 
 interface RedeModalProps {
@@ -21,7 +21,7 @@ interface RedeModalProps {
     showToast: (message: string, type?: 'success' | 'error') => void;
 }
 
-type Aba = 'buscar' | 'pedidos' | 'contatos';
+type Aba = 'buscar' | 'pedidos' | 'contatos' | 'bloqueados';
 
 const chip = (ativo: boolean) =>
     `flex-shrink-0 px-3 py-1.5 rounded-full border-2 text-xs font-semibold transition-colors ${ativo ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
@@ -69,6 +69,7 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
     const [membros, setMembros] = useState<Membro[] | null>(null);
     const [total, setTotal] = useState(0);
     const [contatos, setContatos] = useState<Contatos | null>(null);
+    const [bloqueados, setBloqueados] = useState<PessoaBloqueada[] | null>(null);
     const [erro, setErro] = useState<string | null>(null);
     const [pedindo, setPedindo] = useState<number | null>(null);
     const [mensagem, setMensagem] = useState('');
@@ -96,6 +97,14 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
         }
     }, []);
 
+    const carregarBloqueados = useCallback(async () => {
+        try {
+            setBloqueados(await buscarBloqueados());
+        } catch (e) {
+            setErro(mensagemDoErro(e, 'Não foi possível carregar os bloqueados.'));
+        }
+    }, []);
+
     // Busca enquanto digita, com uma pequena espera
     useEffect(() => {
         if (!isOpen || !usuario) return;
@@ -103,7 +112,15 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
         return () => clearTimeout(t);
     }, [isOpen, usuario, buscar]);
 
-    useEffect(() => { if (isOpen && usuario) carregarContatos(); }, [isOpen, usuario, carregarContatos]);
+    useEffect(() => { if (isOpen && usuario) { carregarContatos(); carregarBloqueados(); } }, [isOpen, usuario, carregarContatos, carregarBloqueados]);
+
+    // Bloqueou ou desbloqueou alguém (aqui ou na página de perfil, por cima): atualiza as listas
+    useEffect(() => {
+        if (!isOpen || !usuario) return;
+        const recarregar = () => { buscar(); carregarContatos(); carregarBloqueados(); };
+        window.addEventListener(EVENTO_BLOQUEIO_MUDOU, recarregar);
+        return () => window.removeEventListener(EVENTO_BLOQUEIO_MUDOU, recarregar);
+    }, [isOpen, usuario, buscar, carregarContatos, carregarBloqueados]);
 
     const mudarRelacao = (id: number, relacao: Membro['relacao']) =>
         setMembros(prev => (prev || []).map(m => (m.id === id ? { ...m, relacao } : m)));
@@ -158,6 +175,15 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
         }
     };
 
+    const desbloquear = async (p: PessoaBloqueada) => {
+        try {
+            await desbloquearPessoa(p.id);
+            showToast(`Você desbloqueou ${p.nome || 'esta pessoa'}.`);
+        } catch (e) {
+            showToast(mensagemDoErro(e), 'error');
+        }
+    };
+
     const nRecebidos = contatos ? contatos.recebidos.length : (avisos?.pedidos_contato || 0);
     const naRede = !!perfil?.visivel;
 
@@ -175,10 +201,11 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                             </div>
                         )}
 
-                        <div className="flex gap-2 overflow-x-auto pb-1">
+                        <div className="flex flex-wrap gap-2">
                             <button type="button" onClick={() => setAba('buscar')} data-dica="Procura pessoas e empresas do setor por nome, área, tipo e estado." className={chip(aba === 'buscar')}>🔎 Buscar</button>
                             <button type="button" onClick={() => setAba('pedidos')} data-dica="Mostra os pedidos de contato que você recebeu e os que enviou." className={chip(aba === 'pedidos')}>📨 Pedidos{nRecebidos > 0 ? ` (${nRecebidos})` : ''}</button>
                             <button type="button" onClick={() => setAba('contatos')} data-dica="Mostra quem já aceitou trocar contato com você." className={chip(aba === 'contatos')}>👥 Meus contatos{contatos ? ` (${contatos.aceitos.length})` : ''}</button>
+                            <button type="button" onClick={() => setAba('bloqueados')} data-dica="Mostra quem você bloqueou, para desbloquear se quiser." className={chip(aba === 'bloqueados')}>🚫 Bloqueados{bloqueados && bloqueados.length > 0 ? ` (${bloqueados.length})` : ''}</button>
                         </div>
 
                         {erro && <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm" role="alert">🚫 {erro}</div>}
@@ -320,7 +347,34 @@ const RedeModal: React.FC<RedeModalProps> = ({ isOpen, onClose, perfil, onAbrirP
                                 </ul>
                             )
                         )}
-                        {aba !== 'buscar' && !contatos && !erro && <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>}
+                        {aba === 'bloqueados' && bloqueados && (
+                            bloqueados.length === 0 ? (
+                                <div className="bg-white rounded-xl shadow-sm p-6 text-center">
+                                    <p className="text-4xl">🕊️</p>
+                                    <p className="text-sm font-bold text-gray-900 mt-2">Você não bloqueou ninguém</p>
+                                    <p className="text-xs text-gray-600 mt-1">Para bloquear, abra o perfil da pessoa e toque em Bloquear. Também dá pelo post ou pelo comentário dela no Mural.</p>
+                                </div>
+                            ) : (
+                                <>
+                                    <p className="text-xs text-gray-600">Vocês não se veem no Mural, nos comentários nem na Rede. Ao desbloquear, o contato que já existia volta.</p>
+                                    <ul className="space-y-2">
+                                        {bloqueados.map(p => (
+                                            <li key={p.id} className="bg-white rounded-xl shadow-sm p-3 flex items-center gap-3">
+                                                {p.foto
+                                                    ? <img src={p.foto} alt="" className="w-10 h-10 rounded-full flex-shrink-0" referrerPolicy="no-referrer" loading="lazy" />
+                                                    : <span className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-lg flex-shrink-0">👤</span>}
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-bold text-gray-900 truncate">{p.nome || 'Sem nome'}</p>
+                                                    <p className="text-[11px] text-gray-500">Bloqueado em {quandoFoi(p.quando)}</p>
+                                                </div>
+                                                <button type="button" onClick={() => desbloquear(p)} data-dica="Desfaz o bloqueio. Vocês voltam a se ver no app." className="flex-shrink-0 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3 py-2 rounded-lg">Desbloquear</button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
+                            )
+                        )}
+                        {aba !== 'buscar' && !(aba === 'bloqueados' ? bloqueados : contatos) && !erro && <p className="text-sm text-gray-500 text-center py-6">Carregando...</p>}
                     </>
                 )}
             </div>

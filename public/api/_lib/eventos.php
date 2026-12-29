@@ -139,7 +139,7 @@ function cf_escala_do_evento(string $eventoId): array
 {
     $q = cf_db()->prepare('SELECT s.*, j.status AS job_status, us.foto AS membro_foto,
             COALESCE(NULLIF(pf.nome, \'\'), us.nome) AS membro_nome, p.status AS post_status,
-            (SELECT COUNT(*) FROM interesses i WHERE i.post_id = s.post_id) AS n_interessados
+            (SELECT COUNT(*) FROM interesses i WHERE i.post_id = s.post_id' . cf_sem_bloqueio('i.usuario_id', 'p.usuario_id') . ') AS n_interessados
         FROM escala s
         LEFT JOIN jobs j ON j.id = s.job_id
         LEFT JOIN usuarios us ON us.id = s.membro_id
@@ -201,7 +201,7 @@ function cf_evento_saida(array $e, array $vagas): array
 // Posso chamar esta pessoa? Só contato aceito da Rede ou quem demonstrou interesse num post meu.
 function cf_pode_convidar(int $eu, int $outro): bool
 {
-    if ($eu === $outro) {
+    if ($eu === $outro || cf_ha_bloqueio($eu, $outro)) {
         return false;
     }
     $db = cf_db();
@@ -588,6 +588,12 @@ function rota_perfil_publico(): void
         cf_erro(404, 'perfil', 'Perfil não encontrado.');
     }
     $eu = $id === $u['id'];
+    if (cf_bloqueei($u['id'], $id)) {
+        cf_erro(403, 'voce_bloqueou', 'Você bloqueou esta pessoa. Para ver o perfil, desbloqueie.');
+    }
+    if (cf_bloqueei($id, $u['id'])) {
+        cf_erro(404, 'perfil', 'Perfil não encontrado.');
+    }
     $relacao = false;
     if (!$eu) {
         $q = $db->prepare('SELECT 1 FROM contatos WHERE (de_id = ? AND para_id = ?) OR (de_id = ? AND para_id = ?)
@@ -619,7 +625,7 @@ function rota_perfil_publico(): void
     };
     $q = $db->prepare('SELECT a.nota, a.comentario, a.criado_em, j.de_id, a.de_id AS quem_id, COALESCE(NULLIF(pf.nome, \'\'), us.nome) AS quem
         FROM avaliacoes a JOIN jobs j ON j.id = a.job_id JOIN usuarios us ON us.id = a.de_id LEFT JOIN perfis pf ON pf.usuario_id = us.id
-        WHERE a.para_id = ? AND us.papel != \'bloqueado\' ORDER BY a.criado_em DESC LIMIT 20');
+        WHERE a.para_id = ? AND us.papel != \'bloqueado\'' . cf_sem_bloqueio('a.de_id', $u['id']) . ' ORDER BY a.criado_em DESC LIMIT 20');
     $q->execute([$id]);
     $avaliacoes = [];
     foreach ($q->fetchAll() as $a) {
