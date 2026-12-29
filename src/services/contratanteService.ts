@@ -75,3 +75,68 @@ export const habitoDePagamento = (f: FichaContratante): string | null => {
         : `${f.pagosComAtraso} de ${f.pagos} pago${f.pagos > 1 ? 's' : ''} depois do vencimento`;
     return `Costuma pagar ${prazo}, ${atraso}.`;
 };
+
+// ---- A receber por mês e baixa por contratante (sem precisar de invoice)
+
+export interface DevedorDoMes { chave: string; nome: string; aberto: number; atrasado: number; freelas: number }
+export interface MesAReceber { mes: string; total: number; atrasado: number; devedores: DevedorDoMes[] } // mes = 'YYYY-MM' do evento
+
+// Quem deve em cada mês (pelo mês do evento), do mês mais antigo para o mais novo.
+// Só entram freelas com contratante preenchido e valor em aberto.
+export const aReceberPorMes = (fichas: FichaContratante[]): MesAReceber[] => {
+    const meses = new Map<string, Map<string, DevedorDoMes>>();
+    fichas.forEach(ficha => ficha.freelas.forEach(f => {
+        const falta = aReceberDe(f);
+        if (falta <= 0.004) return;
+        const mes = f.data_evento.slice(0, 7);
+        const doMes = meses.get(mes) || new Map<string, DevedorDoMes>();
+        const d = doMes.get(ficha.chave) || { chave: ficha.chave, nome: ficha.nome, aberto: 0, atrasado: 0, freelas: 0 };
+        d.aberto += falta;
+        if (f.status === 'atrasada') d.atrasado += falta;
+        d.freelas += 1;
+        doMes.set(ficha.chave, d);
+        meses.set(mes, doMes);
+    }));
+    return [...meses.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([mes, doMes]) => {
+        const devedores = [...doMes.values()].sort((a, b) => b.aberto - a.aberto || a.nome.localeCompare(b.nome, 'pt-BR'));
+        return { mes, devedores, total: devedores.reduce((s, d) => s + d.aberto, 0), atrasado: devedores.reduce((s, d) => s + d.atrasado, 0) };
+    });
+};
+
+// O que um contratante deve, mês a mês (mês do evento), do mais antigo para o mais novo
+export const abertoPorMes = (ficha: FichaContratante): { mes: string; aberto: number; freelas: number }[] => {
+    const meses = new Map<string, { mes: string; aberto: number; freelas: number }>();
+    ficha.freelas.forEach(f => {
+        const falta = aReceberDe(f);
+        if (falta <= 0.004) return;
+        const mes = f.data_evento.slice(0, 7);
+        const m = meses.get(mes) || { mes, aberto: 0, freelas: 0 };
+        m.aberto += falta;
+        m.freelas += 1;
+        meses.set(mes, m);
+    });
+    return [...meses.values()].sort((a, b) => a.mes.localeCompare(b.mes));
+};
+
+// Freelas em aberto de um contratante; com `mes`, só os daquele mês
+export const freelasEmAberto = (ficha: FichaContratante, mes?: string | null): Freela[] =>
+    ficha.freelas.filter(f => aReceberDe(f) > 0.004 && (!mes || f.data_evento.startsWith(mes)));
+
+// Registro de uma baixa feita direto no contratante: guarda o que ela pôs em cada freela,
+// para poder ser desfeita depois.
+export interface BaixaContratante {
+    id: string;
+    chave: string; // contratante
+    nome: string;
+    data: string; // YYYY-MM-DD em que o dinheiro entrou
+    valor: number; // total distribuído
+    mes?: string | null; // 'YYYY-MM' quando a baixa foi só de um mês
+    por_freela: Record<string, number>;
+    quitados: string[];
+    updated_at: string;
+}
+
+export const CHAVE_BAIXAS_CONTRATANTES = 'controle_freelas_baixas_contratantes';
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export const nomeDoMes = (mes: string): string => `${MESES[parseInt(mes.slice(5, 7), 10) - 1] || mes} de ${mes.slice(0, 4)}`;
