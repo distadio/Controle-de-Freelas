@@ -56,6 +56,7 @@ na aba **Actions** do repositório.
 | `docs/PATROCINIO.md` | Espaços de patrocínio, como publicar uma marca e como tirar o relatório |
 | `docs/LOJAS.md` | Como gerar o app Android e iPhone, e o que falta para publicar |
 | `android/` | Projeto Android do Capacitor (gerado por `npm run build:nativo`) |
+| `ios/` | Projeto do iPhone (Xcode, Swift Package Manager), atualizado por `npm run build:nativo` |
 | `docs/SERVIDOR-DAS-CONTAS.md` | Como o servidor funciona, cópia de segurança e o que olhar se der erro |
 
 ## Chave do Google

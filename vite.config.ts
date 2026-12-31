@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
         globIgnores: ['**/html2canvas*', '**/purify.es*', '**/index.es-*'],
         navigateFallback: '/app/index.html',
         // As APIs do Google precisam de rede; nunca servir do cache.
-        navigateFallbackDenylist: [/^\/app\/politica-privacidade/, /^\/app\/termos-servico/, /^\/app\/excluir-conta/, /^\/app\/api\//],
+        navigateFallbackDenylist: [/^\/app\/politica-privacidade/, /^\/app\/termos-servico/, /^\/app\/excluir-conta/, /^\/app\/suporte/, /^\/app\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/(apis|accounts)\.google\.com\/.*/,

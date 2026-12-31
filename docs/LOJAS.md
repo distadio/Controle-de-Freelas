@@ -1,9 +1,12 @@
 # Publicar nas lojas (Android e iPhone)
 
 O app das lojas é o mesmo app do site, empacotado com o Capacitor. O projeto Android fica na
-pasta `android/`.
+pasta `android/` e o do iPhone na pasta `ios/`.
 
-**Situação (28/12/2026):** a versão 1.0.0 está no **teste interno** da Play Store (Android 16 / API 36 como
+**Situação do iPhone (31/12/2026):** o app compila no Xcode 27.3 e as telas foram percorridas no simulador.
+Nada foi enviado à Apple. Faltam os passos que só o dono da conta faz: ver [iPhone](#iphone-passo-a-passo).
+
+**Situação do Android (28/12/2026):** a versão 1.0.0 está no **teste interno** da Play Store (Android 16 / API 36 como
 alvo, mínimo Android 7, exigido pela Proteção Automática do Google Play). As telas do menu foram percorridas
 num emulador Android 15, no tamanho do Galaxy S25 Ultra e nos do Samsung DeX, e a versão de teste foi
 instalada num S25 Ultra (Android 16). **Faltam:** o login do Google no aparelho, o DeX num monitor de
@@ -85,10 +88,97 @@ A cada envio à loja, aumente `versionCode` (número inteiro) e `versionName` em
 - **No computador** (com o [Android Studio](https://developer.android.com/studio), ou o SDK e o Java 21):
   ```bash
   npm install
-  npm run build:nativo                  # monta o app e copia para android/
+  npm run build:nativo                  # monta o app e copia para android/ e ios/
   cd android && ./gradlew bundleRelease # gera app/build/outputs/bundle/release/app-release.aab
   ```
   `npx cap open android` abre o projeto no Android Studio para rodar no celular por USB.
+
+## iPhone: passo a passo
+
+O projeto está pronto em `ios/`. Os textos, as respostas e as imagens da loja estão em
+[loja/FICHA-APP-STORE.md](../loja/FICHA-APP-STORE.md). Faça nesta ordem.
+
+### 1. Entrar com a conta de desenvolvedor no Xcode
+
+1. Xcode › Ajustes › **Contas** › **+** › Conta Apple. Entre com a conta de desenvolvedor nova.
+2. Abra `ios/App/App.xcodeproj`, clique em **App** na coluna da esquerda, depois em **Signing & Capabilities**.
+3. Em **Team**, escolha a equipe da conta nova (não a "Personal Team"). Deixe "Automatically manage signing"
+   marcado: o Xcode cria sozinho o cadastro do app na Apple, já com o "Entrar com a Apple".
+
+### 2. Criar o ID do Google para o iPhone
+
+Sem ele o app esconde o login do Google, o backup no Drive e a Google Agenda. O resto funciona.
+
+1. [Google Cloud](https://console.cloud.google.com/apis/credentials) › no topo, o mesmo projeto do site (o dos IDs
+   que começam com `542665329030-`).
+2. Criar credenciais › **ID do cliente OAuth** › tipo **iOS**.
+3. Nome: "Controle & Freela (iPhone)". ID do pacote: `br.com.pulodogatoead.controlefreelas`. O resto fica vazio.
+4. Copie o ID criado, tire o final `.apps.googleusercontent.com` e cole em `ios/google.xcconfig`:
+   ```
+   GOOGLE_IOS_ID = 542665329030-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+   ```
+
+Esse ID não é segredo: ele vai dentro do app. O servidor das contas já aceita qualquer ID desse projeto.
+
+### 3. Criar a chave do "Entrar com a Apple"
+
+A Apple exige esse login em app que oferece o do Google. A chave serve para desfazer a ligação quando a pessoa
+exclui a conta, outra exigência.
+
+1. [Conta de desenvolvedor](https://developer.apple.com/account/resources/authkeys/list) › **Keys** › **+**.
+2. Nome: "Controle e Freela login". Marque **Sign in with Apple** › **Configure** › escolha o app
+   `br.com.pulodogatoead.controlefreelas` › Save › Continue › Register.
+3. **Download**. O arquivo `AuthKey_XXXXXXXXXX.p8` só pode ser baixado uma vez: guarde uma cópia fora do
+   repositório e não mude o nome dele.
+4. Crie um arquivo de texto `apple-equipe.txt` só com o **Team ID** (em Membership details, na mesma conta).
+5. No Gerenciador de Arquivos da Hostinger, ponha os dois em `dados-controle-freelas/`, a pasta que fica uma
+   acima de `public_html`.
+
+### 4. Publicar o servidor e o site
+
+O botão da Apple, a página de suporte e a política nova dependem da versão do site que está no ramo do iPhone.
+Juntar esse ramo à `main` publica tudo sozinho. Depois, abra
+`https://pulodogatoead.com.br/app/api/index.php?r=estado`: tem de aparecer `"apple": true`. Enquanto
+aparecer `false`, o app não mostra o botão da Apple.
+
+### 5. Criar o app e enviar para o TestFlight
+
+1. [App Store Connect](https://appstoreconnect.apple.com) › Apps › **+** › Novo app, com os dados da ficha.
+2. Monte e envie:
+   ```bash
+   npm install
+   npm run build:nativo
+   npx cap open ios
+   ```
+   No Xcode: em cima, escolha "Any iOS Device" › Product › **Archive** › Distribute App › **App Store Connect**.
+3. App Store Connect › TestFlight › Teste interno: adicione a sua Conta Apple e instale pelo app TestFlight. O
+   teste interno não passa pela análise da Apple.
+4. No iPhone, confira o que o simulador não mostra: entrar com a Apple e com o Google, backup no Drive, Google
+   Agenda, excluir a conta e um lembrete tocando.
+5. Só depois preencha a ficha e envie para análise.
+
+A cada envio, aumente o número em **Build** (e a **Version**, quando mudar) em App › General. Hoje são os mesmos
+do Android: 1.0.2 (3).
+
+### O que é diferente no iPhone
+
+| Assunto | Como ficou |
+|---|---|
+| Aparelhos | Só iPhone, com iOS 15 ou mais novo. No iPad ele abre em tamanho de iPhone. Para virar app de iPad, é `TARGETED_DEVICE_FAMILY` no projeto |
+| Login | "Continuar com a Apple" e "Continuar com o Google". Drive e Agenda são só do Google, e o app explica isso a quem entra pela Apple |
+| Patrocínio | As marcas aparecem. Os convites para anunciar ("Sua marca aqui", "Anuncie") não: a Apple exige que esse tipo de venda passe pelo sistema de pagamento dela |
+| Relatório e planilhas | O relatório vira um PDF no visualizador do iPhone; as planilhas saem pelo compartilhar |
+| Análise com IA | Desligada, como nos outros. Para ligar no iPhone, a Apple exige avisar e pedir permissão antes |
+
+### Para quem mexe no código
+
+- As dependências do iPhone usam o Swift Package Manager; não há CocoaPods.
+- `src/services/nativoService.ts` tem o `ehIphone()`: tudo que muda no iPhone passa por ele. Site e Android seguem iguais.
+- O pacote de login do Android traz junto o código do Facebook, com rastreamento. No iPhone ele fica de fora
+  (`includePlugins` em `capacitor.config.ts`) e o login é o `ios/App/App/LoginNativoPlugin.swift`.
+- A biblioteca do Google para navegador não aceita o endereço interno do iPhone; `src/services/gapiIphone.ts` fala direto com o Drive e a Agenda.
+- O ícone e a imagem da abertura saem de `loja/icone/olho.png`. Trocou a arte, rode `swift scripts/gerar-icones-ios.swift`.
+- Ao mudar o que o servidor guarda, atualize `ios/App/App/PrivacyInfo.xcprivacy` e a tabela da ficha.
 
 ## O que falta para o app das lojas ficar completo
 
@@ -104,19 +194,6 @@ Os lembretes do próprio usuário já tocam com o app fechado, sem servidor. O q
 aviso disparado por outra pessoa com o app fechado (convite de trabalho, comentário, pedido de
 contato): hoje eles aparecem no sino quando o app é aberto. Para isso é preciso um projeto no
 Firebase (gratuito) e o arquivo `google-services.json` dele.
-
-### 3. iPhone
-
-Precisa de um Mac com Xcode e da conta de desenvolvedor da Apple ativa.
-
-```bash
-npx cap add ios
-npm run build:nativo
-npx cap open ios
-```
-
-O ícone e a tela de lançamento do iPhone ainda precisam ser gerados no Xcode a partir de
-`public/icons/icon-512.png`. O login do Google também precisa de um ID do cliente do tipo iOS (o plugin de login nativo já está no projeto).
 
 ## Avisos do Play Console que enganam
 
