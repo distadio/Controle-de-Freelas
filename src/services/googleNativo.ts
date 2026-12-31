@@ -2,6 +2,12 @@
 // O Google não aceita a janela de login do navegador dentro de um app instalado; aqui o pedido
 // vai para o próprio aparelho (a conta Google já cadastrada nele), pelo plugin de login nativo.
 // Só é carregado dentro do app instalado.
+//
+// No Android: plugin @capgo/capacitor-social-login. No iPhone: o plugin próprio de
+// ios/App/App/LoginNativoPlugin.swift (ver src/services/loginIphone.ts).
+
+import { ehIphone } from './nativoService';
+import { LoginNativo } from './loginIphone';
 
 let preparado: Promise<void> | null = null;
 
@@ -19,6 +25,7 @@ export const ehCancelamento = (erro: unknown): boolean => /cancel/i.test(String(
 // silencioso = renovar a chave de quem já entrou: o aparelho responde sem a pessoa escolher a conta.
 // Devolve a chave de acesso, ou null se a pessoa fechou a tela. Lança nos demais erros.
 export const entrarGoogleNativo = async (clientId: string, escopos: string[], silencioso: boolean): Promise<string | null> => {
+    if (ehIphone()) return (await LoginNativo.google({ escopos, silencioso })).token;
     await preparar(clientId);
     const { SocialLogin } = await import('@capgo/capacitor-social-login');
     try {
@@ -38,6 +45,7 @@ export const entrarGoogleNativo = async (clientId: string, escopos: string[], si
 
 export const sairGoogleNativo = async (clientId: string): Promise<void> => {
     try {
+        if (ehIphone()) return await LoginNativo.sairGoogle();
         await preparar(clientId);
         const { SocialLogin } = await import('@capgo/capacitor-social-login');
         await SocialLogin.logout({ provider: 'google' });

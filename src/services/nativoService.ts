@@ -4,6 +4,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 // app segue pelos caminhos de sempre. Os plugins nativos só são carregados dentro do app instalado.
 
 export const ehNativo = (): boolean => Capacitor.isNativePlatform();
+// Só o app de iPhone: o que a App Store pede diferente (login da Apple, sem convite para anunciar) e o que o iOS faz diferente
+export const ehIphone = (): boolean => Capacitor.getPlatform() === 'ios';
 
 // No app das lojas os arquivos ficam no aparelho; o que muda sempre (Mural, patrocinadores,
 // servidor das contas, páginas de termos) continua vindo do site.
@@ -37,10 +39,25 @@ export const enviarArquivoNativo = async (blob: Blob, nome: string, texto?: stri
 export const compartilharArquivo = async (blob: Blob, nome: string, texto?: string): Promise<boolean> =>
     (await enviarArquivoNativo(blob, nome, texto)) !== 'fora';
 
-// Plugin próprio (android/.../AbrirArquivoPlugin.java)
-const AbrirArquivo = registerPlugin<{ abrir(opcoes: { uri: string; tipo: string }): Promise<void> }>('AbrirArquivo');
+// Plugin próprio (android/.../AbrirArquivoPlugin.java e ios/App/App/AbrirArquivoPlugin.swift)
+const AbrirArquivo = registerPlugin<{
+    abrir(opcoes: { uri: string; tipo: string }): Promise<void>;
+    htmlParaPdf(opcoes: { html: string; nome: string }): Promise<void>; // só no iPhone
+}>('AbrirArquivo');
 
-// Mostra o PDF no leitor do celular. Sem leitor instalado (ou no iPhone), cai no compartilhar.
+// iPhone: monta um PDF a partir de uma página e mostra no leitor (lá a tela de imprimir do navegador não existe).
+// false = não é o iPhone.
+export const verHtmlComoPdf = async (html: string, nome: string): Promise<boolean> => {
+    if (!ehIphone()) return false;
+    try {
+        await AbrirArquivo.htmlParaPdf({ html, nome });
+    } catch (erro) {
+        console.warn('Montar o PDF no aparelho:', erro);
+    }
+    return true;
+};
+
+// Mostra o PDF no leitor do celular. Sem leitor instalado, cai no compartilhar.
 // false = não é o app das lojas.
 export const verPdfNoAparelho = async (blob: Blob, nome: string): Promise<boolean> => {
     if (!ehNativo()) return false;

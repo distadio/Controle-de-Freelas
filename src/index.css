@@ -201,6 +201,35 @@ html.dark { color-scheme: dark; }
     }
 }
 
+/* ===== App de iPhone (classe app-iphone, posta em src/index.tsx) =====
+   A faixa atrás do relógio e do entalhe fica preta, como o cabeçalho. */
+.app-iphone #app {
+    background-image: linear-gradient(#050505, #050505);
+    background-size: 100% env(safe-area-inset-top);
+    background-repeat: no-repeat;
+}
+/* O rodapé cresce para dar lugar à barra de gestos: o botão + e o menu sobem junto */
+.app-iphone { --sobra-embaixo: max(0px, env(safe-area-inset-bottom) - 0.6rem); }
+.app-iphone #fab-button { bottom: calc(7rem + var(--sobra-embaixo)); }
+.app-iphone .menu-mais { bottom: calc(11rem + var(--sobra-embaixo)); }
+.app-iphone .menu-mais > div { max-height: calc(100dvh - 13rem - var(--sobra-embaixo) - env(safe-area-inset-top)); }
+/* Datas, horas e listas: o iOS as desenha cinza, centradas e mais largas que a coluna */
+.app-iphone input[type="date"], .app-iphone input[type="time"], .app-iphone input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 3.1rem;
+    background-color: #ffffff;
+}
+.app-iphone input::-webkit-date-and-time-value { text-align: left; }
+.app-iphone select { background-color: #ffffff; }
+.app-iphone.dark input[type="date"], .app-iphone.dark input[type="time"], .app-iphone.dark input[type="month"], .app-iphone.dark select { background-color: #0f172a; }
+/* Cartões altos (política, avisos) não entram atrás do entalhe */
+.app-iphone .max-h-\[90vh\] {
+    max-height: calc(100vh - 2 * max(1rem, env(safe-area-inset-top) + 0.25rem));
+}
+
 /* ===== Tela de abertura: luzes de palco ===== */
 .abertura-feixe {
     transform-box: fill-box;

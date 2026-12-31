@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import BaseModal from './BaseModal';
 import { Freela } from '../../types';
 import { ConfigLembretes, Lembrete, permissaoDeAvisos, pedirPermissaoDeAvisos, avisarNoSistema } from '../../services/lembreteService';
-import { ehNativo } from '../../services/nativoService';
+import { ehIphone, ehNativo } from '../../services/nativoService';
 
 interface LembretesModalProps {
     isOpen: boolean;
@@ -38,7 +38,9 @@ const LembretesModal: React.FC<LembretesModalProps> = ({ isOpen, onClose, config
         const ok = await pedirPermissaoDeAvisos();
         setPermissao(ok && nativo ? 'granted' : permissaoDeAvisos());
         if (!ok) {
-            showToast('Sem permissão, os lembretes continuam aparecendo só dentro do app.', 'error', 5000);
+            showToast(ehIphone()
+                ? 'As notificações do app estão desligadas. Ligue em Ajustes › Notificações › Controle & Freela.'
+                : 'Sem permissão, os lembretes continuam aparecendo só dentro do app.', 'error', ehIphone() ? 7000 : 5000);
             return;
         }
         onMudar({ ...config, sistema: true });

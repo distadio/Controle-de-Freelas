@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import BaseModal from './BaseModal';
 import EntrarNaConta from '../EntrarNaConta';
 import { useConta } from '../../contexts/ContaContext';
+import { compartilharArquivo, ehIphone } from '../../services/nativoService';
 import { TIPOS_POST, quandoPost, areasDoPost } from '../../services/muralService';
 import { whatsappNumero } from '../../services/subService';
 import LinksDoPerfil from '../LinksDoPerfil';
@@ -31,7 +32,9 @@ const STATUS: Record<PostDoDono['status'], { rotulo: string; classe: string }> =
 
 const baixar = (nome: string, conteudo: string) => {
     // O "﻿" faz o Excel abrir os acentos certos
-    const url = URL.createObjectURL(new Blob(['﻿', conteudo], { type: 'text/csv;charset=utf-8' }));
+    const planilha = new Blob(['﻿', conteudo], { type: 'text/csv;charset=utf-8' });
+    if (ehIphone()) { void compartilharArquivo(planilha, nome); return; }
+    const url = URL.createObjectURL(planilha);
     const a = document.createElement('a');
     a.href = url;
     a.download = nome;

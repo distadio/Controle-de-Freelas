@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Freela } from '../../types';
 import BaseModal from './BaseModal';
 import EntrarNaConta from '../EntrarNaConta';
+import { ehIphone } from '../../services/nativoService';
 import { useConta } from '../../contexts/ContaContext';
 import { nameKey } from '../../services/textService';
 import { whatsappNumero } from '../../services/subService';
@@ -33,6 +34,7 @@ const chip = (ativo: boolean) =>
 const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, freelas, onSave, primeiroAcesso = false, onVerPublico }) => {
     const [p, setP] = useState<Perfil>(() => perfil || perfilVazio());
     const [novaFuncao, setNovaFuncao] = useState<Record<string, string>>({});
+    const [desfazerApple, setDesfazerApple] = useState(false); // conta excluída, mas a Apple não confirmou o desligamento
     const [erro, setErro] = useState<string | null>(null);
     const [confirmandoExcluir, setConfirmandoExcluir] = useState(false);
     const conta = useConta();
@@ -100,8 +102,9 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
     };
 
     const excluirConta = async () => {
-        const ok = await conta.excluir();
+        const { ok, faltaApple } = await conta.excluir();
         setConfirmandoExcluir(false);
+        setDesfazerApple(!!faltaApple);
         setErro(ok ? null : 'Não foi possível excluir a conta agora. Verifique a internet e tente de novo.');
     };
 
@@ -122,7 +125,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
 
                 {/* Entrar vem primeiro: quem já tem conta recebe o perfil preenchido e não digita nada à toa */}
                 {conta.disponivel && !conta.usuario && (
-                    <EntrarNaConta onEntrou={aoEntrar} motivo="Comece por aqui. Se você já tem conta, seu perfil vem preenchido; se não tem, ela é criada agora e o mesmo login já liga o backup no seu Google Drive." />
+                    <EntrarNaConta onEntrou={aoEntrar} motivo={ehIphone() ? 'Comece por aqui. Se você já tem conta, seu perfil vem preenchido; se não tem, ela é criada agora.' : 'Comece por aqui. Se você já tem conta, seu perfil vem preenchido; se não tem, ela é criada agora e o mesmo login já liga o backup no seu Google Drive.'} />
                 )}
 
                 <div data-dica="Diz se você faz freelas, se contrata e divulga para o setor, ou os dois.">
@@ -281,7 +284,7 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                             Seu perfil fica salvo neste aparelho. A conta (para publicar no Mural e fazer contatos) não está disponível no momento.
                         </p>
                     ) : !conta.usuario ? (
-                        <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente. Para entrar, use o botão "Entrar com Google" no topo desta tela.</p>
+                        <p className="text-xs text-gray-500">Sem conta, seu perfil fica salvo só neste aparelho e você continua lendo o Mural normalmente. {ehIphone() ? 'Para entrar, use os botões no topo desta tela.' : 'Para entrar, use o botão "Entrar com Google" no topo desta tela.'}</p>
                     ) : (
                         <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
                             <div className="flex items-center gap-3">
@@ -327,10 +330,12 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                                 <input id="perfilInstagram" type="text" autoCapitalize="none" value={p.instagram || ''} onChange={(e) => alterar({ instagram: e.target.value })} maxLength={150} className={inputClass} placeholder="@seuperfil" />
                                 <p className="text-xs text-gray-500 mt-1">LinkedIn e Instagram são públicos: aparecem no seu cartão da Rede e para quem recebe o seu "Tenho interesse".</p>
                             </div>
-                            <label data-dica="Marcado, os contatos que você aceitar também veem o e-mail da sua conta." className="flex items-center gap-3 cursor-pointer">
+                            {conta.usuario.email_oculto ? (
+                                <p data-dica="Você escolheu ocultar o e-mail ao entrar com a Apple. O app não mostra endereço nenhum aos seus contatos." className="text-xs text-gray-600">Seu e-mail está oculto pela Apple e não aparece para ninguém. Para os contatos aceitos falarem com você, preencha o WhatsApp.</p>
+                            ) : <label data-dica="Marcado, os contatos que você aceitar também veem o e-mail da sua conta." className="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" checked={!!p.mostrar_email} onChange={(e) => alterar({ mostrar_email: e.target.checked })} className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500" />
                                 <span className="text-sm text-gray-700">Mostrar também meu e-mail aos contatos aceitos</span>
-                            </label>
+                            </label>}
 
                             {confirmandoExcluir ? (
                                 <div className="bg-red-50 border-2 border-red-300 rounded-lg p-3 space-y-2">
@@ -351,6 +356,12 @@ const PerfilModal: React.FC<PerfilModalProps> = ({ isOpen, onClose, perfil, free
                         </div>
                     )}
                 </div>
+
+                {desfazerApple && (
+                    <div className="bg-amber-50 border-2 border-amber-300 text-gray-800 rounded-lg p-3 text-sm" role="status">
+                        <strong>Conta excluída.</strong> Falta só desligar o app da sua Conta Apple: em <strong>Ajustes › seu nome › Iniciar sessão com a Apple › Controle &amp; Freela</strong>, toque em <strong>Deixar de usar</strong>.
+                    </div>
+                )}
 
                 {erro && (
                     <div className="bg-red-50 border-2 border-red-300 text-red-800 rounded-lg p-3 text-sm font-medium" role="alert">🚫 {erro}</div>

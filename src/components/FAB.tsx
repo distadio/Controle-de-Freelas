@@ -56,7 +56,7 @@ const FAB: React.FC<FABProps> = ({ onMenuClick, ocultar = [] }) => {
             
             <div
                 ref={menuRef}
-                className={`absolute bottom-44 right-4 z-40 transition-all duration-300 ease-[cubic-bezier(0.68,-0.55,0.265,1.55)] origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-80 invisible'}`}
+                className={`menu-mais absolute bottom-44 right-4 z-40 transition-all duration-300 ease-[cubic-bezier(0.68,-0.55,0.265,1.55)] origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-80 invisible'}`}
             >
                  <div className="bg-white rounded-2xl shadow-2xl min-w-[280px] max-h-[calc(100dvh-13rem)] overflow-y-auto">
                      {menuItems.filter(item => !ocultar.includes(item.id)).map((item, index) => (

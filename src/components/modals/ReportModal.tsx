@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { Freela, Categoria, TipoServico } from '../../types';
+import { compartilharArquivo, ehIphone, verHtmlComoPdf } from '../../services/nativoService';
 import BaseModal from './BaseModal';
 import InvoiceModal from './InvoiceModal';
 import InvoicesTab from '../InvoicesTab';
@@ -338,6 +339,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
         ];
         const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\r\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        if (ehIphone()) { void compartilharArquivo(blob, `relatorio-freelas-${sufixoArquivo}.csv`); return; }
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -437,6 +439,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, freelas, cur
     </table>
 </body></html>`;
 
+        if (ehIphone()) { void verHtmlComoPdf(html, `relatorio-freelas-${sufixoArquivo}.pdf`); return; }
         const iframe = document.createElement('iframe');
         iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
         document.body.appendChild(iframe);

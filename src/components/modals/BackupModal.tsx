@@ -6,8 +6,10 @@ import BaseModal from './BaseModal';
 import { uploadBackup, getCloudBackup, getBackupMetadata } from '../../services/googleService';
 import type { InvoiceRegistro } from '../../services/invoiceService';
 import { ExtrasBackup, lerExtras } from '../../services/sincService';
-import { ehNativo, compartilharArquivo } from '../../services/nativoService';
+import { ehIphone, ehNativo, compartilharArquivo } from '../../services/nativoService';
 import FotoDaConta from '../FotoDaConta';
+import { useAuth } from '../../contexts/AuthContext';
+import { useConta } from '../../contexts/ContaContext';
 
 interface BackupModalProps {
     isOpen: boolean;
@@ -42,6 +44,8 @@ const BackupModal: React.FC<BackupModalProps> = ({
     compromissos, setCompromissos, perfil, setPerfil, excluidos, extras, onRestaurarExtras, showToast,
     isLoggedIn, user, onLoginClick, isAutoBackupEnabled, onToggleAutoBackup 
 }) => {
+    const { googleDisponivel } = useAuth();
+    const conta = useConta();
     const [backups, setBackups] = useState<Backup[]>([]);
     const [config, setConfig] = useState<BackupConfig>({ enabled: false, intervalHours: 24, lastBackupTime: null, nextBackupTime: null });
     const [cloudBackupInfo, setCloudBackupInfo] = useState<CloudBackupInfo | null>(null);
@@ -254,7 +258,7 @@ const BackupModal: React.FC<BackupModalProps> = ({
         <BaseModal isOpen={isOpen} onClose={onClose} title="Backup & Restauração" titleIcon="💾" maxWidth="sm:max-w-xl">
             <div className="p-6 space-y-6">
                 
-                <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4">
+                {googleDisponivel && <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4">
                     <h4 data-dica="Guarda uma cópia dos seus dados na sua conta do Google Drive." className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
                         <svg className="w-6 h-6 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
                         Backup na Nuvem (Google Drive)
@@ -291,21 +295,23 @@ const BackupModal: React.FC<BackupModalProps> = ({
                         </div>
                     ) : (
                         <div className="text-center">
-                            <p className="mb-4 text-gray-700">Faça login com sua conta Google para salvar seus freelas na nuvem e sincronizar com a Agenda.</p>
+                            <p className="mb-4 text-gray-700">{conta.usuario?.apple
+                                ? 'Você entrou com a Apple. O backup na nuvem usa o seu Google Drive, então pede uma conta Google. É opcional: sem ele, use "Exportar Dados" abaixo e salve o arquivo onde quiser.'
+                                : 'Faça login com sua conta Google para salvar seus freelas na nuvem e sincronizar com a Agenda.'}</p>
                             <button data-dica="Entra com sua conta Google para usar o backup na nuvem." onClick={onLoginClick} className="bg-red-500 text-white font-semibold py-2 px-6 rounded-lg hover:bg-red-600 transition flex items-center justify-center gap-2 mx-auto">
                                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zM5.12 6.162a5.98 5.98 0 018.76 0l-1.32 1.32a3.987 3.987 0 00-6.12 0L5.12 6.162zM10 12a2 2 0 110-4 2 2 0 010 4zm0 2a4 4 0 100-8 4 4 0 000 8zm-3.838.878a5.982 5.982 0 018.76 0l-1.32-1.32a3.987 3.987 0 00-6.12 0l-1.32 1.32z"/></svg>
                                 Conectar com Google
                             </button>
-                             <div data-dica="O Google pode pedir cadastro de cartão para liberar os recursos, mesmo sem cobrar." className="mt-4 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4 text-left text-sm rounded-r-lg" role="alert">
+                             {!ehIphone() && <div data-dica="O Google pode pedir cadastro de cartão para liberar os recursos, mesmo sem cobrar." className="mt-4 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4 text-left text-sm rounded-r-lg" role="alert">
                                 <p className="font-bold">Aviso Importante</p>
                                 <p className="mt-1">
                                     Para usar os recursos na nuvem, o Google pode exigir a ativação de suas APIs, o que pode envolver a configuração de um faturamento e a adição de um cartão de crédito.
                                     Este é um procedimento padrão do Google para verificação e prevenção de abusos, mesmo que o uso se mantenha na faixa gratuita. O app não tem controle sobre este processo.
                                 </p>
-                            </div>
+                            </div>}
                         </div>
                     )}
-                </div>
+                </div>}
 
                 <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4">
                     <h4 data-dica="Salva seus dados em um arquivo no aparelho ou carrega um arquivo salvo antes." className="text-lg font-bold text-gray-900 mb-3">📤 Exportar / Importar Local</h4>

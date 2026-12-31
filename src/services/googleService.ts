@@ -4,7 +4,8 @@ import type { InvoiceRegistro } from './invoiceService';
 import { addDays, isMultiDay } from './bloqueioService';
 import { rotuloCategoria, rotuloTipoServico } from './rotuloService';
 import { lerExtras } from './sincService';
-import { ehNativo } from './nativoService';
+import { ehIphone, ehNativo } from './nativoService';
+import { criarGapiDireto } from './gapiIphone';
 
 declare global {
     interface Window {
@@ -116,6 +117,7 @@ const clienteNativo = (aoResponder: (r: any) => void, aoFalhar: () => void) => (
 });
 
 const inicializar = async () => {
+    if (ehIphone() && !window.gapi) window.gapi = criarGapiDireto(); // a biblioteca do Google não abre no iPhone
     if (!googleCarregado()) {
         await Promise.all(GOOGLE_SCRIPTS.slice(0, ehNativo() ? 1 : 2).map(carregarScript));
     }

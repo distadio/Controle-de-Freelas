@@ -5,7 +5,7 @@ import {
     linkDoPatrocinador, patrocinadoresDoUsuario, patrocinadoresEmCache, proximaRodada, registrarEvento,
 } from '../services/patrocinioService';
 import { hojeLocal } from '../services/statusService';
-import { urlDoSite } from '../services/nativoService';
+import { ehIphone, urlDoSite } from '../services/nativoService';
 
 interface SplashScreenProps {
     onStart: () => void;
@@ -16,6 +16,8 @@ interface SplashScreenProps {
 //  - APOIO: faixa com até quatro marcas.
 // Sem patrocinador no ar, o cartão vira o convite "sua marca aqui". Nada aqui segura o usuário:
 // um toque em qualquer lugar entra no app.
+// No iPhone as marcas aparecem, mas não os convites para anunciar: a App Store exige que anúncio exibido
+// no próprio app seja vendido por compra dentro do app (regra 3.1.3(g)).
 
 const BASE = import.meta.env.BASE_URL;
 const hoje = () => hojeLocal();
@@ -107,6 +109,7 @@ const Arte: React.FC = () => (
 
 const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
     const demo = useMemo(modoDemo, []);
+    const convites = !ehIphone();
     const [lista, setLista] = useState<Patrocinador[]>(() => (demo ? EXEMPLOS : patrocinadoresEmCache()));
     const [rodada] = useState(proximaRodada);
     const contados = useRef(new Set<string>());
@@ -223,7 +226,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                                 )}
                             </span>
                         </button>
-                    ) : (
+                    ) : convites && (
                         <a
                             href={urlDoSite('anuncie.html')}
                             target="_blank"
@@ -266,7 +269,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                 {/* Entrar */}
                 <button
                     type="button"
-                    autoFocus
+                    autoFocus={!ehIphone()} // no iPhone o foco automático desenha um contorno azul no botão
                     onClick={(e) => { e.stopPropagation(); onStart(); }}
                     className="w-full text-black py-3 rounded-2xl font-marca text-2xl tracking-[0.12em] uppercase active:scale-[0.99] transition-transform"
                     style={{ background: `linear-gradient(135deg, ${OURO} 0%, ${OURO_CLARO} 55%, #ff9d00 100%)`, boxShadow: '0 8px 32px -8px rgba(255,191,5,0.6)' }}
@@ -281,8 +284,8 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
                         <a href={urlDoSite('politica-privacidade.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a política de privacidade: o que o app guarda e como usa os seus dados.">Privacidade</a>
                         <span>•</span>
                         <a href={urlDoSite('termos-servico.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre os termos de uso do app.">Termos</a>
-                        <span>•</span>
-                        <a href={urlDoSite('anuncie.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a página para empresas que querem patrocinar o app.">Anuncie</a>
+                        {convites && <span>•</span>}
+                        {convites && <a href={urlDoSite('anuncie.html')} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline hover:text-white" data-dica="Abre a página para empresas que querem patrocinar o app.">Anuncie</a>}
                     </div>
                     <p className="mt-1.5">
                         Uma iniciativa{' '}
