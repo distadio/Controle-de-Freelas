@@ -18,7 +18,8 @@ verdade, a ficha da loja e o teste fechado.
 | No navegador | No app das lojas |
 |---|---|
 | Lembretes só ao abrir o app | Lembretes agendados no aparelho: tocam com o app fechado (véspera do freela às 18h; às 9h o dia do freela, do vencimento, da entrega e do DAS) |
-| "Baixar" salva o arquivo | PDF, backup e textos saem pelo compartilhar do celular |
+| "Baixar" salva o arquivo | PDF, planilhas, backup e textos saem pelo compartilhar do celular |
+| "Exportar PDF" do relatório abre a tela de imprimir do navegador | Abre a tela de imprimir do Android, que também salva em PDF (dentro do app, a do navegador não existe) |
 | Login do Google numa janela do navegador | Login com a conta Google do próprio aparelho, renovado sozinho |
 | "Ver PDF" abre outra aba | O PDF abre no leitor do celular |
 | No computador, o app fica num quadro do tamanho de um celular | No Samsung DeX e em tablets o app ocupa a janela: calendário à esquerda, freelas do mês à direita (a partir de 900 px de largura) |
@@ -125,7 +126,10 @@ Sem ele o app esconde o login do Google, o backup no Drive e a Google Agenda. O 
 
 Esse ID não é segredo: ele vai dentro do app. O servidor das contas já aceita qualquer ID desse projeto.
 
-### 3. Criar a chave do "Entrar com a Apple"
+### 3. Criar a chave do "Entrar com a Apple" (feito em 31/12/2026)
+
+A chave "Controle e Freela login" e o `apple-equipe.txt` já estão em `dados-controle-freelas/`, na Hostinger.
+Os passos ficam para o caso de precisar trocar a chave.
 
 A Apple exige esse login em app que oferece o do Google. A chave serve para desfazer a ligação quando a pessoa
 exclui a conta, outra exigência.

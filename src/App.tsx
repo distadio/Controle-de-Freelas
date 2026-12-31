@@ -1496,6 +1496,11 @@ const App: React.FC = () => {
                         setActiveModal('report');
                         return;
                     }
+                    if (action === 'freelaForm') {
+                        // Em branco e com a data de hoje: sem isto abriria o último freela visto, em edição, ou o último dia tocado
+                        setSelectedFreela(null);
+                        setSelectedDate(null);
+                    }
                     setActiveModal(action);
                 }} />
                 

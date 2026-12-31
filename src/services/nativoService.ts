@@ -42,17 +42,18 @@ export const compartilharArquivo = async (blob: Blob, nome: string, texto?: stri
 // Plugin próprio (android/.../AbrirArquivoPlugin.java e ios/App/App/AbrirArquivoPlugin.swift)
 const AbrirArquivo = registerPlugin<{
     abrir(opcoes: { uri: string; tipo: string }): Promise<void>;
-    htmlParaPdf(opcoes: { html: string; nome: string }): Promise<void>; // só no iPhone
+    htmlParaPdf(opcoes: { html: string; nome: string }): Promise<void>;
 }>('AbrirArquivo');
 
-// iPhone: monta um PDF a partir de uma página e mostra no leitor (lá a tela de imprimir do navegador não existe).
-// false = não é o iPhone.
+// Mostra uma página pronta (o relatório) em PDF. Dentro do app a tela de imprimir do navegador não existe,
+// então quem monta é o aparelho. false = não é o app das lojas.
 export const verHtmlComoPdf = async (html: string, nome: string): Promise<boolean> => {
-    if (!ehIphone()) return false;
+    if (!ehNativo()) return false;
     try {
         await AbrirArquivo.htmlParaPdf({ html, nome });
     } catch (erro) {
         console.warn('Montar o PDF no aparelho:', erro);
+        window.alert('Não foi possível montar o PDF neste aparelho. Use "Exportar Excel".');
     }
     return true;
 };
