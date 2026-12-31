@@ -38,7 +38,23 @@ export const compartilharArquivo = async (blob: Blob, nome: string, texto?: stri
     (await enviarArquivoNativo(blob, nome, texto)) !== 'fora';
 
 // Plugin próprio (android/.../AbrirArquivoPlugin.java)
-const AbrirArquivo = registerPlugin<{ abrir(opcoes: { uri: string; tipo: string }): Promise<void> }>('AbrirArquivo');
+const AbrirArquivo = registerPlugin<{
+    abrir(opcoes: { uri: string; tipo: string }): Promise<void>;
+    htmlParaPdf(opcoes: { html: string; nome: string }): Promise<void>;
+}>('AbrirArquivo');
+
+// Mostra uma página pronta (o relatório) em PDF. Dentro do app a tela de imprimir do navegador não existe,
+// então quem monta é o aparelho. false = não é o app das lojas.
+export const verHtmlComoPdf = async (html: string, nome: string): Promise<boolean> => {
+    if (!ehNativo()) return false;
+    try {
+        await AbrirArquivo.htmlParaPdf({ html, nome });
+    } catch (erro) {
+        console.warn('Montar o PDF no aparelho:', erro);
+        window.alert('Não foi possível montar o PDF neste aparelho. Use "Exportar Excel".');
+    }
+    return true;
+};
 
 // Mostra o PDF no leitor do celular. Sem leitor instalado (ou no iPhone), cai no compartilhar.
 // false = não é o app das lojas.

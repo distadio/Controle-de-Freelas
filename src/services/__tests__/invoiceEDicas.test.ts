@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Freela } from '../../types';
 import {
     InvoiceData, clienteLimpo, detalheDoItem, horarioDoItem, mensagemDeEnvio, periodoCurto, prazoInvoice, proximoNumero,
-    prestadorComDrt, linhaResponsavelTecnico,
+    prestadorComDrt, linhaResponsavelTecnico, nomeArquivoInvoice,
 } from '../invoiceService';
+import { nomeParaArquivo } from '../textService';
 import { posicaoDaDica } from '../../components/Dicas';
 
 const freela = (extra: Partial<Freela> = {}): Freela => ({
@@ -29,6 +30,18 @@ describe('número e prazo da invoice', () => {
         expect(periodoCurto({ inicio: '2026-11-02', fim: '2026-11-02' })).toBe('02/11/2026');
         expect(periodoCurto({ inicio: '2026-11-02', fim: '2026-11-09' })).toBe('02/11 a 09/11/2026');
         expect(periodoCurto({ inicio: '2026-12-30', fim: '2027-01-02' })).toBe('30/12/2026 a 02/01/2027');
+    });
+});
+
+describe('nome do arquivo', () => {
+    const invoice = (contratante: string) => ({ numero: '2026-0007', contratante } as InvoiceData);
+    it('tira só o acento, sem perder a letra', () => {
+        expect(nomeArquivoInvoice(invoice('Festival Maré Alta'))).toBe('invoice-2026-0007-festival-mare-alta.pdf');
+        expect(nomeArquivoInvoice(invoice('  Ação & Produção São João  '))).toBe('invoice-2026-0007-acao-producao-sao-joao.pdf');
+    });
+    it('sem nada aproveitável no nome, usa um nome padrão', () => {
+        expect(nomeArquivoInvoice(invoice('🎪'))).toBe('invoice-2026-0007-contratante.pdf');
+        expect(nomeParaArquivo(null)).toBe('');
     });
 });
 

@@ -7,7 +7,8 @@ import { brl } from '../../services/formatoService';
 import { hojeLocal } from '../../services/statusService';
 import { formatDateBR, formatShortBR } from '../../services/bloqueioService';
 import { whatsappNumero } from '../../services/subService';
-import { compartilharTexto } from '../../services/nativoService';
+import { compartilharArquivo, compartilharTexto, ehNativo } from '../../services/nativoService';
+import { nomeParaArquivo } from '../../services/textService';
 import {
     EventoContratante, Vaga, Ocorrencia, NovoEvento, NovaVaga, ItemContato, TipoOcorrencia, STATUS_VAGA, TIPOS_OCORRENCIA,
     buscarEventos, buscarEvento, salvarEvento, removerEvento, criarVagas, editarVaga, escalarPessoa, liberarVaga, situacaoDaVaga,
@@ -187,10 +188,13 @@ const EventosModal: React.FC<EventosModalProps> = ({ isOpen, onClose, onAbrirTra
 
     const baixarPlanilha = () => {
         if (!detalhe) return;
-        const url = URL.createObjectURL(new Blob(['﻿', custosCsv(detalhe.evento, detalhe.escala, nomeDaArea)], { type: 'text/csv;charset=utf-8' }));
+        const planilha = new Blob(['﻿', custosCsv(detalhe.evento, detalhe.escala, nomeDaArea)], { type: 'text/csv;charset=utf-8' });
+        const nome = `equipe-${nomeParaArquivo(detalhe.evento.nome) || 'evento'}.csv`;
+        if (ehNativo()) { void compartilharArquivo(planilha, nome); return; }
+        const url = URL.createObjectURL(planilha);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `equipe-${detalhe.evento.nome.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
+        a.download = nome;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
