@@ -100,10 +100,10 @@ O projeto está pronto em `ios/`. Os textos, as respostas e as imagens da loja e
 
 ### 1. Entrar com a conta de desenvolvedor no Xcode
 
-1. Xcode › Ajustes › **Contas** › **+** › Conta Apple. Entre com a conta de desenvolvedor nova.
+1. Xcode › Ajustes › **Contas** › **+** › Conta Apple. Entre com a conta de desenvolvedor nova. (Feito em 31/12/2026.)
 2. Abra `ios/App/App.xcodeproj`, clique em **App** na coluna da esquerda, depois em **Signing & Capabilities**.
-3. Em **Team**, escolha a equipe da conta nova (não a "Personal Team"). Deixe "Automatically manage signing"
-   marcado: o Xcode cria sozinho o cadastro do app na Apple, já com o "Entrar com a Apple".
+3. Em **Team**, escolha a equipe da conta nova (a paga; não a que diz "Personal Team"). Deixe "Automatically manage signing"
+   marcado: o Xcode cria sozinho o certificado e o cadastro do app na Apple, já com o "Entrar com a Apple".
 
 ### 2. Criar o ID do Google para o iPhone
 
