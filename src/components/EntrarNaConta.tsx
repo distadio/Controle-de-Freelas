@@ -68,7 +68,7 @@ const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
                 {iphone ? (
                     <>
                         {appleDisponivel && <li>✓ Com a Apple, você pode ocultar o seu e-mail.</li>}
-                        {googleDisponivel && <li>✓ Com o Google, o mesmo acesso liga o backup no seu Google Drive e a sua Google Agenda. Com a Apple, esses dois ficam desligados até você conectar o Google.</li>}
+                        {googleDisponivel && <li>✓ Com o Google, o mesmo acesso liga o backup no seu Google Drive e a sua Google Agenda.{appleDisponivel ? ' Com a Apple, esses dois ficam desligados até você conectar o Google.' : ''}</li>}
                     </>
                 ) : <li>✓ Um login só: o mesmo acesso liga o backup no seu Google Drive e a sua agenda.</li>}
                 <li>✓ Este aparelho lembra do seu login, para você não entrar de novo a cada visita.</li>

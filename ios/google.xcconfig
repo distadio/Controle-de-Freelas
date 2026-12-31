@@ -2,4 +2,4 @@
 // Cole aqui só o começo do ID, sem ".apps.googleusercontent.com". Exemplo do formato:
 //   GOOGLE_IOS_ID = 000000000000-abcdefghijklmnopqrstuvwxyz012345
 // Passo a passo em docs/LOJAS.md, seção iPhone. Vazio = o app esconde o login do Google.
-GOOGLE_IOS_ID =
+GOOGLE_IOS_ID = 542665329030-oml51ao8b73atkjq7kn5qm9a3vn3afrp

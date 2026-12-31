@@ -108,7 +108,9 @@ Fica aqui para repetir em outro computador.
 3. Em **Team**, escolha a equipe da conta nova (a paga; não a que diz "Personal Team"). Deixe "Automatically manage signing"
    marcado: o Xcode cria sozinho o certificado e o cadastro do app na Apple, já com o "Entrar com a Apple".
 
-### 2. Criar o ID do Google para o iPhone
+### 2. Criar o ID do Google para o iPhone (feito em 31/12/2026)
+
+O ID "Controle & Freela (iPhone)" já está em `ios/google.xcconfig`. No simulador, a tela de login do Google abre com ele.
 
 Sem ele o app esconde o login do Google, o backup no Drive e a Google Agenda. O resto funciona.
 
