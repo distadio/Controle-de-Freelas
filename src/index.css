@@ -122,6 +122,10 @@ html.dark { color-scheme: dark; }
 .dark .bg-orange-50 { background-color: #431407 !important; }
 .dark .border-orange-200 { border-color: #c2410c !important; }
 .dark .text-orange-700 { color: #fdba74 !important; }
+.dark .bg-rose-50 { background-color: #4c0519 !important; }
+.dark .border-rose-200 { border-color: #9f1239 !important; }
+.dark .border-rose-300 { border-color: #be123c !important; }
+.dark .text-rose-700 { color: #fda4af !important; }
 
 /* Selos (fundo -100 com texto -800) e avisos (-50): versões escuras, com o texto claro da mesma cor */
 .dark .bg-green-100 { background-color: #14532d !important; }

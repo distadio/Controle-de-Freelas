@@ -5,6 +5,7 @@ import { Marca, MARCA_PADRAO, hexParaRgb, textoSobre, clarear, corDeTexto, fundo
 import { brl } from './formatoService';
 import { recebidoDe, temParcial } from './recebimentoService';
 import { textoDrt } from './perfilService';
+import { nomeParaArquivo } from './textService';
 
 export interface Prestador {
     nome: string;
@@ -172,7 +173,7 @@ export const periodoInvoice = (itens: Freela[]): { inicio: string; fim: string }
 };
 
 export const nomeArquivoInvoice = (d: InvoiceData) =>
-    `invoice-${d.numero}-${pdfText(d.contratante).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'contratante'}.pdf`;
+    `invoice-${d.numero}-${nomeParaArquivo(d.contratante) || 'contratante'}.pdf`;
 
 // "02/11 a 09/11/2026" (o ano só aparece duas vezes quando o período vira o ano)
 export const periodoCurto = (p: { inicio: string; fim: string }): string => {
