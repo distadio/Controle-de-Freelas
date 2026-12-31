@@ -4,7 +4,8 @@ O app das lojas é o mesmo app do site, empacotado com o Capacitor. O projeto An
 pasta `android/` e o do iPhone na pasta `ios/`.
 
 **Situação do iPhone (31/12/2026):** o app compila no Xcode 27.3 e as telas foram percorridas no simulador.
-Nada foi enviado à Apple. Faltam os passos que só o dono da conta faz: ver [iPhone](#iphone-passo-a-passo).
+O app está registrado na Apple e o arquivo da loja já saiu assinado num teste (1.0.2, compilação 3), mas nenhum
+arquivo foi enviado. Faltam os passos que só o dono da conta faz: ver [iPhone](#iphone-passo-a-passo).
 
 **Situação do Android (28/12/2026):** a versão 1.0.0 está no **teste interno** da Play Store (Android 16 / API 36 como
 alvo, mínimo Android 7, exigido pela Proteção Automática do Google Play). As telas do menu foram percorridas
@@ -98,9 +99,11 @@ A cada envio à loja, aumente `versionCode` (número inteiro) e `versionName` em
 O projeto está pronto em `ios/`. Os textos, as respostas e as imagens da loja estão em
 [loja/FICHA-APP-STORE.md](../loja/FICHA-APP-STORE.md). Faça nesta ordem.
 
-### 1. Entrar com a conta de desenvolvedor no Xcode
+### 1. Entrar com a conta de desenvolvedor no Xcode (feito em 31/12/2026)
 
-1. Xcode › Ajustes › **Contas** › **+** › Conta Apple. Entre com a conta de desenvolvedor nova. (Feito em 31/12/2026.)
+Fica aqui para repetir em outro computador.
+
+1. Xcode › Ajustes › **Contas** › **+** › Conta Apple. Entre com a conta de desenvolvedor nova.
 2. Abra `ios/App/App.xcodeproj`, clique em **App** na coluna da esquerda, depois em **Signing & Capabilities**.
 3. Em **Team**, escolha a equipe da conta nova (a paga; não a que diz "Personal Team"). Deixe "Automatically manage signing"
    marcado: o Xcode cria sozinho o certificado e o cadastro do app na Apple, já com o "Entrar com a Apple".
@@ -127,7 +130,7 @@ exclui a conta, outra exigência.
 
 1. [Conta de desenvolvedor](https://developer.apple.com/account/resources/authkeys/list) › **Keys** › **+**.
 2. Nome: "Controle e Freela login". Marque **Sign in with Apple** › **Configure** › escolha o app
-   `br.com.pulodogatoead.controlefreelas` › Save › Continue › Register.
+   `br.com.pulodogatoead.controlefreelas` (na lista, "XC br com pulodogatoead controlefreelas") › Save › Continue › Register.
 3. **Download**. O arquivo `AuthKey_XXXXXXXXXX.p8` só pode ser baixado uma vez: guarde uma cópia fora do
    repositório e não mude o nome dele.
 4. Crie um arquivo de texto `apple-equipe.txt` só com o **Team ID** (em Membership details, na mesma conta).
