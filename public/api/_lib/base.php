@@ -202,6 +202,9 @@ function cf_migrar(PDO $db): void
     if ($versao < 9) {
         cf_migrar_v9($db); // bloquear e denunciar pessoas (pessoas.php)
     }
+    if ($versao < 10) {
+        cf_migrar_v10($db); // entrar com a Apple (apple.php)
+    }
 }
 
 // Versão 8: o registro profissional (DRT, hoje SRTE) de artistas, técnicos em espetáculos de diversões e
@@ -676,6 +679,10 @@ function cf_usuario_publico(array $u): array
         'foto' => $u['foto'],
         'papel' => $u['papel'],
         'admin' => $u['papel'] === 'admin',
+        // Por onde esta conta entra, e se a pessoa escolheu ocultar o e-mail na Apple
+        'google' => strpos($u['google_sub'], 'apple:') !== 0,
+        'apple' => !empty($u['apple_sub']),
+        'email_oculto' => !empty($u['email_oculto']),
     ];
 }
 

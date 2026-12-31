@@ -6,6 +6,8 @@
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createHash, generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -22,8 +24,46 @@ writeFileSync(join(dados, 'patrocinadores.json'), JSON.stringify({ versao: 1, pa
     { id: 'locadora', nome: 'Locadora Palco', cota: 'apoio', areas: 'todas' },
 ] }));
 
+// Uma Apple de mentira, com chaves próprias: publica as chaves, troca o código e desfaz a ligação
+const apple = { chaves: generateKeyPairSync('rsa', { modulusLength: 2048 }), app: generateKeyPairSync('ec', { namedCurve: 'P-256' }), pedidos: [], leituras: 0, dono: '', revogar: 200 };
+const b64 = (v) => Buffer.from(typeof v === 'string' || Buffer.isBuffer(v) ? v : JSON.stringify(v)).toString('base64url');
+const senhaDoAppConfere = (jwt) => {
+    const [c, d, a] = String(jwt).split('.');
+    const dados = JSON.parse(Buffer.from(d, 'base64url'));
+    return JSON.parse(Buffer.from(c, 'base64url')).kid === 'TESTE12345' && dados.iss === 'EQUIPE1234' && dados.sub === 'br.com.pulodogatoead.controlefreelas'
+        && dados.aud === 'https://appleid.apple.com' && verify('sha256', Buffer.from(`${c}.${d}`), { key: apple.app.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(a, 'base64url'));
+};
+const servidorApple = createServer((pedido, resposta) => {
+    let corpo = '';
+    pedido.on('data', p => { corpo += p; });
+    pedido.on('end', () => {
+        const responder = (status, dados) => { resposta.writeHead(status, { 'Content-Type': 'application/json' }); resposta.end(JSON.stringify(dados)); };
+        if (pedido.url === '/auth/keys') {
+            apple.leituras++;
+            return responder(200, { keys: [{ ...apple.chaves.publicKey.export({ format: 'jwk' }), kid: 'CHAVE1', alg: 'RS256', use: 'sig' }] });
+        }
+        const campos = Object.fromEntries(new URLSearchParams(corpo));
+        const confere = senhaDoAppConfere(campos.client_secret);
+        apple.pedidos.push({ rota: pedido.url, ...campos, senha: confere });
+        if (!confere) return responder(400, { error: 'invalid_client' });
+        if (pedido.url === '/auth/token') return responder(200, { refresh_token: `renova-${campos.code}`, id_token: `${b64({})}.${b64({ sub: apple.dono })}.x` });
+        return responder(apple.revogar, {});
+    });
+});
+await new Promise(pronto => servidorApple.listen(8652, '127.0.0.1', pronto));
+
+// Comprovante como o que a Apple entrega ao app
+const comprovante = (dados = {}, { chave = apple.chaves.privateKey, kid = 'CHAVE1', nonce = randomBytes(32).toString('hex') } = {}) => {
+    const agora = Math.floor(Date.now() / 1000);
+    const texto = `${b64({ alg: 'RS256', kid })}.${b64({
+        iss: 'https://appleid.apple.com', aud: 'br.com.pulodogatoead.controlefreelas', iat: agora, exp: agora + 86400,
+        nonce: createHash('sha256').update(nonce).digest('hex'), email_verified: true, ...dados,
+    })}`;
+    return { apple_token: `${texto}.${b64(sign('sha256', Buffer.from(texto), chave))}`, nonce };
+};
+
 const php = spawn('php', ['-S', `127.0.0.1:${porta}`, '-t', join(raiz, 'public')], {
-    env: { ...process.env, CF_DEV_LOGIN: '1', CF_DADOS: dados, CF_PATROCINADORES: join(dados, 'patrocinadores.json') },
+    env: { ...process.env, CF_DEV_LOGIN: '1', CF_DADOS: dados, CF_PATROCINADORES: join(dados, 'patrocinadores.json'), CF_APPLE_TESTE: 'http://127.0.0.1:8652' },
     stdio: ['ignore', 'ignore', 'pipe'],
 });
 let logPhp = '';
@@ -737,6 +777,69 @@ try {
     r = await chamar('admin/resumo', { token: admin.token });
     confere('excluir apaga perfil e vínculos', r.usuarios === 4 && r.na_rede === 1 && r.contatos === 0, JSON.stringify(r));
 
+    // ---- entrar com a Apple
+    confere('sem a chave da Apple o app não mostra o botão', (await chamar('estado')).apple === false);
+    writeFileSync(join(dados, 'apple-equipe.txt'), 'EQUIPE1234\n');
+    writeFileSync(join(dados, 'AuthKey_TESTE12345.p8'), apple.app.privateKey.export({ type: 'pkcs8', format: 'pem' }));
+    confere('com a chave da Apple, estado avisa o app', (await chamar('estado')).apple === true);
+    const entrarApple = (dadosDoToken, extra = {}, opcoes = {}) => chamar('entrar', { corpo: { ...comprovante(dadosDoToken, opcoes), ...extra } });
+    const agoraS = Math.floor(Date.now() / 1000);
+    const recusado = async (nome, pedido) => { const x = await pedido; confere(`Apple: ${nome} = 401`, x.status === 401 && x.erro === 'apple', JSON.stringify(x)); };
+    const idIvo = '000111.aaaabbbbcccc.0001';
+    await recusado('assinatura de outra chave', entrarApple({ sub: idIvo }, {}, { chave: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey }));
+    await recusado('chave desconhecida', entrarApple({ sub: idIvo }, {}, { kid: 'OUTRA' }));
+    await recusado('comprovante de outro app', entrarApple({ sub: idIvo, aud: 'com.outro.app' }));
+    await recusado('comprovante de outro emissor', entrarApple({ sub: idIvo, iss: 'https://exemplo.com' }));
+    await recusado('comprovante vencido', entrarApple({ sub: idIvo, exp: agoraS - 10 }));
+    await recusado('comprovante antigo', entrarApple({ sub: idIvo, iat: agoraS - 3600 }));
+    await recusado('comprovante de outro pedido', entrarApple({ sub: idIvo }, { nonce: 'a'.repeat(64) }));
+    await recusado('sem assinatura', chamar('entrar', { corpo: { apple_token: `${b64({ alg: 'none' })}.${b64({ sub: idIvo })}.`, nonce: 'a'.repeat(64) } }));
+    confere('as chaves da Apple são lidas uma vez e guardadas', apple.leituras === 1, String(apple.leituras));
+
+    apple.dono = idIvo;
+    const ivo = await entrarApple({ sub: idIvo, email: 'abc123@privaterelay.appleid.com', is_private_email: true }, { nome: 'Ivo Apple', codigo: 'codigo-do-ivo' });
+    confere('Apple: cria a conta com o e-mail oculto', ivo.ok && ivo.novo && ivo.usuario.nome === 'Ivo Apple' && ivo.usuario.apple && !ivo.usuario.google && ivo.usuario.email_oculto && !ivo.usuario.admin, JSON.stringify(ivo));
+    confere('Apple: troca o código com a senha do app', apple.pedidos.length === 1 && apple.pedidos[0].senha && apple.pedidos[0].code === 'codigo-do-ivo', JSON.stringify(apple.pedidos));
+    const ivo2 = await entrarApple({ sub: idIvo });
+    confere('Apple: a segunda vez entra na mesma conta, sem nome nem e-mail', ivo2.ok && !ivo2.novo && ivo2.usuario.id === ivo.usuario.id && ivo2.usuario.nome === 'Ivo Apple' && ivo2.usuario.email_oculto, JSON.stringify(ivo2));
+
+    // o e-mail de encaminhamento da Apple não vai para os contatos (quem escrevesse para ele não chegaria)
+    await chamar('perfil', { token: ivo.token, corpo: { perfil: perfilDe({ nome: 'Ivo Apple', visivel: true, mostrar_email: true, whatsapp: '11988887777' }) } });
+    const gil = await entrar('gil@dev.local', 'Gil');
+    await chamar('perfil', { token: gil.token, corpo: { perfil: perfilDe({ nome: 'Gil', visivel: true, mostrar_email: true }) } });
+    await chamar('contato/pedir', { token: gil.token, corpo: { para: ivo.usuario.id } });
+    const pedidoGil = (await chamar('contatos', { token: ivo.token })).recebidos?.[0];
+    await chamar('contato/responder', { token: ivo.token, corpo: { id: pedidoGil?.contato_id, aceitar: true } });
+    const doGil = (await chamar('contatos', { token: gil.token })).aceitos?.[0];
+    const doIvo = (await chamar('contatos', { token: ivo.token })).aceitos?.[0];
+    confere('e-mail oculto não aparece para o contato', !!doGil && doGil.email === null && doGil.whatsapp === '11988887777', JSON.stringify(doGil));
+    confere('o e-mail de quem não ocultou continua aparecendo', doIvo?.email === 'gil@dev.local', JSON.stringify(doIvo));
+
+    // mesmo e-mail confirmado: é a mesma conta, nos dois sentidos
+    const gilApple = await entrarApple({ sub: '000222.gilgilgil.0002', email: 'Gil@dev.local' });
+    confere('Apple com o e-mail da conta Google entra nela', gilApple.ok && !gilApple.novo && gilApple.usuario.id === gil.usuario.id && gilApple.usuario.google && gilApple.usuario.apple, JSON.stringify(gilApple));
+    const naoConfirmado = await entrarApple({ sub: '000333.naonaonao.0003', email: 'gil@dev.local', email_verified: false });
+    confere('e-mail não confirmado não entra na conta de ninguém', naoConfirmado.ok && naoConfirmado.novo && naoConfirmado.usuario.id !== gil.usuario.id, JSON.stringify(naoConfirmado));
+    const zoe = await entrarApple({ sub: '000444.zoezoezoe.0004', email: 'zoe@dev.local' }, { nome: 'Zoe' });
+    const zoeGoogle = await entrar('zoe@dev.local', 'Zoe G');
+    confere('Google com o e-mail da conta Apple entra nela', zoeGoogle.usuario.id === zoe.usuario.id && zoeGoogle.usuario.google && zoeGoogle.usuario.apple && zoeGoogle.usuario.nome === 'Zoe', JSON.stringify(zoeGoogle));
+    r = await entrarApple({ sub: '000555.admadmadm.0005', email: 'admin@dev.local' });
+    confere('a administração não entra pela Apple', r.status === 403 && r.erro === 'so_google', JSON.stringify(r));
+
+    // excluir desfaz a ligação com a Apple
+    r = await chamar('conta/excluir', { token: ivo.token, corpo: {} });
+    const revogado = apple.pedidos.at(-1);
+    confere('excluir a conta desfaz a ligação com a Apple', r.ok && r.apple_revogada === true && revogado.rota === '/auth/revoke' && revogado.token === 'renova-codigo-do-ivo' && revogado.token_type_hint === 'refresh_token', JSON.stringify([r, revogado]));
+    r = await chamar('conta/excluir', { token: zoe.token, corpo: {} });
+    confere('sem a chave de renovação, avisa que falta desfazer em Ajustes', r.ok && r.apple_revogada === false, JSON.stringify(r));
+    const deNovo = await entrarApple({ sub: idIvo }, { codigo: 'codigo-dois' });
+    apple.revogar = 500;
+    r = await chamar('conta/excluir', { token: deNovo.token, corpo: {} });
+    confere('Apple fora do ar: a conta é excluída assim mesmo', deNovo.novo && r.ok && r.apple_revogada === false && (await chamar('eu', { token: deNovo.token })).status === 401, JSON.stringify(r));
+    r = await chamar('conta/excluir', { token: naoConfirmado.token, corpo: {} });
+    r = await chamar('conta/excluir', { token: (await entrar('hugo@dev.local', 'Hugo')).token, corpo: {} });
+    confere('conta só do Google: nada muda na exclusão', r.ok && r.apple_revogada === undefined, JSON.stringify(r));
+
     // ---- limite de uso
     let ultimo = 200;
     for (let i = 0; i < 8; i++) ultimo = (await chamar('posts/criar', { token: dani.token, corpo: { post: postDe() } })).status;
@@ -749,6 +852,7 @@ try {
     console.error('Erro durante os testes:', erro);
 } finally {
     php.kill();
+    servidorApple.close();
     try { rmSync(dados, { recursive: true, force: true }); } catch { /* pasta temporária */ }
 }
 
