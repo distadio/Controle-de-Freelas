@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useConta } from '../contexts/ContaContext';
 import { useAuth } from '../contexts/AuthContext';
+import { ehIphone } from '../services/nativoService';
 import type { Perfil } from '../services/perfilService';
 
 interface EntrarNaContaProps {
@@ -11,11 +12,13 @@ interface EntrarNaContaProps {
 // Convite para entrar na conta do Mural. Aparece onde a conta é necessária
 // (publicar, ver interessados, Rede de contatos). Quem não quiser, não entra: o resto do app não muda.
 const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
-    const { entrar, entrarComoTeste, entrando, teste, disponivel } = useConta();
-    const { user } = useAuth();
+    const { entrar, entrarApple, appleDisponivel, entrarComoTeste, entrando, teste, disponivel } = useConta();
+    const { user, googleDisponivel } = useAuth();
     const [erro, setErro] = useState<string | null>(null);
+    const [abrindo, setAbrindo] = useState<'Apple' | 'Google'>('Google');
+    const iphone = ehIphone();
 
-    if (!disponivel) {
+    if (!disponivel || (!googleDisponivel && !appleDisponivel)) {
         return (
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-600 text-center">
                 As contas não estão disponíveis agora. Verifique a internet e tente de novo mais tarde.
@@ -38,19 +41,36 @@ const EntrarNaConta: React.FC<EntrarNaContaProps> = ({ motivo, onEntrou }) => {
                     {motivo || 'Com a conta você publica no Mural, vê quem se interessou e faz contatos na rede.'}
                 </p>
             </div>
-            <button
+            {/* No iPhone a Apple vem primeiro e com o mesmo destaque (App Store, regra 4.8) */}
+            {appleDisponivel && (
+                <button
+                    type="button"
+                    onClick={() => { setAbrindo('Apple'); tentar(entrarApple); }}
+                    disabled={entrando}
+                    data-dica="Entra na sua conta do app com a Conta Apple deste iPhone. Você pode ocultar o seu e-mail."
+                    className="w-full bg-black text-white border border-black dark:border-white/40 py-3 rounded-lg font-semibold disabled:opacity-60"
+                >
+                    {entrando && abrindo === 'Apple' ? 'Abrindo a Apple...' : <><span className="font-[system-ui] mr-1.5" aria-hidden="true">{'\uF8FF'}</span>Continuar com a Apple</>}
+                </button>
+            )}
+            {googleDisponivel && <button
                 type="button"
-                onClick={() => tentar(() => entrar(user?.email))}
+                onClick={() => { setAbrindo('Google'); tentar(() => entrar(user?.email)); }}
                 disabled={entrando}
                 data-dica="Abre o login do Google uma vez só: entra na sua conta do app e já liga o backup no seu Google Drive."
                 className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold disabled:opacity-60"
             >
-                {entrando ? 'Abrindo o Google...' : 'Entrar com Google'}
-            </button>
+                {entrando && abrindo === 'Google' ? 'Abrindo o Google...' : iphone ? 'Continuar com o Google' : 'Entrar com Google'}
+            </button>}
             <ul className="text-xs text-gray-600 space-y-1">
                 <li>✓ Seu perfil (nome, cidade, áreas e funções) fica guardado no servidor do app.</li>
                 <li>✓ Seus freelas, valores e clientes <strong>não saem do seu aparelho</strong>.</li>
-                <li>✓ Um login só: o mesmo acesso liga o backup no seu Google Drive e a sua agenda.</li>
+                {iphone ? (
+                    <>
+                        {appleDisponivel && <li>✓ Com a Apple, você pode ocultar o seu e-mail.</li>}
+                        {googleDisponivel && <li>✓ Com o Google, o mesmo acesso liga o backup no seu Google Drive e a sua Google Agenda.{appleDisponivel ? ' Com a Apple, esses dois ficam desligados até você conectar o Google.' : ''}</li>}
+                    </>
+                ) : <li>✓ Um login só: o mesmo acesso liga o backup no seu Google Drive e a sua agenda.</li>}
                 <li>✓ Este aparelho lembra do seu login, para você não entrar de novo a cada visita.</li>
                 <li>✓ Você pode sair ou excluir a conta quando quiser, em Meu perfil.</li>
             </ul>

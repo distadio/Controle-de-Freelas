@@ -180,6 +180,7 @@ const MuralModal: React.FC<MuralModalProps> = ({
                                 salvo={salvos.includes(p.id)}
                                 interessado={interesses.includes(p.id) || mural.meusInteresses.includes(p.id)}
                                 usuarioId={conta.usuario?.id || null}
+                                emailOculto={!!conta.usuario?.email_oculto}
                                 onEntrar={onEntrar}
                                 onAbrirPerfil={onAbrirPerfil}
                                 onMeusPosts={onMeusPosts}
@@ -231,7 +232,8 @@ const CartaoPost: React.FC<{
     onAbrirPerfil: () => void;
     onMeusPosts: () => void;
     onOcultarAutor: () => void;
-}> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast, usuarioId, onEntrar, onAbrirPerfil, onMeusPosts, onOcultarAutor }) => {
+    emailOculto: boolean; // a conta entrou pela Apple com o e-mail oculto: não há e-mail para mostrar
+}> = ({ post, perfil, salvo, interessado, naAgenda, onSalvar, onInteresse, onAgenda, showToast, usuarioId, onEntrar, onAbrirPerfil, onMeusPosts, onOcultarAutor, emailOculto }) => {
     const [aberto, setAberto] = useState(false);
     const [verComentarios, setVerComentarios] = useState(false);
     const [totalComentarios, setTotalComentarios] = useState(post.comentarios || 0);
@@ -424,10 +426,10 @@ const CartaoPost: React.FC<{
                                         Incluir meu WhatsApp
                                     </label>
                                 )}
-                                <label data-dica="Marcado, o anunciante vê o e-mail da sua conta para responder você." className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
+                                {!emailOculto && <label data-dica="Marcado, o anunciante vê o e-mail da sua conta para responder você." className="flex items-center gap-2 text-xs text-gray-800 cursor-pointer">
                                     <input type="checkbox" checked={comEmail} onChange={(e) => setComEmail(e.target.checked)} className="h-4 w-4 rounded text-green-600" />
                                     Incluir o e-mail da minha conta
-                                </label>
+                                </label>}
                             </div>
                         )}
                         <div className="grid grid-cols-2 gap-2">

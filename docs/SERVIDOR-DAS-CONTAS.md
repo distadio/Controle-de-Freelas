@@ -29,7 +29,8 @@ de `estado` diz onde ele ficou:
 
 ## O que vai e o que não vai para o servidor
 
-**Vai:** nome, e-mail e foto da Conta Google de quem entra; o perfil (tipo, nome, cidade,
+**Vai:** nome, e-mail e foto da Conta Google de quem entra (pela Apple, só nome e e-mail, que pode ser
+um endereço oculto); o perfil (tipo, nome, cidade,
 estado, áreas, funções, apresentação, WhatsApp); os posts; os comentários; os interesses; as
 denúncias; os pedidos e contatos da rede; os trabalhos combinados pelo app (o que foi combinado,
 a situação, a cobrança) e as avaliações.
@@ -41,7 +42,7 @@ no aparelho e no Google Drive da própria pessoa.
 
 | Papel | Como vira | O que pode |
 |---|---|---|
-| Usuário | Entrando com o Google | Registrar interesse, denunciar e bloquear, usar a Rede |
+| Usuário | Entrando com o Google ou, no iPhone, com a Apple | Registrar interesse, denunciar e bloquear, usar a Rede |
 | Parceiro | Marcando "Parceiro" no perfil | Publicar (o post entra em revisão) |
 | Parceiro verificado ✓ | Você marca em Admin › Contas | Publicar direto, inclusive para todas as áreas |
 | Admin | A conta do dono do app (reconhecida pelo e-mail) | Aprovar, recusar, apagar posts, ver denúncias, verificar e bloquear contas |
@@ -88,7 +89,33 @@ printf '%s' 'email@exemplo.com' | shasum -a 256
   (rota `patro/pedido`): só PNG, JPG ou WebP conferidos de verdade, logo até 1 MB e arte até
   2 MB, guardados em `dados-controle-freelas/pedidos/`; 5 pedidos por dia por visitante e um
   campo escondido que pega robôs. Só o Admin vê, responde, arquiva e apaga.
-- **Excluir conta.** Apaga na hora o perfil, os posts, os interesses e os contatos da pessoa.
+- **Excluir conta.** Apaga na hora o perfil, os posts, os interesses e os contatos da pessoa. Se ela
+  entrou com a Apple, o servidor também desfaz a ligação na Apple.
+- **E-mail oculto.** Quem escolhe "Ocultar meu e-mail" na Apple tem um endereço de encaminhamento. Ele
+  não aparece para contatos nem para anunciantes.
+
+## Entrar com a Apple (versão 10 do banco)
+
+Arquivo `public/api/_lib/apple.php`. Só o app de iPhone usa. O servidor confere a assinatura do
+comprovante com as chaves públicas da Apple, se ele foi feito para este app e se é daquele pedido.
+
+O botão da Apple **só aparece no app depois que a chave é posta no servidor**. São dois arquivos, na
+pasta `dados-controle-freelas/` (a mesma do banco, uma acima de `public_html`), nunca no repositório:
+
+| Arquivo | O que é |
+|---|---|
+| `AuthKey_XXXXXXXXXX.p8` | A chave "Sign in with Apple", com o nome que veio da Apple. Ela só pode ser baixada uma vez |
+| `apple-equipe.txt` | Só o Team ID da conta de desenvolvedor (10 letras e números) |
+
+Para conferir, abra `estado`: com os dois no lugar, a resposta traz `"apple": true`. O passo a passo para
+criar a chave está em [LOJAS.md](LOJAS.md), na parte do iPhone.
+
+**A mesma pessoa pelos dois logins.** Google e Apple com o mesmo e-mail confirmado caem na mesma conta.
+Com o e-mail oculto isso não é possível: viram duas contas. A conta de Admin só entra pelo Google.
+
+**O que fica guardado:** o código da pessoa na Apple e uma autorização usada só para desfazer a ligação
+quando a conta é excluída. As três colunas novas (`apple_sub`, `apple_renovacao`, `email_oculto`) são
+criadas sozinhas na primeira chamada depois da publicação; nada do que existe muda.
 
 ## Cópia de segurança
 
@@ -131,6 +158,7 @@ O banco de teste fica em `.dados-dev/` (fora do git); apagar a pasta zera tudo.
 | `estado` responde `"ativo": false` e `"sqlite": true` | O servidor não conseguiu criar a pasta do banco. Crie à mão a pasta `dados-controle-freelas` uma pasta acima de `public_html`, com permissão de escrita |
 | `"local": 2` | O banco ficou dentro da pasta do site. Crie a pasta acima (linha anterior), mova o `dados.sqlite` para ela e apague a antiga |
 | "Não foi possível confirmar sua conta do Google" | A hospedagem não conseguiu falar com o Google. Costuma ser passageiro; se persistir, ver se o PHP tem a extensão `curl` |
+| O app do iPhone não mostra "Continuar com a Apple" | `estado` responde `"apple": false`: falta um dos dois arquivos, o Team ID está errado ou o nome da chave foi mudado |
 | A página `estado` não abre (erro 404 ou 500) | A publicação falhou ou o PHP está desligado para o domínio. Conferir a última execução em GitHub › Actions |
 
 ## O que fica para a fase 4

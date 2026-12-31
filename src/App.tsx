@@ -14,7 +14,7 @@ import { CHAVE_FAVORITOS, Favorito } from './services/favoritoService';
 import { CHAVE_NOTAS_CONTRATANTES, NotasContratante } from './services/contratanteService';
 import type { ClienteCobranca } from './services/invoiceService';
 import { brl } from './services/formatoService';
-import { ehNativo, agendarNoAparelho } from './services/nativoService';
+import { ehNativo, ehIphone, agendarNoAparelho } from './services/nativoService';
 import { aReceberDe, aoReabrir, aplicarBaixa, desfazerBaixa, quitarPorAntiguidade } from './services/recebimentoService';
 import { desfazerRecebimentos, moverFreelas } from './services/invoiceRecebimentoService';
 import SplashScreen from './components/SplashScreen';
@@ -51,6 +51,8 @@ import { BaixaContratante, CHAVE_BAIXAS_CONTRATANTES } from './services/contrata
 import ContratantesModal from './components/modals/ContratantesModal';
 import TrabalhosModal from './components/modals/TrabalhosModal';
 import BaseModal from './components/modals/BaseModal';
+import AvisoAppleModal from './components/modals/AvisoAppleModal';
+import EntrarNaConta from './components/EntrarNaConta';
 import EventosModal from './components/modals/EventosModal';
 import CaixaModal from './components/modals/CaixaModal';
 import { CustoFixo, GastoAvulso, CHAVE_CUSTOS_FIXOS, CHAVE_GASTOS_AVULSOS, CHAVE_META_CAIXA } from './services/caixaService';
@@ -173,7 +175,8 @@ const App: React.FC = () => {
     const [meiInfo, setMeiInfo] = useState({ total: 0, limit: 6750, totalAno: 0, limiteAnual: 81000 });
     // Lembrado no aparelho: o aviso de cada mês aparece uma vez, não a cada abertura do app
     const [meiPopupShown, setMeiPopupShown] = useLocalStorage<Record<string, boolean>>('controle_freelas_mei_avisos', {});
-    const { user, isLoggedIn, signIn, signOut } = useAuth();
+    const { user, isLoggedIn, googleDisponivel, signIn, signOut } = useAuth();
+    const [mostrarEntrar, setMostrarEntrar] = useState(false); // iPhone: escolher entre a Apple e o Google
     const [isSyncing, setIsSyncing] = useState(false);
     // Aviso, uma vez por aparelho, de que o login do Google fica lembrado aqui
     const [avisoLoginLembrado, setAvisoLoginLembrado] = useLocalStorage<boolean>('controle_freelas_aviso_login_lembrado', false);
@@ -877,6 +880,10 @@ const App: React.FC = () => {
     const handleSyncGoogleCalendar = useCallback(async () => {
         if (isSyncing) return;
 
+        if (!isLoggedIn && conta.usuario?.apple) {
+            conta.setAvisoApple(true); // entrou pela Apple: explica que a agenda é do Google, com o botão para conectar
+            return;
+        }
         if (!isLoggedIn) {
             showToast('Faça login com Google para sincronizar.', 'error');
             signIn();
@@ -886,9 +893,9 @@ const App: React.FC = () => {
         setIsSyncing(true);
         showToast('Sincronizando com Google Agenda...', 'success');
         try {
-            const conta = user?.email || emailGoogleLembrado() || '';
-            const calendarId = await findOrCreateCalendar(agendasGoogle[conta]);
-            if (agendasGoogle[conta] !== calendarId) setAgendasGoogle({ ...agendasGoogle, [conta]: calendarId });
+            const emailGoogle = user?.email || emailGoogleLembrado() || '';
+            const calendarId = await findOrCreateCalendar(agendasGoogle[emailGoogle]);
+            if (agendasGoogle[emailGoogle] !== calendarId) setAgendasGoogle({ ...agendasGoogle, [emailGoogle]: calendarId });
 
             // Compromissos do Mural (cursos, workshops) também vão para a agenda do Google
             const r = await sincronizarAgenda(calendarId, freelas, compromissos);
@@ -912,7 +919,7 @@ const App: React.FC = () => {
         } finally {
             setIsSyncing(false);
         }
-    }, [isLoggedIn, signIn, showToast, freelas, setFreelas, isSyncing, compromissos, setCompromissos, user, agendasGoogle, setAgendasGoogle]);
+    }, [isLoggedIn, signIn, showToast, freelas, setFreelas, isSyncing, compromissos, setCompromissos, user, agendasGoogle, setAgendasGoogle, conta]);
 
     useEffect(() => {
         if (activeModal === 'syncGoogle') {
@@ -945,6 +952,9 @@ const App: React.FC = () => {
     if (showSplash) {
         return <SplashScreen onStart={() => setShowSplash(false)} />;
     }
+
+    // iPhone: quem entrou pela Apple e não conectou o Google aparece no topo com a conta do app
+    const contaApple = ehIphone() && !isLoggedIn && conta.usuario?.apple ? conta.usuario : null;
 
     const modals = (
       <>
@@ -1099,14 +1109,30 @@ const App: React.FC = () => {
             <BaseModal isOpen={true} onClose={() => setMostrarAvisoLogin(false)} title="Login lembrado" titleIcon="🔐" compacto applyPhoneAspectRatio={false}>
                 <div className="p-5 space-y-3">
                     <p className="text-sm text-gray-800">Você entrou{user?.email ? <> como <strong>{user.email}</strong></> : ''}. <strong>Este aparelho vai lembrar do seu login</strong>: nas próximas visitas o app já abre conectado, sem pedir sua conta de novo.</p>
-                    <ul className="text-xs text-gray-600 space-y-1">
+                    {ehIphone() ? <p className="text-xs text-gray-600">O login fica guardado só neste iPhone. Para sair, toque na sua foto no topo e em <strong>Sair</strong>.</p> : <ul className="text-xs text-gray-600 space-y-1">
                         <li>• De tempos em tempos o Google confirma o acesso: uma janelinha abre e fecha sozinha no seu primeiro toque.</li>
                         <li>• O login fica guardado só neste navegador. Se você limpar os dados do navegador, entra de novo uma vez.</li>
                         <li>• Em computador de outra pessoa, toque na sua foto no topo e em <strong>Sair</strong> ao terminar.</li>
-                    </ul>
+                    </ul>}
                     <button type="button" onClick={() => setMostrarAvisoLogin(false)} data-dica="Fecha este aviso. Ele aparece só uma vez neste aparelho." className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-lg font-semibold">Entendi</button>
                 </div>
             </BaseModal>
+        )}
+
+        {mostrarEntrar && (
+            <BaseModal isOpen={true} onClose={() => setMostrarEntrar(false)} title="Entrar" titleIcon="👤" compacto applyPhoneAspectRatio={false}>
+                <div className="p-4"><EntrarNaConta onEntrou={() => setMostrarEntrar(false)} /></div>
+            </BaseModal>
+        )}
+
+        {conta.avisoApple && (
+            <AvisoAppleModal
+                onClose={() => conta.setAvisoApple(false)}
+                emailOculto={!!conta.usuario?.email_oculto}
+                googleDisponivel={googleDisponivel}
+                onConectarGoogle={() => { conta.setAvisoApple(false); signIn(); }}
+                onAbrirBackup={() => { conta.setAvisoApple(false); setActiveModal('backup'); }}
+            />
         )}
 
         <PrivacyPolicyModal
@@ -1336,10 +1362,10 @@ const App: React.FC = () => {
                     muralNovos={muralNovos + totalAvisos}
                     theme={theme}
                     onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                    user={user}
-                    isLoggedIn={isLoggedIn}
-                    onLoginClick={signIn}
-                    onLogoutClick={signOut}
+                    user={user || (contaApple ? { name: contaApple.nome || 'Conta Apple', email: 'Conta Apple', picture: '' } : null)}
+                    isLoggedIn={isLoggedIn || !!contaApple}
+                    onLoginClick={ehIphone() && !conta.usuario ? () => setMostrarEntrar(true) : signIn}
+                    onLogoutClick={isLoggedIn ? signOut : () => { void conta.sair(); }}
                 />
                 <main className="flex-1 overflow-y-auto pb-24 dex:grid dex:grid-cols-[minmax(0,40rem)_minmax(0,40rem)] dex:justify-center dex:content-start dex:items-start dex:gap-x-6" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
                     {showTodayBanner && (
@@ -1442,7 +1468,7 @@ const App: React.FC = () => {
                     meiPopupShown={meiPopupShown}
                     setMeiPopupShown={setMeiPopupShown}
                 />
-                <FAB ocultar={conta.disponivel ? [] : ['rede', 'trabalhos', 'eventos']} onMenuClick={(action) => {
+                <FAB ocultar={[...(conta.disponivel ? [] : ['rede', 'trabalhos', 'eventos']), ...(googleDisponivel ? [] : ['syncGoogle'])]} onMenuClick={(action) => {
                     if (action === 'feedback') {
                         const texto = encodeURIComponent('Olá! Tenho um feedback sobre o app Controle & Freela: ');
                         window.open(`https://wa.me/5511995700408?text=${texto}`, '_blank', 'noopener');

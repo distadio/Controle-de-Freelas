@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { GoogleUser } from '../types';
 import FotoDaConta from './FotoDaConta';
+import { ehIphone } from '../services/nativoService';
 
 interface HeaderProps {
     currentDate: Date;
@@ -81,7 +82,7 @@ const Header: React.FC<HeaderProps> = ({ currentDate, onPrevMonth, onNextMonth, 
                     </svg>
                 </button>
                  <div className="relative">
-                    <button onClick={handleProfileClick} onBlur={() => setTimeout(() => setShowLogout(false), 200)} className="p-1 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70" data-dica={isLoggedIn ? 'Mostra sua conta e a opção de sair.' : 'Entra com sua conta Google para guardar seus dados.'}>
+                    <button onClick={handleProfileClick} onBlur={() => setTimeout(() => setShowLogout(false), 200)} className="p-1 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#ffbf05]/70" data-dica={isLoggedIn ? 'Mostra sua conta e a opção de sair.' : ehIphone() ? 'Entra com a Apple ou o Google.' : 'Entra com sua conta Google para guardar seus dados.'}>
                        {isLoggedIn && user ? (
                            <FotoDaConta foto={user.picture} nome={user.name} tamanho="w-7 h-7" letra="text-[11px]" />
                        ) : (

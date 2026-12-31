@@ -66,7 +66,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     {activeTab === 'privacy' ? (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Política de Privacidade</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 29 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 31 de dezembro de 2026</p>
 
                             <p className="text-sm text-gray-700 mb-4">
                                 Esta Política de Privacidade descreve como o <strong>Pulo do Gato EAD</strong> ("nós", "nosso" ou "aplicativo"), uma empresa dedicada à gestão de agendas para freelancers, coleta, usa, armazena e protege as informações pessoais dos usuários ("você" ou "usuário") do nosso aplicativo de controle de freelas.
@@ -95,11 +95,12 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.3 Conta do Mural do Freela e Rede de Contatos (opcional)</h3>
                             <p className="text-sm text-gray-700 mb-2">
-                                O uso da conta é opcional. Sem ela, o aplicativo funciona normalmente e nada do que está descrito nesta seção é enviado ao nosso servidor. Ao entrar na conta com o Google, guardamos no nosso servidor:
+                                O uso da conta é opcional. Sem ela, o aplicativo funciona normalmente e nada do que está descrito nesta seção é enviado ao nosso servidor. Ao entrar na conta com o Google ou com a Apple, guardamos no nosso servidor:
                             </p>
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
                                 <li><strong>Identificação da conta:</strong> nome, e-mail e foto da sua Conta Google, usados para reconhecer você. Não recebemos sua senha. O aplicativo usa um login só: o mesmo acesso do Google entra na conta e liga, no seu aparelho, o backup no seu Google Drive e a sua Google Agenda. Nosso servidor usa esse acesso apenas no momento do login, para confirmar quem você é; ele não o guarda e não lê seu Drive nem sua Agenda</li>
-            <li><strong>Login lembrado no aparelho:</strong> para você não precisar entrar a cada visita, o navegador guarda o seu e-mail do Google e uma chave de acesso temporária (válida por cerca de uma hora e renovada quando você volta a usar o aplicativo). Esses dados ficam só no seu aparelho e são apagados quando você toca em Sair. Em um computador compartilhado, saia ao terminar</li>
+                                <li><strong>Entrar com a Apple (no iPhone):</strong> recebemos da Apple um código que identifica a sua conta, o seu e-mail e, se você informar, o seu nome. Se você escolher ocultar o e-mail, recebemos um endereço criado pela Apple e não o mostramos a outras pessoas. Guardamos também uma autorização da Apple, usada só para desfazer essa ligação quando você exclui a conta. O login da Apple não abre o Google Drive nem a Google Agenda: o backup na nuvem e a agenda só ligam se você conectar também o Google</li>
+            <li><strong>Login lembrado no aparelho:</strong> para você não precisar entrar a cada visita, o navegador guarda o seu e-mail do Google e uma chave de acesso temporária (válida por cerca de uma hora e renovada quando você volta a usar o aplicativo). Esses dados ficam só no seu aparelho e são apagados quando você toca em Sair. No login com a Apple, fica no aparelho só o código que identifica a sua conta. Em um computador compartilhado, saia ao terminar</li>
                                 <li><strong>Perfil:</strong> tipo de perfil (Freela ou Parceiro), nome, cidade e estado, áreas de atuação, funções, texto de apresentação e, se você informar, o WhatsApp, o LinkedIn e o Instagram</li>
                                 <li><strong>O que você publica:</strong> os posts que você enviar ao Mural (texto, datas, local e os contatos que você colocar no post), que passam por moderação e ficam visíveis aos usuários das áreas escolhidas</li>
                                 <li><strong>Interesses:</strong> ao tocar em "Tenho interesse" em um post publicado pelo aplicativo, o anunciante recebe seu nome, sua cidade, a mensagem que você escreveu e os contatos que você escolher incluir</li>
@@ -120,7 +121,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                                 A administração do aplicativo pode ver o e-mail das contas para moderar posts e denúncias. Para limitar abusos, o servidor conta pedidos por um identificador derivado do endereço IP, que muda a cada dia e não permite identificar você. Para o autor de um post saber o alcance, contamos quantas vezes o post foi aberto no Mural, sem registrar quem abriu.
                             </p>
                             <p className="text-sm text-gray-700 mb-4">
-                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados, avaliações, eventos, escalas e ocorrências que você registrou são apagados do servidor na hora. Sem o aplicativo, faça o mesmo em pulodogatoead.com.br/app/excluir-conta.html. Se um contratante anotou uma ocorrência sobre um trabalho seu, o nome que ele anotou continua no registro particular dele.
+                                Você pode sair ou excluir a conta a qualquer momento em <strong>Meu perfil › Excluir minha conta</strong>: perfil, posts, comentários, interesses, contatos, trabalhos combinados, avaliações, eventos, escalas e ocorrências que você registrou são apagados do servidor na hora, e a ligação com a Apple, se houver, é desfeita. Sem o aplicativo, faça o mesmo em pulodogatoead.com.br/app/excluir-conta.html. Se um contratante anotou uma ocorrência sobre um trabalho seu, o nome que ele anotou continua no registro particular dele.
                             </p>
 
                             <h3 className="text-base font-semibold mt-4 mb-2">1.4 Patrocinadores na tela de abertura</h3>
@@ -196,7 +197,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
 
                             <h2 className="text-lg font-bold mt-6 mb-3">8. Links para Sites de Terceiros</h2>
                             <p className="text-sm text-gray-700 mb-4">
-                                Nosso aplicativo integra com serviços do Google (Drive e Agenda). Não nos responsabilizamos pelas práticas de privacidade desses serviços, mas garantimos que todas as integrações utilizam as APIs oficiais e protocolos seguros. Recomendamos que você leia as políticas de privacidade do Google em policies.google.com/privacy.
+                                Nosso aplicativo integra com serviços do Google (Drive e Agenda). Não nos responsabilizamos pelas práticas de privacidade desses serviços, mas garantimos que todas as integrações utilizam as APIs oficiais e protocolos seguros. Recomendamos que você leia as políticas de privacidade do Google em policies.google.com/privacy e, se entrar com a Apple, a dela em apple.com/legal/privacy.
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">9. Proteção de Dados de Menores</h2>
@@ -234,7 +235,7 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                     ) : (
                         <div className="prose prose-sm max-w-none">
                             <h1 className="text-xl font-bold mb-4">Termos de Uso</h1>
-                            <p className="text-xs text-gray-600 mb-6">Última atualização: 29 de dezembro de 2026</p>
+                            <p className="text-xs text-gray-600 mb-6">Última atualização: 31 de dezembro de 2026</p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">1. Aceitação dos Termos</h2>
                             <p className="text-sm text-gray-700 mb-4">
@@ -254,9 +255,9 @@ const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, mode = 
                             </p>
 
                             <h2 className="text-lg font-bold mt-6 mb-3">3. Conta, Acesso e Responsabilidades do Usuário</h2>
-                            <p className="text-sm text-gray-700 mb-2">Para utilizar o Aplicativo, você poderá se autenticar utilizando sua conta Google. Você é responsável por:</p>
+                            <p className="text-sm text-gray-700 mb-2">Para utilizar o Aplicativo, você poderá se autenticar utilizando sua conta Google ou, no iPhone, sua Conta Apple. Você é responsável por:</p>
                             <ul className="list-disc pl-5 mb-4 text-sm text-gray-700 space-y-1">
-                                <li>Manter a confidencialidade de suas credenciais de acesso à conta Google</li>
+                                <li>Manter a confidencialidade de suas credenciais de acesso à conta Google ou à Conta Apple</li>
                                 <li>Garantir que as informações fornecidas sejam verdadeiras, completas e atualizadas</li>
                                 <li>Utilizar o Aplicativo apenas para fins lícitos e em conformidade com estes Termos</li>
                             </ul>

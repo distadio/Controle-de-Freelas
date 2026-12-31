@@ -1,5 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode, useCallback } from 'react';
 import { GoogleUser } from '../types';
+import { ehIphone } from '../services/nativoService';
+import { googleDisponivelAqui } from '../services/loginIphone';
 import { initGoogleClient, signIn as googleSignIn, signOut as googleSignOut, lembrarEmailGoogle, esquecerSessaoGoogle, EVENTO_GOOGLE_CONECTADO } from '../services/googleService';
 
 declare const gapi: any;
@@ -8,6 +10,7 @@ interface AuthContextType {
     isLoggedIn: boolean;
     user: GoogleUser | null;
     isLoading: boolean;
+    googleDisponivel: boolean; // false só no iPhone sem o ID do Google: o backup na nuvem e a agenda ficam escondidos
     signIn: () => void;
     signOut: () => void;
 }
@@ -18,6 +21,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [user, setUser] = useState<GoogleUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [googleDisponivel, setGoogleDisponivel] = useState(!ehIphone());
 
     const handleAuthChange = useCallback(async (tokenResponse: any) => {
         setIsLoading(true);
@@ -62,8 +66,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 .catch((error) => console.warn('Google indisponível no momento (sem internet?):', error))
                 .finally(() => { if (ativo) setIsLoading(false); });
         };
-        preparar();
-        window.addEventListener('online', preparar);
+        const comecar = () => {
+            if (!ativo) return;
+            preparar();
+            window.addEventListener('online', preparar);
+        };
+        if (ehIphone()) {
+            googleDisponivelAqui().then((sim) => {
+                if (!ativo) return;
+                setGoogleDisponivel(sim);
+                if (sim) comecar();
+                else setIsLoading(false);
+            });
+        } else {
+            comecar();
+        }
         return () => {
             ativo = false;
             window.removeEventListener('online', preparar);
@@ -83,7 +100,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
 
     return (
-        <AuthContext.Provider value={{ isLoggedIn, user, isLoading, signIn: handleSignIn, signOut: handleSignOut }}>
+        <AuthContext.Provider value={{ isLoggedIn, user, isLoading, googleDisponivel, signIn: handleSignIn, signOut: handleSignOut }}>
             {children}
         </AuthContext.Provider>
     );

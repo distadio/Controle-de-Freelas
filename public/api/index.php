@@ -10,6 +10,7 @@ require __DIR__ . '/_lib/base.php';
 require __DIR__ . '/_lib/extras.php';
 require __DIR__ . '/_lib/eventos.php';
 require __DIR__ . '/_lib/pessoas.php';
+require __DIR__ . '/_lib/apple.php';
 
 cf_cors();
 
@@ -115,6 +116,8 @@ function rota_estado(): void
         // Diagnóstico sem expor caminhos: onde os dados ficam (1 = fora da pasta pública) e se há SQLite
         'local' => $pasta ? $pasta[1] : null,
         'sqlite' => cf_tem_sqlite(),
+        // O app de iPhone só mostra "Continuar com a Apple" quando a chave da Apple está no servidor
+        'apple' => cf_apple_config() !== null,
     ]);
 }
 
@@ -125,6 +128,7 @@ function rota_entrar(): void
     cf_limite('entrar:' . cf_visitante(), 120, 3600);
 
     $identidade = null;
+    $apple = false;
     if (cf_dev() && !empty($corpo['dev_email'])) {
         $email = cf_email($corpo['dev_email']);
         if ($email === '') {
@@ -132,6 +136,12 @@ function rota_entrar(): void
         }
         $identidade = ['sub' => 'dev:' . strtolower($email), 'email' => strtolower($email),
             'nome' => cf_linha($corpo['dev_nome'] ?? 'Teste', 80), 'foto' => ''];
+    } elseif (isset($corpo['apple_token'])) {
+        $apple = true;
+        $identidade = cf_apple_identidade($corpo);
+        if ($identidade === null) {
+            cf_erro(401, 'apple', 'Não foi possível confirmar sua conta da Apple. Tente entrar de novo.');
+        }
     } else {
         $token = is_string($corpo['access_token'] ?? null) ? $corpo['access_token'] : '';
         $identidade = cf_google_identidade($token);
@@ -141,32 +151,46 @@ function rota_entrar(): void
     }
 
     $agora = time();
-    $q = $db->prepare('SELECT * FROM usuarios WHERE google_sub = ?');
-    $q->execute([$identidade['sub']]);
-    $u = $q->fetch();
-    $admin = cf_eh_admin_email($identidade['email']);
+    $u = cf_conta_do_login($identidade, $apple);
+    $admin = !$apple && cf_eh_admin_email($identidade['email']); // a administração entra só pelo Google
     $novo = !$u;
     // Login que veio junto com o do backup: entra na conta que já existe, mas não cria uma nova
     if ($novo && !empty($corpo['so_existente'])) {
         cf_erro(404, 'sem_conta', 'Ainda não há conta para este login.');
     }
     if ($novo) {
-        $db->prepare('INSERT INTO usuarios (google_sub, email, nome, foto, papel, criado_em, visto_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$identidade['sub'], $identidade['email'], $identidade['nome'], $identidade['foto'], $admin ? 'admin' : 'usuario', $agora, $agora]);
+        $db->prepare('INSERT INTO usuarios (google_sub, email, nome, foto, papel, criado_em, visto_em, apple_sub, email_oculto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([($apple ? 'apple:' : '') . $identidade['sub'], $identidade['email'], $identidade['nome'], $identidade['foto'], $admin ? 'admin' : 'usuario', $agora, $agora,
+                $apple ? $identidade['sub'] : null, !empty($identidade['oculto']) ? 1 : 0]);
         $id = (int) $db->lastInsertId();
     } else {
         $id = (int) $u['id'];
         if ($u['papel'] === 'bloqueado') {
             cf_erro(403, 'bloqueado', 'Esta conta foi bloqueada pela moderação.');
         }
-        $papel = $u['papel'];
-        if ($admin) {
-            $papel = 'admin';
-        } elseif ($papel === 'admin') {
-            $papel = 'usuario';
+        if ($apple) {
+            // Conta que também tem o Google: e-mail, foto e função continuam os de lá
+            $soApple = strpos($u['google_sub'], 'apple:') === 0;
+            $trocaEmail = $soApple && $identidade['email'] !== '';
+            $db->prepare('UPDATE usuarios SET email = ?, email_oculto = ?, visto_em = ?, nome = CASE WHEN nome = \'\' THEN ? ELSE nome END WHERE id = ?')
+                ->execute([$trocaEmail ? $identidade['email'] : $u['email'], $trocaEmail ? (int) $identidade['oculto'] : (int) $u['email_oculto'], $agora, $identidade['nome'], $id]);
+        } else {
+            $papel = $u['papel'];
+            if ($admin) {
+                $papel = 'admin';
+            } elseif ($papel === 'admin') {
+                $papel = 'usuario';
+            }
+            $db->prepare('UPDATE usuarios SET email = ?, email_oculto = 0, foto = ?, papel = ?, visto_em = ?, nome = CASE WHEN nome = \'\' THEN ? ELSE nome END WHERE id = ?')
+                ->execute([$identidade['email'], $identidade['foto'], $papel, $agora, $identidade['nome'], $id]);
         }
-        $db->prepare('UPDATE usuarios SET email = ?, foto = ?, papel = ?, visto_em = ?, nome = CASE WHEN nome = \'\' THEN ? ELSE nome END WHERE id = ?')
-            ->execute([$identidade['email'], $identidade['foto'], $papel, $agora, $identidade['nome'], $id]);
+    }
+    if ($apple) {
+        // Guarda o que permite desfazer a ligação com a Apple quando a conta for excluída
+        $renovacao = cf_apple_renovacao(is_string($corpo['codigo'] ?? null) ? $corpo['codigo'] : '', $identidade['sub']);
+        if ($renovacao !== '') {
+            $db->prepare('UPDATE usuarios SET apple_renovacao = ? WHERE id = ?')->execute([$renovacao, $id]);
+        }
     }
 
     $token = bin2hex(random_bytes(32));
@@ -301,8 +325,9 @@ function rota_conta_excluir(): void
 {
     $u = cf_usuario();
     // Apaga a conta e tudo o que é dela (perfil, posts, interesses, contatos, sessões)
+    $revogada = cf_apple_revogar($u);
     cf_db()->prepare('DELETE FROM usuarios WHERE id = ?')->execute([$u['id']]);
-    cf_ok();
+    cf_ok($revogada === null ? [] : ['apple_revogada' => $revogada]);
 }
 
 // ================================================================ posts
@@ -602,7 +627,7 @@ function rota_interessados(): void
     if ((int) $post['usuario_id'] !== $u['id'] && !$u['admin']) {
         cf_erro(403, 'nao_e_seu', 'Esse post não é seu.');
     }
-    $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, u.email AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf, pf.linkedin AS p_linkedin, pf.instagram AS p_instagram, pf.drt AS drt, pf.drt_uf AS drt_uf, pf.drt_categoria AS drt_categoria
+    $q = cf_db()->prepare('SELECT i.*, u.nome AS u_nome, CASE WHEN u.email_oculto = 1 THEN \'\' ELSE u.email END AS u_email, pf.nome AS p_nome, pf.cidade AS p_cidade, pf.uf AS p_uf, pf.linkedin AS p_linkedin, pf.instagram AS p_instagram, pf.drt AS drt, pf.drt_uf AS drt_uf, pf.drt_categoria AS drt_categoria
         FROM interesses i JOIN usuarios u ON u.id = i.usuario_id LEFT JOIN perfis pf ON pf.usuario_id = u.id
         WHERE i.post_id = ? AND u.papel != \'bloqueado\'' . cf_sem_bloqueio('i.usuario_id', (int) $post['usuario_id']) . ' ORDER BY i.criado_em DESC LIMIT 500');
     $q->execute([$post['id']]);
@@ -614,7 +639,7 @@ function rota_interessados(): void
             'cidade' => trim(($i['p_cidade'] ?: '') . ($i['p_uf'] ? ', ' . $i['p_uf'] : ''), ', '),
             'mensagem' => $i['mensagem'],
             'whatsapp' => $i['whatsapp'] ?: null,
-            'email' => $i['com_email'] ? $i['u_email'] : null,
+            'email' => $i['com_email'] && $i['u_email'] !== '' ? $i['u_email'] : null,
             // Links públicos do perfil de quem se interessou, para o anunciante conhecer o trabalho da pessoa
             'linkedin' => ($i['p_linkedin'] ?? '') ?: null,
             'instagram' => ($i['p_instagram'] ?? '') ?: null,
@@ -784,7 +809,7 @@ function rota_contatos(): void
 {
     $u = cf_usuario();
     $db = cf_db();
-    $q = $db->prepare('SELECT c.*, pf.*, us.foto, us.papel, us.email AS u_email, us.nome AS u_nome, c.id AS contato_id, c.status AS c_status
+    $q = $db->prepare('SELECT c.*, pf.*, us.foto, us.papel, CASE WHEN us.email_oculto = 1 THEN \'\' ELSE us.email END AS u_email, us.nome AS u_nome, c.id AS contato_id, c.status AS c_status
         FROM contatos c
         JOIN usuarios us ON us.id = CASE WHEN c.de_id = ? THEN c.para_id ELSE c.de_id END
         LEFT JOIN perfis pf ON pf.usuario_id = us.id
@@ -816,7 +841,7 @@ function rota_contatos(): void
         if ($c['c_status'] === 'aceito') {
             // Só depois de aceito cada um vê o contato do outro
             $item['whatsapp'] = ($c['whatsapp'] ?? '') ?: null;
-            $item['email'] = !empty($c['mostrar_email']) ? $c['u_email'] : null;
+            $item['email'] = !empty($c['mostrar_email']) && $c['u_email'] !== '' ? $c['u_email'] : null;
             $aceitos[] = $item;
         } elseif ($c['c_status'] === 'pendente') {
             if ($meu) {

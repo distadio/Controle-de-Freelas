@@ -3,8 +3,10 @@ import type { Perfil } from '../services/perfilService';
 import { pedirTokenCompleto, tokenGoogleValido, EVENTO_GOOGLE_CONECTADO } from '../services/googleService';
 import {
     UsuarioConta, AvisosConta, ErroApi, EVENTO_SESSAO_ENCERRADA,
-    estadoServidor, entrarComGoogle, entrarTeste, sairDaConta, buscarEu, excluirConta, tokenConta, esquecerToken,
+    estadoServidor, entrarComGoogle, entrarComApple, entrarTeste, sairDaConta, buscarEu, excluirConta, tokenConta, esquecerToken,
 } from '../services/contaService';
+import { ehIphone } from '../services/nativoService';
+import { appleFoiDesligada, esquecerApple, pedirLoginApple } from '../services/loginIphone';
 
 // A conta do Mural (opcional). Quem não entra continua usando o app inteiro como sempre:
 // agenda, freelas, relatórios e o Mural para ler. A conta serve para publicar, ver quem se
@@ -25,9 +27,13 @@ interface ContaContextType {
     carregada: boolean; // já sabemos o que o servidor tem desta conta
     entrando: boolean;
     entrar: (dicaEmail?: string) => Promise<ResultadoEntrar>;
+    appleDisponivel: boolean; // iPhone, com o servidor pronto para o login da Apple
+    entrarApple: () => Promise<ResultadoEntrar>;
+    avisoApple: boolean; // acabou de entrar pela Apple: mostrar o que muda (backup e agenda são do Google)
+    setAvisoApple: (mostrar: boolean) => void;
     entrarComoTeste: (email: string, nome: string) => Promise<ResultadoEntrar>;
     sair: () => Promise<void>;
-    excluir: () => Promise<boolean>;
+    excluir: () => Promise<{ ok: boolean; faltaApple?: boolean }>;
     atualizar: () => Promise<void>;
 }
 
@@ -51,6 +57,8 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const [perfilDoServidor, setPerfilDoServidor] = useState<Perfil | null>(null);
     const [entrando, setEntrando] = useState(false);
     const [carregada, setCarregada] = useState(false);
+    const [appleDisponivel, setAppleDisponivel] = useState(false);
+    const [avisoApple, setAvisoApple] = useState(false);
     const ativo = useRef(true);
     const ocupado = useRef(false); // um login em andamento: não começa outro por cima
 
@@ -86,6 +94,7 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 if (!ativo.current) return;
                 setDisponivel(!!e.ativo);
                 setTeste(!!e.dev && import.meta.env.DEV);
+                setAppleDisponivel(ehIphone() && e.apple === true);
                 if (e.ativo) atualizar();
             } catch {
                 if (ativo.current) setDisponivel(false);
@@ -136,6 +145,29 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
     }, [concluir]);
 
+    // iPhone: Entrar com a Apple. Serve só para a conta; o backup e a agenda continuam sendo do Google.
+    const entrarApple = useCallback(async (): Promise<ResultadoEntrar> => {
+        setEntrando(true);
+        ocupado.current = true;
+        try {
+            const r = await pedirLoginApple();
+            if (!r.token) {
+                setEntrando(false);
+                return { ok: false, cancelado: true, mensagem: 'O login da Apple não foi concluído. Tente de novo.' };
+            }
+            const resultado = await concluir(() => entrarComApple({ ...r, token: r.token! }));
+            // Com o Google já conectado neste aparelho, não há nada a explicar
+            if (resultado.ok && !tokenGoogleValido()) setAvisoApple(true);
+            return resultado;
+        } catch (erro) {
+            console.warn('Entrar com a Apple:', erro);
+            setEntrando(false);
+            return { ok: false, mensagem: 'Não foi possível abrir o login da Apple. Confira em Ajustes se há uma Conta Apple neste iPhone e tente de novo.' };
+        } finally {
+            ocupado.current = false;
+        }
+    }, [concluir]);
+
     // Conectou o Google por outro caminho (foto no topo, backup) ou o aparelho lembrou o login:
     // quem já tem conta no app entra nela junto. Quem nunca criou conta continua sem.
     const entrarJunto = useCallback(async (tokenGoogle: string) => {
@@ -169,6 +201,7 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const sair = useCallback(async () => {
         await sairDaConta();
+        esquecerApple();
         setUsuario(null);
         setAvisos(null);
         setPerfilDoServidor(null);
@@ -176,21 +209,33 @@ export const ContaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }, [setUsuario]);
 
     const excluir = useCallback(async () => {
+        let faltaApple = false;
         try {
-            await excluirConta();
+            faltaApple = (await excluirConta()).faltaApple;
         } catch {
-            return false;
+            return { ok: false };
         }
         esquecerToken();
+        esquecerApple();
         setUsuario(null);
         setAvisos(null);
         setPerfilDoServidor(null);
         setCarregada(false);
-        return true;
+        return { ok: true, faltaApple };
     }, [setUsuario]);
 
+    // Quem tira a permissão do app em Ajustes › Conta Apple sai da conta aqui também
+    const usaApple = !!usuario?.apple;
+    useEffect(() => {
+        if (!usaApple || !ehIphone()) return;
+        const conferir = () => { if (document.visibilityState === 'visible') void appleFoiDesligada().then(desligada => { if (desligada && ativo.current) void sair(); }); };
+        conferir();
+        document.addEventListener('visibilitychange', conferir);
+        return () => document.removeEventListener('visibilitychange', conferir);
+    }, [usaApple, sair]);
+
     return (
-        <ContaContext.Provider value={{ disponivel, teste, usuario, avisos, perfilDoServidor, carregada, entrando, entrar, entrarComoTeste, sair, excluir, atualizar }}>
+        <ContaContext.Provider value={{ disponivel, teste, usuario, avisos, perfilDoServidor, carregada, entrando, entrar, appleDisponivel, entrarApple, avisoApple, setAvisoApple, entrarComoTeste, sair, excluir, atualizar }}>
             {children}
         </ContaContext.Provider>
     );

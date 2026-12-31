@@ -21,6 +21,9 @@ export interface UsuarioConta {
     foto: string;
     papel: 'usuario' | 'verificado' | 'admin' | 'bloqueado';
     admin: boolean;
+    google?: boolean; // por onde a conta entra
+    apple?: boolean;
+    email_oculto?: boolean; // escolheu "Ocultar meu e-mail" na Apple
 }
 
 export interface AvisosConta {
@@ -262,7 +265,7 @@ export async function api<T = Record<string, unknown>>(rota: string, { corpo, co
 
 // ---- conta
 
-export const estadoServidor = () => api<{ ativo: boolean; dev: boolean; versao: number }>('estado', { semToken: true });
+export const estadoServidor = () => api<{ ativo: boolean; dev: boolean; versao: number; apple?: boolean }>('estado', { semToken: true });
 
 type RespostaEntrar = { token: string; usuario: UsuarioConta; perfil: Perfil | null; novo: boolean };
 
@@ -271,6 +274,10 @@ const concluirEntrada = (r: RespostaEntrar) => { guardarToken(r.token); return r
 // soExistente: só entra se a conta já existir (não cria conta para quem apenas conectou o backup)
 export const entrarComGoogle = async (accessToken: string, soExistente = false) =>
     concluirEntrada(await api<RespostaEntrar>('entrar', { corpo: { access_token: accessToken, ...(soExistente ? { so_existente: true } : {}) }, semToken: true }));
+
+// iPhone: o servidor confere com a Apple o comprovante do login
+export const entrarComApple = async (r: { token: string; codigo?: string; nonce?: string; nome?: string }) =>
+    concluirEntrada(await api<RespostaEntrar>('entrar', { corpo: { apple_token: r.token, codigo: r.codigo, nonce: r.nonce, nome: r.nome }, semToken: true }));
 
 // Só existe no servidor de desenvolvimento (na hospedagem o servidor recusa)
 export const entrarTeste = async (email: string, nome: string) =>
@@ -283,7 +290,12 @@ export const sairDaConta = async () => {
 
 export const buscarEu = () => api<{ usuario: UsuarioConta; perfil: Perfil | null; avisos: AvisosConta }>('eu');
 export const salvarPerfilNoServidor = async (perfil: Perfil) => (await api<{ perfil: Perfil }>('perfil', { corpo: { perfil } })).perfil;
-export const excluirConta = async () => { await api('conta/excluir', { corpo: {} }); esquecerToken(); };
+// faltaApple = a conta foi excluída, mas a ligação com a Apple precisa ser desfeita pela pessoa, em Ajustes
+export const excluirConta = async (): Promise<{ faltaApple: boolean }> => {
+    const r = await api<{ apple_revogada?: boolean }>('conta/excluir', { corpo: {} });
+    esquecerToken();
+    return { faltaApple: r.apple_revogada === false };
+};
 
 // ---- posts
 
